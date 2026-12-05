@@ -1,0 +1,262 @@
+<title>YFMP Look Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE work: a product mock-up reviewed by its owner
+   IDEA two shipped-looking phone screens built only from the YFMP spec tokens
+   PICTURE the phones themselves, Home and the cover-tinted full player
+   COLOUR warm paper / warm near-black, Marigold accent, cover tint in the player
+   TYPE Inter for everything (spec D9)
+   LAYOUT title + theme switch, two phones side by side (stacked on phones), token legend below */
+:root{color-scheme:light dark;--pg:light-dark(#FBFAF7,#0F0F11);--ink:light-dark(#17140F,#F4F2EE);--ink2:light-dark(#57534C,#ABA79F);--card:light-dark(#FFFFFF,#17171A);--ln:light-dark(rgba(26,18,4,.1),rgba(255,255,255,.09));--acct:light-dark(#9A5B00,#F5A524)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--pg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0 0 10px}
+.lead{color:var(--ink2);max-width:62ch;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--ln);border-radius:999px;padding:4px}
+.seg button{font:600 14px Inter,sans-serif;border:0;background:none;color:var(--ink2);padding:9px 18px;border-radius:999px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:#F5A524;color:#1A1204}
+.seg button:focus-visible{outline:2px solid var(--acct);outline-offset:2px}
+.phones{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;padding-top:8px}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:14px}
+figcaption{font-size:14px;color:var(--ink2);text-align:center;max-width:340px}
+figcaption b{color:var(--ink);font-weight:600}
+.note{font-size:13px;color:var(--ink2);text-align:center;margin:18px 0 0}
+
+/* ---------- phone mock ---------- */
+.m[data-t=dark]{--bg:#0F0F11;--s1:#17171A;--s2:#202024;--s3:#2A2A2F;--line:rgba(255,255,255,.08);--t1:#F4F2EE;--t2:#ABA79F;--acc:#F5A524;--acct:#F5A524;--on:#1A1204;--ok:#3DD68C;
+  --p1:#1F3B35;--p2:#0D1A17;--pt1:#E6F4EF;--pt2:#A8C9BF;--pacc:#8ED3C0;--pon:#0D1A17;--ptrack:rgba(230,244,239,.18);--frame:#2a2a2e}
+.m[data-t=light]{--bg:#FBFAF7;--s1:#FFFFFF;--s2:#F2F0EB;--s3:#E8E5DE;--line:rgba(26,18,4,.09);--t1:#17140F;--t2:#57534C;--acc:#F5A524;--acct:#9A5B00;--on:#1A1204;--ok:#167A48;
+  --p1:#D4EAE3;--p2:#EEF7F4;--pt1:#0E2420;--pt2:#36544C;--pacc:#2B6E5F;--pon:#FFFFFF;--ptrack:rgba(14,36,32,.16);--frame:#d9d6cf}
+.phone{width:360px;height:760px;border-radius:48px;border:10px solid var(--frame);background:var(--bg);color:var(--t1);position:relative;overflow:hidden;font-family:Inter,sans-serif;box-shadow:0 1px 0 var(--ln)}
+.scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:48px 0 150px}
+.scr::-webkit-scrollbar{display:none}
+.sb{position:absolute;top:0;left:0;right:0;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px 0 30px;font:600 15px Inter,sans-serif;z-index:3;color:var(--t1)}
+.sb .isl{position:absolute;left:50%;top:9px;width:96px;height:28px;margin-left:-48px;background:#000;border-radius:20px}
+.sb span{display:flex;gap:5px;align-items:center}
+.ico{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.f{fill:currentColor;stroke:none}
+.g{padding:0 16px}
+.lt{font-size:32px;line-height:38px;font-weight:800;letter-spacing:-.012em;margin:6px 0 18px;display:flex;justify-content:space-between;align-items:center}
+.sh{font-size:20px;line-height:26px;font-weight:700;letter-spacing:-.005em;margin:28px 0 12px;display:flex;justify-content:space-between;align-items:baseline}
+.sh small{font:500 13px Inter;color:var(--t2);letter-spacing:0}
+.qg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qt{display:flex;align-items:center;gap:10px;background:var(--s1);border-radius:10px;overflow:hidden;height:52px;padding-right:8px}
+.m[data-t=light] .qt{background:var(--s2)}
+.qt .art{width:52px;height:52px;border-radius:0}
+.qt b{font-size:13px;line-height:17px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.art{border-radius:6px;overflow:hidden;flex:none;display:block}
+.art svg{display:block;width:100%;height:100%}
+.row{display:flex;align-items:center;gap:12px;height:64px}
+.row .art{width:48px;height:48px}
+.rt{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.rt b{font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.rt span{font-size:13px;line-height:18px;font-weight:500;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.rt .now{color:var(--acct)}
+.groove{width:8px;height:8px;border-radius:50%;background:var(--acct);flex:none}
+.e{font:700 9px/14px Inter;background:var(--s3);color:var(--t2);border-radius:3px;padding:0 4px}
+.dl{width:14px;height:14px;color:var(--ok)}
+.more{color:var(--t2);width:20px;height:20px}
+.rank{width:20px;font:700 15px Inter;color:var(--t2);text-align:center;font-variant-numeric:tabular-nums}
+.shelf{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.tile{width:140px;flex:none}
+.mix{width:140px;height:140px;border-radius:10px;overflow:hidden;position:relative;display:grid;grid-template-columns:1fr 1fr}
+.mix .art{border-radius:0;width:70px;height:70px}
+.mix i{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;font:700 15px/18px Inter;font-style:normal;color:#F4F2EE;background:linear-gradient(transparent,rgba(10,10,12,.78))}
+.tile p{margin:8px 0 0;font-size:13px;line-height:17px;color:var(--t2);font-weight:500}
+.sh.first{margin-top:4px}
+.hero{margin:0 0 24px;border-radius:14px;padding:12px;display:flex;gap:14px;background:linear-gradient(135deg,var(--h1),var(--h2));color:var(--ht1)}
+.m[data-t=dark]{--h1:#2F3619;--h2:#22270F;--ht1:#F1EEDC;--ht2:#C9C9A4;--hacc:#D8DE9A}
+.m[data-t=light]{--h1:#E4E8C8;--h2:#EEF0DC;--ht1:#1F2410;--ht2:#4A512C;--hacc:#55601F}
+.hero .art{width:112px;height:112px;border-radius:10px;flex:none}
+.hero .col{flex:1;display:flex;flex-direction:column;justify-content:space-between;height:112px}
+.hero .col>div>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero .why{font:600 12px/16px Inter;color:var(--hacc)}
+.hero h3{margin:2px 0 0;font-size:20px;line-height:24px;font-weight:700;letter-spacing:-.01em}
+.hero .by{font:500 14px/18px Inter;color:var(--ht2)}
+.hero .act{display:flex;align-items:center;justify-content:space-between}
+.hero .act .btn{margin:0;height:34px}
+.hero .act .ico{width:24px;height:24px;color:var(--ht1)}
+.btn{margin:0}
+.hero .act .ico{width:24px;height:24px;color:var(--ht1)}
+.btn{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:var(--acc);color:var(--on);font:600 14px Inter;border-radius:999px;padding:8px 14px 8px 10px}
+.btn .ico{width:18px;height:18px}
+.fade{position:absolute;left:0;right:0;bottom:86px;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 55%);pointer-events:none;z-index:2}
+.mini{position:absolute;left:8px;right:8px;bottom:94px;height:58px;border-radius:14px;background:color-mix(in srgb,var(--s1) 82%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 8px;overflow:hidden;z-index:3}
+.mini .art{width:40px;height:40px}
+.mini .rt b{font-size:14px}
+.mini .pl{position:absolute;left:0;bottom:0;height:2px;width:36%;background:var(--acct)}
+.tb{position:absolute;left:0;right:0;bottom:0;height:86px;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 0 26px;z-index:3}
+.tb div{display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11px/14px Inter;letter-spacing:.01em;color:var(--t2)}
+.tb .on{color:var(--acct)}
+.hi{position:absolute;bottom:8px;left:50%;width:120px;margin-left:-60px;height:5px;border-radius:3px;background:var(--t1);opacity:.85;z-index:4}
+/* player */
+.pp{background:linear-gradient(180deg,var(--p1) 0%,var(--p2) 78%);color:var(--pt1)}
+.pp .sb{color:var(--pt1)}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:6px 16px 0}
+.ph div{text-align:center;font:500 12px/16px Inter;color:var(--pt2)}
+.ph div b{display:block;color:var(--pt1);font:600 13px/18px Inter}
+.big{margin:22px auto 0;width:312px;height:312px;border-radius:14px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.38)}
+.m[data-t=light] .big{box-shadow:0 18px 44px rgba(0,0,0,.18)}
+.ti{display:flex;justify-content:space-between;align-items:center;padding:26px 24px 0}
+.ti h2{margin:0;font-size:17px;line-height:22px;font-weight:600;letter-spacing:-.003em}
+.ti p{margin:2px 0 0;font-size:15px;line-height:20px;color:var(--pt2)}
+.ti .ico{color:var(--pacc)}
+.prog{margin:22px 24px 0}
+.track{height:4px;border-radius:2px;background:var(--ptrack);position:relative}
+.track i{position:absolute;left:0;top:0;bottom:0;width:36%;background:var(--pt1);border-radius:2px}
+.track b{position:absolute;left:36%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--pt1)}
+.times{display:flex;justify-content:space-between;font:500 12px/16px Inter;color:var(--pt2);margin-top:8px;font-variant-numeric:tabular-nums}
+.tr{display:flex;justify-content:space-between;align-items:center;padding:14px 28px 0}
+.tr .s{color:var(--pt2);position:relative}
+.tr .s.on{color:var(--pacc)}
+.tr .s.on::after{content:"";position:absolute;left:50%;bottom:-8px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--pacc)}
+.tr .sk{width:32px;height:32px}
+.pb{width:64px;height:64px;border-radius:50%;background:var(--pacc);color:var(--pon);display:grid;place-items:center}
+.pb .ico{width:34px;height:34px}
+.lyr{margin:20px 16px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07)}
+.m[data-t=light] .lyr{background:rgba(255,255,255,.55)}
+.lyr small{font:600 12px/16px Inter;color:var(--pt2)}
+.lyr p{margin:4px 0 0;font:700 17px/23px Inter;letter-spacing:-.01em}
+.lyr p+p{opacity:.45;margin:0}
+.sec{position:absolute;left:0;right:0;bottom:30px;display:grid;grid-template-columns:repeat(4,1fr);padding:0 10px}
+.sec div{display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11px/14px Inter;color:var(--pt2)}
+.sec .ico{width:24px;height:24px}
+.pp .hi{background:var(--pt1)}
+/* legend */
+.leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:24px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:20px}
+.card h2{font-size:20px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px}
+.card>p{margin:0 0 14px;color:var(--ink2);font-size:14px}
+.sw{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px 12px;align-items:center;font-size:13px}
+.sw .h{font-weight:600;color:var(--ink2);font-size:12px}
+.chip{width:22px;height:22px;border-radius:6px;border:1px solid var(--ln)}
+.sw code{font:500 12px ui-monospace,Menlo,monospace;white-space:nowrap}
+.spec{display:flex;flex-direction:column;gap:10px}
+.spec div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--ln);padding-bottom:8px}
+.spec code{font:500 12px ui-monospace,Menlo,monospace;color:var(--ink2);white-space:nowrap}
+.rules{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+@media(max-width:420px){.phone{transform:scale(.9);transform-origin:top center;margin-bottom:-76px}}
+</style>
+
+<div class="band top">
+  <div>
+    <h1>YFMP, first look</h1>
+    <p class="lead">Home and the full-screen player on a phone, built only from the spec's tokens: Inter, Phosphor-style icons, the Marigold accent on warm neutrals, and a player tinted from the cover art.</p>
+  </div>
+  <div class="seg" role="group" aria-label="Mock-up theme">
+    <button id="tDark" aria-pressed="true">Dark</button>
+    <button id="tLight" aria-pressed="false">Light</button>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="phones m" id="mock" data-t="dark">
+    <figure>
+      <div class="phone"><div class="sb"><span>9:41</span><i class="isl"></i><span id="sb1"></span></div>
+        <div class="scr" id="home"></div>
+        <div class="fade"></div><div class="mini" id="mini"></div>
+        <div class="tb" id="tabs"></div><i class="hi"></i>
+      </div>
+      <figcaption><b>Home.</b> Today’s pick hero on top, tinted from its cover like the player. Then your listening (Continue, Quick picks, your mixes), charts after. Marigold only on play buttons, the active tab, progress and the now-playing dot.</figcaption>
+    </figure>
+    <figure>
+      <div class="phone pp"><div class="sb"><span>9:41</span><i class="isl"></i><span id="sb2"></span></div>
+        <div id="player"></div><i class="hi"></i>
+      </div>
+      <figcaption><b>Full player.</b> Background, text and accent come from the cover's colour (a teal here), so Marigold steps aside. Each cover gives its own tint.</figcaption>
+    </figure>
+  </div>
+  <p class="note">Songs, artists and covers are made up for this preview. Icons are hand-drawn stand-ins in Phosphor's style.</p>
+</div>
+
+<div class="band" style="padding-top:0">
+  <div class="leg">
+    <div class="card"><h2>Colour</h2><p>Contrast is against the page background (WCAG). Light theme uses darker Marigold for text and thin lines.</p><div class="sw" id="sw"></div></div>
+    <div class="card"><h2>Type: Inter</h2><p>Sentence case, tabular numbers for times.</p><div class="spec" id="ty"></div></div>
+    <div class="card"><h2>Rules on show</h2><p>From the design system and polish sections.</p>
+      <ul class="rules">
+        <li>One accent. Semantic green only means downloaded.</li>
+        <li>Blur only on the mini player (and the desktop bar).</li>
+        <li>No shadows except under the player artwork.</li>
+        <li>Warm paper and warm near-black instead of pure white and black.</li>
+        <li>Fixed-size artwork boxes, so nothing jumps while images load.</li>
+        <li>Large title on top-level tabs, 4 tabs with labels.</li>
+      </ul></div>
+  </div>
+</div>
+
+<script>
+{
+const P={house:'<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+books:'<rect x="4" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="16" rx="1"/><path d="m16.2 5.4 3.4-.8 3 14.6-3.4.8z"/>',
+user:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.5a7 7 0 0 1 11.4 0"/>',
+play:'<path class="f" d="M8 5.6v12.8a.9.9 0 0 0 1.4.8l10.1-6.4a.9.9 0 0 0 0-1.6L9.4 4.8A.9.9 0 0 0 8 5.6z"/>',
+pause:'<rect class="f" x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect class="f" x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>',
+next:'<path class="f" d="M4.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.2-6.2a.8.8 0 0 0 0-1.4L5.7 5.1a.8.8 0 0 0-1.2.7z"/><rect class="f" x="17" y="5" width="2.4" height="14" rx="1.1"/>',
+prev:'<g transform="matrix(-1 0 0 1 24 0)"><path class="f" d="M4.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.2-6.2a.8.8 0 0 0 0-1.4L5.7 5.1a.8.8 0 0 0-1.2.7z"/><rect class="f" x="17" y="5" width="2.4" height="14" rx="1.1"/></g>',
+shuffle:'<path d="M3 7h3.3c3 0 4.6 2 5.7 5s2.7 5 5.7 5H21M3 17h3.3c1.5 0 2.6-.5 3.5-1.3M13.9 8.3c.9-.8 2.1-1.3 3.8-1.3H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>',
+repeat:'<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3"/>',
+heart:'<path class="f" d="M12 20.3s-8-4.6-8-10.4a4.5 4.5 0 0 1 8-2.8 4.5 4.5 0 0 1 8 2.8c0 5.8-8 10.4-8 10.4z"/>',
+quotes:'<path d="M10 7.5H6.2v5H10zM10 12.5c0 2.6-1.4 4.2-3.8 4.8M18.5 7.5h-3.8v5h3.8zM18.5 12.5c0 2.6-1.4 4.2-3.8 4.8"/>',
+queue:'<path d="M4 6h13M4 11h13M4 16h7"/><path class="f" d="M15 13.5v6.4l5-3.2z"/>',
+devices:'<rect x="2.5" y="5" width="14" height="10" rx="1.2"/><path d="M1.5 18.5h11"/><rect x="15.5" y="9" width="6.5" height="11" rx="1.2"/>',
+studio:'<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
+dots:'<circle class="f" cx="5.5" cy="12" r="1.6"/><circle class="f" cx="12" cy="12" r="1.6"/><circle class="f" cx="18.5" cy="12" r="1.6"/>',
+plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+down:'<path d="m6 9 6 6 6-6"/>',
+check:'<circle class="f" cx="12" cy="12" r="10"/><path d="m7.5 12.3 3 3 6-6.3" style="stroke:var(--bg);stroke-width:2.2"/>'};
+const I=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const st=`<svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor"/><rect x="23" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4"/></svg>`;
+sb1.innerHTML=st;sb2.innerHTML=st;
+// cover art: flat printed shapes, seeded
+const C=[['#2F7D6D','#F2D8A7','#18443B'],['#B4532A','#F3E3C3','#4A1E10'],['#3B3F8F','#F0C24B','#1C1E45'],['#C9566E','#F7E1D7','#5A1E2C'],['#6B7A2E','#EDE6C4','#2C3313'],['#3E4A57','#E37B40','#1B2128'],['#E9DFC9','#23395B','#C2402E'],['#5E2B57','#F2A65A','#2A1227'],['#4F8CC9','#FFF3D6','#1C3D63'],['#26262B','#8BC6A8','#F0E6D2']];
+function cover(i){const [a,b,c]=C[i%C.length],k=i%4;let s='';
+ if(k==0)s=`<circle cx="50" cy="62" r="30" fill="${b}"/><rect y="62" width="100" height="38" fill="${c}"/><path d="M0 70h100M0 78h100M0 86h100" stroke="${a}" stroke-width="3"/>`;
+ if(k==1)s=[0,1,2,3,4,5].map(j=>`<rect x="${-20+j*24}" y="-10" width="11" height="130" fill="${j%2?b:c}" transform="rotate(28 50 50)"/>`).join('');
+ if(k==2)s=`<circle cx="50" cy="50" r="38" fill="${c}"/><circle cx="50" cy="50" r="26" fill="none" stroke="${b}" stroke-width="2"/><circle cx="50" cy="50" r="16" fill="none" stroke="${b}" stroke-width="2"/><circle cx="50" cy="50" r="5" fill="${b}"/>`;
+ if(k==3)s=[...Array(25)].map((_,j)=>`<circle cx="${14+(j%5)*18}" cy="${14+Math.floor(j/5)*18}" r="${3+((j*7)%5)}" fill="${j%3?b:c}"/>`).join('');
+ return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="${a}"/>${s}</svg>`;}
+const A=(i,cls='')=>`<span class="art ${cls}">${cover(i)}</span>`;
+const cont=[['Late Ferries',0],['Night Drive',2],['On repeat',3],['Low Tide',8],['Sunday Static',5],['Liked songs',7]];
+const picks=[['Glasshouse','Mira Sol','3:41',0,'now'],['Northbound','The Quiet Hours','4:02',2,'e'],['Salt & Cedar','Ines Varga','3:11',4,''],['Runway Lights','Kofi Lane','2:54',8,'dl']];
+const mixes=[['Daily Mix 1','Mira Sol, Kofi Lane and more',[0,8,4,2]],['Daily Mix 2','The Quiet Hours, Ines Varga',[1,5,3,9]],['On repeat','Songs you can’t stop playing',[3,0,6,7]],['Discover','New to you, picked daily',[2,9,1,4]]];
+const trend=[['Paper Moons','Adaeze & The Lanterns',6],['Static Bloom','Northline',1],['Copper Sky','Lio Marchetti',5],['Soft Machines','Vela',9],['Harbour Lights','Ines Varga',4]];
+const row=(t,a,d,i,f)=>`<div class="row">${A(i)}<div class="rt"><b>${t}${f=='e'?'<i class="e">E</i>':''}</b><span class="${f=='now'?'now':''}">${f=='now'?'<i class="groove"></i>':''}${f=='dl'?I('check','dl'):''}${a} · ${d}</span></div>${I('dots','more')}</div>`;
+home.innerHTML=`<div class="g">
+<div class="lt">Home ${I('devices')}</div>
+<div class="sh first">Today’s pick</div>
+<div class="hero">${A(4)}<div class="col"><div><div class="why">More like Glasshouse</div><h3>Harbour Songs</h3><div class="by">Ines Varga · Album</div></div><div class="act"><span class="btn">${I('play')}Play</span>${I('plus')}</div></div></div>
+<div class="qg">${cont.map(([t,i])=>`<div class="qt">${A(i)}<b>${t}</b></div>`).join('')}</div>
+<div class="sh">Quick picks <small>Play all</small></div>
+${picks.map(p=>row(...p)).join('')}
+<div class="sh">Your mixes</div>
+<div class="shelf">${mixes.map(([t,s,c])=>`<div class="tile"><div class="mix">${c.map(i=>A(i)).join('')}<i>${t}</i></div><p>${s}</p></div>`).join('')}</div>
+<div class="sh">Trending globally <small>See all</small></div>
+${trend.map(([t,a,i],n)=>`<div class="row"><span class="rank">${n+1}</span>${A(i)}<div class="rt"><b>${t}</b><span>${a}</span></div>${I('dots','more')}</div>`).join('')}
+</div>`;
+mini.innerHTML=`${A(0)}<div class="rt"><b>Glasshouse</b><span>Mira Sol</span></div>${I('pause')}${I('next')}<i class="pl"></i>`;
+tabs.innerHTML=[['house','Home',1],['search','Search'],['books','Library'],['user','You']].map(([n,l,on])=>`<div class="${on?'on':''}">${I(n)}${l}</div>`).join('');
+player.innerHTML=`<div style="padding-top:48px"><div class="ph">${I('down')}<div>Playing from album<b>Late Ferries</b></div>${I('dots')}</div>
+<div class="big">${cover(0)}</div>
+<div class="ti"><div><h2>Glasshouse</h2><p>Mira Sol</p></div>${I('heart')}</div>
+<div class="prog"><div class="track"><i></i><b></b></div><div class="times"><span>1:20</span><span>−2:21</span></div></div>
+<div class="tr"><span class="s on">${I('shuffle')}</span>${I('prev','sk')}<span class="pb">${I('pause')}</span>${I('next','sk')}<span class="s">${I('repeat')}</span></div></div>
+<div class="sec">${[['studio','Studio'],['quotes','Lyrics'],['queue','Queue'],['devices','Devices']].map(([n,l])=>`<div>${I(n)}${l}</div>`).join('')}</div>`;
+// legend
+const sw=[['Background','#0F0F11','#FBFAF7',''],['Surface 1','#17171A','#FFFFFF',''],['Surface 2','#202024','#F2F0EB',''],['Text 1','#F4F2EE','#17140F','17.1 / 17.6'],['Text 2','#ABA79F','#57534C','8.0 / 7.3'],['Accent (fill)','#F5A524','#F5A524','9.4 / fill only'],['Accent text','#F5A524','#9A5B00','9.4 / 5.2'],['On accent','#1A1204','#1A1204','9.1 on accent'],['Downloaded','#3DD68C','#167A48','10.2 / 5.1'],['Player tint (teal cover)','#1F3B35','#D4EAE3','text 95 / 10']];
+document.getElementById('sw').innerHTML=`<span class="h"></span><span class="h">Token</span><span class="h">Dark · Light</span><span class="h">Contrast</span>`+sw.map(([n,d,l,c])=>`<span style="display:flex;gap:4px"><i class="chip" style="background:${d}"></i><i class="chip" style="background:${l}"></i></span><span>${n}</span><code>${d} · ${l}</code><code>${c}</code>`).join('');
+const ty=[['Home',32,800,'-.012em','largeTitle 32/38 · 800'],['Quick picks',20,700,'-.005em','title2 20/26 · 700'],['Glasshouse',17,600,'-.003em','headline 17/22 · 600'],['Row title',15,600,'0','bodyStrong 15/22 · 600'],['Mira Sol · 3:41',13,500,'0','subhead 13/18 · 500'],['1:20  −2:21',12,500,'0','footnote 12/16 · tabular'],['Library',11,600,'.01em','micro 11/14 · 600']];
+document.getElementById('ty').innerHTML=ty.map(([t,s,w,l,n])=>`<div><span style="font-size:${s}px;font-weight:${w};letter-spacing:${l};line-height:1.2;font-variant-numeric:tabular-nums">${t}</span><code>${n}</code></div>`).join('');
+// theme switch for the mock-ups
+const set=t=>{mock.dataset.t=t;tDark.setAttribute('aria-pressed',t=='dark');tLight.setAttribute('aria-pressed',t=='light');try{localStorage.setItem('yfmpT',t)}catch(e){}};
+tDark.onclick=()=>set('dark');tLight.onclick=()=>set('light');
+let saved=null;try{saved=localStorage.getItem('yfmpT')}catch(e){}
+set(saved||'dark');
+}
+</script>

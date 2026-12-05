@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=YFMP
+GenericName=Music Player
+Comment=Your music, everywhere you are
+Exec=yfmp %u
+Icon=io.github.qap1.yfmp
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;youtube;lyrics;
+MimeType=x-scheme-handler/yfmp;
+StartupWMClass=io.github.qap1.yfmp
+SingleMainWindow=true

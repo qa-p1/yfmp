@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.qap1.yfmp</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>YFMP</name>
+  <summary>Your music, everywhere you are</summary>
+  <description>
+    <p>A calm music player for YouTube Music and your own files, with synced lyrics,
+    downloads for offline listening, smart mixes, and optional sync between your devices.</p>
+  </description>
+  <launchable type="desktop-id">io.github.qap1.yfmp.desktop</launchable>
+  <url type="homepage">https://github.com/qa-p1/yfmp</url>
+  <url type="bugtracker">https://github.com/qa-p1/yfmp/issues</url>
+  <content_rating type="oars-1.1" />
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+  </categories>
+</component>

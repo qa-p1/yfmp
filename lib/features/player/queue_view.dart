@@ -1,0 +1,313 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
+
+import '../../app/providers.dart';
+import '../../core/design/icons.dart';
+import '../../core/design/theme.dart';
+import '../../core/design/tint.dart';
+import '../../core/design/tokens.dart';
+import '../../core/utils/format.dart';
+import '../../core/widgets/artwork.dart';
+import '../../core/widgets/basics.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../../engine/audio/queue.dart';
+import '../../engine/models.dart';
+import '../common/credits.dart';
+import '../common/m3u.dart';
+import '../common/menus.dart';
+import '../common/toast.dart';
+import '../common/track_row.dart';
+
+/// Queue (spec 03 §9.4): Now playing, Up next, Playing from <context>,
+/// Autoplay. Drag to reorder, swipe to remove with Undo, tap to jump.
+class QueueView extends ConsumerStatefulWidget {
+  const QueueView({required this.tint, super.key});
+  final Tint tint;
+
+  @override
+  ConsumerState<QueueView> createState() => _QueueViewState();
+}
+
+class _QueueViewState extends ConsumerState<QueueView> {
+  final _query = TextEditingController();
+  bool _finding = false;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _closeFind() => setState(() {
+    _query.clear();
+    _finding = false;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = widget.tint;
+    final st = ref.watch(playbackProvider).value;
+    final s = ref.read(servicesProvider);
+    ref.watch(settingsTickProvider);
+    final q = s.player.queue;
+    final t = tint;
+    final up = q.upcoming;
+    final upNext = up.where((u) => u.section == UpcomingSection.upNext).toList();
+    final ctx = up.where((u) => u.section == UpcomingSection.context).toList();
+    final auto = up.where((u) => u.section == UpcomingSection.autoplay).toList();
+    final autoplayOn = s.settings.get(Settings.autoplay);
+    final q2 = _query.text.trim().toLowerCase();
+    final matches = q2.isEmpty
+        ? const <UpcomingItem>[]
+        : [
+            for (final u in up)
+              if ('${u.track.title} ${u.track.artistLine}'.toLowerCase().contains(q2)) u,
+          ];
+    final totalMs = up.fold<int>(0, (a, u) => a + (u.track.durationMs ?? 0));
+
+    Widget header(String title, {Widget? trailing}) => Padding(
+      padding: const EdgeInsets.fromLTRB(Space.l, Space.xl, Space.s, Space.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TypeScale.headline.copyWith(color: t.text1),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+
+    Widget section(List<UpcomingItem> items, UpcomingSection sec) => ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: items.length,
+      onReorderStart: (_) => HapticFeedback.lightImpact(),
+      onReorder: (from, to) {
+        HapticFeedback.lightImpact();
+        s.player.moveUpcoming(sec, from, to > from ? to - 1 : to);
+      },
+      itemBuilder: (context, i) {
+        final item = items[i];
+        return Dismissible(
+          key: ValueKey('${sec.name}-${item.indexInSection}-${item.track.id}'),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: Space.xl),
+            color: context.colors.danger,
+            child: const Icon(YIcons.delete),
+          ),
+          onDismissed: (_) {
+            s.player.removeUpcoming(item);
+            showToast('Removed from queue', onUndo: () => sec == UpcomingSection.upNext ? s.player.playNext([item.track]) : s.player.addToQueue([item.track]));
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(left: Space.l),
+            child: TrackRow(
+              track: item.track,
+              dense: true,
+              onTap: () => s.player.skipTo(item),
+              trailing: ReorderableDragStartListener(
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.all(Space.s),
+                  child: Icon(YIcons.dragHandle, color: t.text2, semanticLabel: 'Reorder'),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    final current = q.current;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 120),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.s),
+          child: Row(
+            children: [
+              YIconButton(
+                icon: YIcons.shuffle,
+                label: 'Shuffle',
+                color: (st?.shuffle ?? false) ? t.accent : t.text2,
+                selected: st?.shuffle ?? false,
+                onPressed: () => s.player.setShuffle(!(st?.shuffle ?? false)),
+              ),
+              YIconButton(
+                icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
+                label: 'Repeat',
+                color: st?.repeat == RepeatMode.off || st == null ? t.text2 : t.accent,
+                onPressed: s.player.cycleRepeat,
+              ),
+              const Spacer(),
+              YIconButton(icon: YIcons.search, label: 'Find in queue', color: _finding ? t.accent : t.text2, onPressed: () => _finding ? _closeFind() : setState(() => _finding = true)),
+              YIconButton(
+                icon: YIcons.selectAll,
+                label: 'Remove duplicates',
+                color: t.text2,
+                onPressed: () {
+                  final n = s.player.removeDuplicates();
+                  showToast(n == 0 ? 'No duplicates in the queue' : 'Removed ${plural(n, 'duplicate')}');
+                },
+              ),
+              YIconButton(icon: YIcons.export, label: 'Export queue as M3U', color: t.text2, onPressed: () => exportM3u('Queue', [?current, ...up.map((u) => u.track)])),
+              YIconButton(
+                icon: YIcons.addToPlaylist,
+                label: 'Save as playlist',
+                color: t.text2,
+                onPressed: () async {
+                  final tracks = [?current, ...up.map((u) => u.track)];
+                  await showAddToPlaylist(context, ref, tracks);
+                },
+              ),
+              YIconButton(icon: YIcons.history, label: 'Saved queues', color: t.text2, onPressed: () => _savedQueues(context, [?current, ...up.map((u) => u.track)])),
+            ],
+          ),
+        ),
+        if (up.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.xs),
+            child: Text(
+              '${[plural(up.length, 'song'), if (totalMs > 0) formatLength(Duration(milliseconds: totalMs))].join(' · ')} coming up',
+              style: TypeScale.subhead.copyWith(color: t.text2),
+            ),
+          ),
+        if (_finding)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.xs),
+            child: CallbackShortcuts(
+              bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFind},
+              child: TextField(
+                controller: _query,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                style: TypeScale.callout.copyWith(color: t.text1),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Find in queue',
+                  filled: true,
+                  fillColor: t.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+                ),
+              ),
+            ),
+          ),
+        if (q2.isNotEmpty) ...[
+          header(matches.isEmpty ? 'No matches' : plural(matches.length, 'match', 'matches')),
+          for (final u in matches)
+            Padding(
+              padding: const EdgeInsets.only(left: Space.l),
+              child: TrackRow(track: u.track, dense: true, onTap: () => s.player.skipTo(u)),
+            ),
+        ] else ...[
+          if (current != null) ...[
+            header('Now playing'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              child: TrackRow(track: current, onTap: () {}),
+            ),
+          ],
+          if (upNext.isNotEmpty) ...[
+            header(
+              'Up next',
+              trailing: TextButton(
+                onPressed: () {
+                  final removed = s.player.clearUpNext();
+                  showToast('Up next cleared', onUndo: () => s.player.playNext(removed));
+                },
+                child: Text('Clear', style: TypeScale.callout.copyWith(color: t.accent)),
+              ),
+            ),
+            section(upNext, UpcomingSection.upNext),
+          ],
+          if (ctx.isNotEmpty) ...[header('Playing from ${q.context?.title ?? 'your music'}'), section(ctx, UpcomingSection.context)],
+          header(
+            'Autoplay',
+            trailing: Switch(value: autoplayOn, onChanged: (v) => s.settings.set(Settings.autoplay, v)),
+          ),
+          if (auto.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              child: Text(autoplayOn ? 'Similar songs play when your queue ends.' : 'Autoplay is off. Playback stops when the queue ends.', style: TypeScale.subhead.copyWith(color: t.text2)),
+            )
+          else
+            Opacity(opacity: 0.6, child: section(auto, UpcomingSection.autoplay)),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _savedQueues(BuildContext context, List<Track> tracks) async {
+    final s = ref.read(servicesProvider);
+    final rows = await (s.db.select(s.db.savedQueues)..where((q) => q.deleted.equals(false))).get();
+    if (!context.mounted) return;
+    await showActionMenu(
+      context,
+      header: Text('Saved queues', style: TypeScale.headline.copyWith(color: context.colors.text1)),
+      actions: [
+        MenuAction('Save this queue', YIcons.add, () async {
+          final name = await promptText(context, title: 'Save queue', hint: 'Name');
+          if (name == null || name.trim().isEmpty) return;
+          await s.library.saveQueue(name.trim(), [for (final t in tracks) t.id]);
+          showToast('Queue saved');
+        }),
+        for (final r in rows)
+          MenuAction(r.name, YIcons.queue, () async {
+            final ids = (jsonDecode(r.trackIdsJson) as List<Object?>).cast<String>();
+            final list = await s.library.tracksByIds(ids);
+            await s.player.playContext(QueueContext(type: 'queue', id: r.id, title: r.name), list);
+          }),
+      ],
+    );
+  }
+}
+
+/// Small art + title header used above lyrics/queue in compact layouts.
+class MiniNowPlayingHeader extends ConsumerWidget {
+  const MiniNowPlayingHeader({required this.tint, super.key});
+  final Tint tint;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(currentTrackProvider);
+    if (t == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+      child: Row(
+        children: [
+          ArtworkImage(url: t.artworkUrl, size: 48),
+          const SizedBox(width: Space.m),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TypeScale.bodyStrong.copyWith(color: tint.text1),
+                ),
+                CreditLine(
+                  track: t,
+                  style: TypeScale.subhead.copyWith(color: tint.text2),
+                  linkColor: tint.text1,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

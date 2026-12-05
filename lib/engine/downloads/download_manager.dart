@@ -1,0 +1,221 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:http/http.dart' as http;
+
+import '../../core/errors/app_failure.dart';
+import '../../core/logging/log.dart';
+import '../../data/db/database.dart';
+import '../../data/repositories/library_repository.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../lyrics/lyrics_service.dart';
+import '../models.dart';
+import '../youtube/playback_resolver.dart';
+
+enum DownloadState { queued, running, paused, done, failed }
+
+/// Downloads (spec 04 §10): DB-backed queue, N parallel workers, 1 MiB
+/// ranged chunks with resume from `.part`, 3 retries (5 s / 30 s / 2 min).
+class DownloadManager {
+  DownloadManager({required this.db, required this.library, required this.settings, required this.resolver, required this.lyrics, required this.dir, this.allowedNow, http.Client? client})
+    : _http = client ?? http.Client();
+
+  final AppDatabase db;
+  final LibraryRepository library;
+  final SettingsRepository settings;
+  final PlaybackResolver resolver;
+  final LyricsService lyrics;
+  final Directory dir;
+
+  /// False while on mobile data and downloads must wait for Wi-Fi.
+  final bool Function()? allowedNow;
+  final http.Client _http;
+  final _running = <String>{};
+  final _cancelled = <String>{};
+  bool _pumping = false;
+  static const int _chunk = 1024 * 1024;
+  static const _backoff = [Duration(seconds: 5), Duration(seconds: 30), Duration(minutes: 2)];
+
+  Stream<List<DownloadRow>> watchAll() => (db.select(db.downloads)..orderBy([(d) => OrderingTerm.desc(d.createdAt)])).watch();
+
+  Stream<Map<String, DownloadRow>> watchMap() => watchAll().map((l) => {for (final d in l) d.trackId: d});
+
+  Future<void> init() async {
+    await dir.create(recursive: true);
+    // Anything that was running when the app died resumes.
+    await (db.update(db.downloads)..where((d) => d.state.equals('running'))).write(const DownloadsCompanion(state: Value('queued')));
+    unawaited(_pump());
+  }
+
+  Future<void> enqueue(List<Track> tracks) async {
+    if (tracks.isEmpty) return;
+    await library.ensureTracks(tracks);
+    final now = nowMs();
+    await db.batch((b) {
+      for (final t in tracks) {
+        if (t.isLocal) continue;
+        b.insert(
+          db.downloads,
+          DownloadsCompanion.insert(trackId: t.id, state: 'queued', quality: Value(settings.get(Settings.downloadQuality)), createdAt: now, updatedAt: now),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+    // Re-queue failed ones explicitly requested again.
+    await (db.update(
+      db.downloads,
+    )..where((d) => d.trackId.isIn(tracks.map((t) => t.id)) & d.state.equals('failed'))).write(DownloadsCompanion(state: const Value('queued'), retries: const Value(0), updatedAt: Value(now)));
+    unawaited(_pump());
+  }
+
+  Future<void> remove(String trackId) async {
+    _cancelled.add(trackId);
+    final row = await (db.select(db.downloads)..where((d) => d.trackId.equals(trackId))).getSingleOrNull();
+    for (final p in [row?.filePath, '${_base(trackId)}.part']) {
+      if (p != null && File(p).existsSync()) await File(p).delete();
+    }
+    for (final ext in const ['webm', 'm4a']) {
+      final part = File('${_base(trackId)}.$ext.part');
+      if (part.existsSync()) await part.delete();
+    }
+    await (db.delete(db.downloads)..where((d) => d.trackId.equals(trackId))).go();
+  }
+
+  Future<void> retry(String trackId) async {
+    await (db.update(
+      db.downloads,
+    )..where((d) => d.trackId.equals(trackId))).write(DownloadsCompanion(state: const Value('queued'), retries: const Value(0), errorCode: const Value(null), updatedAt: Value(nowMs())));
+    unawaited(_pump());
+  }
+
+  Future<void> pauseAll() async {
+    await (db.update(db.downloads)..where((d) => d.state.isIn(['queued', 'running']))).write(const DownloadsCompanion(state: Value('paused')));
+    _cancelled.addAll(_running);
+  }
+
+  Future<void> resumeAll() async {
+    await (db.update(db.downloads)..where((d) => d.state.equals('paused'))).write(const DownloadsCompanion(state: Value('queued')));
+    unawaited(_pump());
+  }
+
+  Future<int> totalBytes() async {
+    final r = await db.customSelect("SELECT COALESCE(SUM(bytes_done),0) AS b FROM downloads WHERE state = 'done'").getSingle();
+    return r.read<int>('b');
+  }
+
+  /// Settings › Downloads › folder (desktop) or the app's own folder.
+  Directory get _dir {
+    final custom = settings.get(Settings.downloadFolder);
+    return custom.isEmpty ? dir : (Directory(custom)..createSync(recursive: true));
+  }
+
+  String _base(String trackId) => '${_dir.path}/${trackId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}';
+
+  Future<void> _pump() async {
+    if (_pumping) return;
+    _pumping = true;
+    try {
+      while (true) {
+        if (allowedNow != null && !allowedNow!()) return;
+        final limit = settings.get(Settings.parallelDownloads).clamp(1, 6);
+        if (_running.length >= limit) return;
+        final next =
+            await (db.select(db.downloads)
+                  ..where((d) => d.state.equals('queued') & d.trackId.isNotIn(_running))
+                  ..orderBy([(d) => OrderingTerm.asc(d.createdAt)])
+                  ..limit(1))
+                .getSingleOrNull();
+        if (next == null) return;
+        _running.add(next.trackId);
+        unawaited(
+          _run(next).whenComplete(() {
+            _running.remove(next.trackId);
+            unawaited(_pump());
+          }),
+        );
+      }
+    } finally {
+      _pumping = false;
+    }
+  }
+
+  Future<void> _set(String id, DownloadsCompanion c) => (db.update(db.downloads)..where((d) => d.trackId.equals(id))).write(c.copyWith(updatedAt: Value(nowMs())));
+
+  Future<void> _run(DownloadRow row) async {
+    final id = row.trackId;
+    _cancelled.remove(id);
+    await _set(id, const DownloadsCompanion(state: Value('running')));
+    try {
+      final quality = row.quality == 'normal' ? StreamQuality.normal : StreamQuality.high;
+      final s = await resolver.resolve(id.substring(3), quality: quality);
+      final total = s.contentLength;
+      final path = '${_base(id)}.${s.extension}';
+      final part = File('$path.part');
+      var done = part.existsSync() ? await part.length() : 0;
+      if (total != null && done > total) {
+        await part.delete();
+        done = 0;
+      }
+      final sink = part.openWrite(mode: FileMode.append);
+      try {
+        await _set(id, DownloadsCompanion(bytesTotal: Value(total), format: Value(s.extension)));
+        var lastReport = DateTime(0);
+        while (total == null || done < total) {
+          if (_cancelled.contains(id)) throw const _Cancelled();
+          final end = total == null ? done + _chunk - 1 : (done + _chunk - 1).clamp(0, total - 1);
+          final uri = Uri.parse(s.url);
+          final req = http.Request('GET', uri.replace(queryParameters: {...uri.queryParameters, 'range': '$done-$end'}))..headers['User-Agent'] = s.userAgent;
+          final res = await _http.send(req).timeout(const Duration(seconds: 30));
+          if (res.statusCode >= 400) throw NetworkFailure('download ${res.statusCode}');
+          var got = 0;
+          await for (final b in res.stream) {
+            sink.add(b);
+            got += b.length;
+          }
+          if (got == 0) break;
+          done += got;
+          if (DateTime.now().difference(lastReport) > const Duration(milliseconds: 400)) {
+            lastReport = DateTime.now();
+            await _set(id, DownloadsCompanion(bytesDone: Value(done), progress: Value(total == null ? 0 : done / total)));
+          }
+        }
+      } finally {
+        await sink.close();
+      }
+      if (total != null && await part.length() != total) throw const DownloadFailure('size mismatch');
+      await part.rename(path);
+      await _set(id, DownloadsCompanion(state: const Value('done'), filePath: Value(path), bytesDone: Value(done), progress: const Value(1)));
+      if (settings.get(Settings.downloadLyrics)) {
+        final t = await library.trackById(id);
+        if (t != null) unawaited(lyrics.forTrack(t).then((_) {}, onError: (_) {}));
+      }
+    } on _Cancelled {
+      final still = await (db.select(db.downloads)..where((d) => d.trackId.equals(id))).getSingleOrNull();
+      if (still != null && still.state == 'running') await _set(id, const DownloadsCompanion(state: Value('paused')));
+    } on Object catch (e) {
+      final f = e is AppFailure ? e : DownloadFailure('$e');
+      Log.w('download', 'failed $id', f);
+      if (e is FileSystemException && (e.osError?.errorCode == 28)) {
+        await _set(id, const DownloadsCompanion(state: Value('failed'), errorCode: Value('storageFull')));
+        await pauseAll();
+        return;
+      }
+      final retries = row.retries + 1;
+      final retriable = f is NetworkFailure || f is OfflineFailure || f is DownloadFailure;
+      if (retriable && retries <= _backoff.length) {
+        await _set(id, DownloadsCompanion(state: const Value('paused'), retries: Value(retries), errorCode: Value(f.code)));
+        Timer(_backoff[retries - 1], () async {
+          await _set(id, const DownloadsCompanion(state: Value('queued')));
+          unawaited(_pump());
+        });
+      } else {
+        await _set(id, DownloadsCompanion(state: const Value('failed'), errorCode: Value(f.code), retries: Value(retries)));
+      }
+    }
+  }
+}
+
+class _Cancelled implements Exception {
+  const _Cancelled();
+}

@@ -1,0 +1,109 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../core/design/icons.dart';
+import '../../core/design/theme.dart';
+import '../../core/design/tokens.dart';
+import '../../core/errors/messages.dart';
+import '../../core/widgets/basics.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../common/menus.dart';
+import '../common/toast.dart';
+import '../common/track_row.dart';
+
+/// Everything you've played, newest first, grouped by day.
+class HistoryScreen extends ConsumerWidget {
+  const HistoryScreen({super.key});
+
+  static String dayLabel(DateTime d, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    if (diff < 7) return DateFormat.EEEE().format(d);
+    return DateFormat.yMMMd().format(d);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final s = ref.read(servicesProvider);
+    ref.watch(settingsTickProvider);
+    final paused = s.settings.get(Settings.pauseHistory);
+    final async = ref.watch(historyProvider);
+    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
+    final now = DateTime.now();
+    return LargeTitlePage(
+      title: 'History',
+      onRefresh: () async => ref.invalidate(historyProvider),
+      actions: [
+        PopupMenuButton<String>(
+          icon: Icon(YIcons.more, color: c.text1),
+          tooltip: 'More',
+          onSelected: (v) async {
+            if (v == 'pause') {
+              await s.settings.set(Settings.pauseHistory, !paused);
+            } else if (v == 'clear') {
+              if (await confirm(context, title: 'Clear history?', message: 'This also resets your insights and mixes on every synced device.', action: 'Clear')) {
+                await s.library.clearHistory();
+                ref.invalidate(historyProvider);
+                showToast('History cleared');
+              }
+            }
+          },
+          itemBuilder: (_) => [PopupMenuItem(value: 'pause', child: Text(paused ? 'Resume history' : 'Pause history')), const PopupMenuItem(value: 'clear', child: Text('Clear history'))],
+        ),
+      ],
+      slivers: [
+        if (paused)
+          SliverToBoxAdapter(
+            child: Gutter(
+              child: Container(
+                padding: const EdgeInsets.all(Space.m),
+                decoration: BoxDecoration(color: c.surface1, borderRadius: BorderRadius.circular(Radii.control)),
+                child: Text('History is paused. New plays aren’t saved.', style: TypeScale.subhead.copyWith(color: c.text2)),
+              ),
+            ),
+          ),
+        ...switch (async) {
+          AsyncData(:final value) when value.isEmpty => [
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(icon: YIcons.history, message: 'Songs you play show up here.'),
+            ),
+          ],
+          AsyncData(:final value) => [
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: g - Space.s),
+              sliver: SliverList.builder(
+                itemCount: value.length,
+                itemBuilder: (_, i) {
+                  final (row, track) = value[i];
+                  final at = DateTime.fromMillisecondsSinceEpoch(row.startedAt);
+                  final header = i == 0 || dayLabel(DateTime.fromMillisecondsSinceEpoch(value[i - 1].$1.startedAt), now) != dayLabel(at, now);
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (header)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(Space.s, Space.l, Space.s, Space.xs),
+                          child: Text(dayLabel(at, now), style: TypeScale.headline.copyWith(color: c.text1)),
+                        ),
+                      if (track != null) TrackRow(track: track, subtitle: '${track.artistLine} · ${DateFormat.jm().format(at)}', onTap: () => s.player.playTrack(track)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+          AsyncError(:final error) => [SliverFillRemaining(hasScrollBody: false, child: ErrorState(message: userMessage(error)))],
+          _ => [const SliverToBoxAdapter(child: Gutter(child: SkeletonRows()))],
+        },
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+      ],
+    );
+  }
+}

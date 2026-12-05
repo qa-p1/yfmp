@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../app/providers.dart';
+import '../../app/services.dart';
+import '../../core/design/icons.dart';
+import '../../core/design/theme.dart';
+import '../../core/design/tokens.dart';
+import '../../core/logging/log.dart';
+import '../../core/widgets/basics.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../common/toast.dart';
+
+const repoUrl = 'https://github.com/qa-p1/yfmp';
+
+/// About (spec 03 §10.13): version, updates, logs for bug reports, licenses.
+class AboutScreen extends ConsumerWidget {
+  const AboutScreen({super.key});
+
+  Future<void> _exportLogs(AppServices s) async {
+    final lines = ['YFMP ${s.version} on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}', ...Log.recent()].join('\n');
+    final path = Log.filePath;
+    final full = path != null && File(path).existsSync() ? Log.redact(await File(path).readAsString()) : lines;
+    final out = await FilePicker.saveFile(dialogTitle: 'Save logs', fileName: 'yfmp-logs.txt', mimeType: 'text/plain', bytes: utf8.encode(full));
+    if (out == null) {
+      await Clipboard.setData(ClipboardData(text: full.length > 200000 ? full.substring(full.length - 200000) : full));
+      showToast('Logs copied. Paste them into your bug report.');
+      return;
+    }
+    showToast('Logs saved');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final s = ref.read(servicesProvider);
+    ref.watch(settingsTickProvider);
+    final update = ref.watch(updateProvider);
+    return LargeTitlePage(
+      title: 'About',
+      slivers: [
+        SliverToBoxAdapter(
+          child: Gutter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('YFMP', style: TypeScale.display.copyWith(color: c.text1)),
+                Text('Your Fav Music Player · version ${s.version}', style: TypeScale.subhead.copyWith(color: c.text2)),
+                const SizedBox(height: Space.m),
+                Text(
+                  'Free and open source. No accounts, no ads, no tracking. Music comes from YouTube Music; your library lives on your devices and, if you turn on sync, in your own Supabase project.',
+                  style: TypeScale.body.copyWith(color: c.text2),
+                ),
+                const SizedBox(height: Space.xl),
+              ],
+            ),
+          ),
+        ),
+        SliverList.list(
+          children: [
+            SettingsTile(
+              title: 'Check for updates',
+              subtitle: switch (update) {
+                AsyncData(:final value) when value != null => 'Version ${value.version} is available',
+                AsyncData() => 'You’re up to date',
+                AsyncError() => 'Couldn’t check right now',
+                _ => 'Checking…',
+              },
+              onTap: () async {
+                final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
+                ref.invalidate(updateProvider);
+                if (u != null) {
+                  await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
+                } else {
+                  showToast('You’re up to date');
+                }
+              },
+            ),
+            SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
+            SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
+            SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
+            SettingsTile(
+              title: 'Report a problem',
+              onTap: () => launchUrl(Uri.parse('$repoUrl/issues/new'), mode: LaunchMode.externalApplication),
+            ),
+            SettingsTile(
+              title: 'Source code',
+              subtitle: repoUrl.replaceFirst('https://', ''),
+              onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
+            ),
+            SettingsTile(
+              title: 'Open-source licenses',
+              onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Space.l),
+              child: Row(
+                children: [
+                  Icon(YIcons.info, size: 16, color: c.text3),
+                  const SizedBox(width: Space.s),
+                  Expanded(
+                    child: Text('YFMP isn’t affiliated with YouTube or Google.', style: TypeScale.footnote.copyWith(color: c.text3)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: Layout.miniPlayerHeight + Space.x3),
+          ],
+        ),
+      ],
+    );
+  }
+}

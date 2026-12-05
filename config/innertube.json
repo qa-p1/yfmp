@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "clients": {
+    "WEB_REMIX": { "version": "1.20260213.01.00" },
+    "IOS": {
+      "version": "21.03.1",
+      "userAgent": "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
+      "osVersion": "18.2.22C152"
+    },
+    "ANDROID": {
+      "version": "21.03.38",
+      "userAgent": "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+      "sdk": 34
+    }
+  },
+  "playerClientsOrder": ["IOS", "ANDROID"]
+}

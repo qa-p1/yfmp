@@ -1,0 +1,111 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+
+import '../../core/errors/app_failure.dart';
+import '../../data/db/database.dart';
+import '../../data/repositories/cache_repository.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../models.dart';
+import '../youtube/playback_resolver.dart';
+import 'playback_controller.dart';
+import 'stream_proxy.dart';
+
+/// Finds the best source for a track: download → own file → stream cache →
+/// loopback proxy (spec 04 §6). Resolutions are cached until 30 min before
+/// expiry; concurrent resolves of one track share a future.
+class StreamService implements TrackLocator {
+  StreamService({required this.db, required this.cache, required this.resolver, required this.settings, required Directory cacheDir, this.onMobileData}) {
+    proxy = StreamProxy(resolve: _resolve, cacheLookup: cache.cachedFile, cacheStored: cache.putCached, cacheDir: cacheDir);
+  }
+
+  final AppDatabase db;
+  final CacheRepository cache;
+  final PlaybackResolver resolver;
+  final SettingsRepository settings;
+  final bool Function()? onMobileData;
+  late final StreamProxy proxy;
+  final _inflight = <String, Future<ResolvedStream>>{};
+  final _loudness = <String, double?>{};
+
+  Future<void> start() => proxy.start();
+
+  StreamQuality get _quality {
+    final key = (onMobileData?.call() ?? false) ? Settings.streamQualityMobile : Settings.streamQuality;
+    return StreamQuality.values.asNameMap()[settings.get(key)] ?? StreamQuality.high;
+  }
+
+  Future<ResolvedStream> _resolve(String trackId, {bool force = false}) {
+    if (!force) {
+      final f = _inflight[trackId];
+      if (f != null) return f;
+    }
+    final fut = () async {
+      if (!force) {
+        final c = await cache.resolved(trackId);
+        if (c != null) return c;
+      } else {
+        await cache.dropResolved(trackId);
+      }
+      if (!trackId.startsWith('yt:')) throw const UnplayableFailure('not a YouTube track');
+      final r = await resolver.resolve(trackId.substring(3), quality: _quality);
+      _loudness[trackId] = r.loudnessDb;
+      await cache.putResolved(trackId, r);
+      return r;
+    }();
+    _inflight[trackId] = fut;
+    return fut.whenComplete(() {
+      _inflight.remove(trackId);
+    });
+  }
+
+  /// A finished download or indexed own file for [t], if present.
+  Future<String?> localFileFor(Track t) async {
+    final d = await (db.select(db.downloads)..where((x) => x.trackId.equals(t.id) & x.state.equals('done'))).getSingleOrNull();
+    if (d?.filePath != null && File(d!.filePath!).existsSync()) return d.filePath;
+    if (t.isLocal) {
+      final p = t.localPath ?? (await (db.select(db.localFilesIndex)..where((x) => x.trackId.equals(t.id))).getSingleOrNull())?.path;
+      if (p != null && File(p).existsSync()) return p;
+      final row = await (db.select(db.tracks)..where((x) => x.id.equals(t.id))).getSingleOrNull();
+      if (row?.localDeviceId != null) throw OnOtherDeviceFailure(row!.localDeviceId!);
+      throw const LocalFileMissingFailure();
+    }
+    return null;
+  }
+
+  @override
+  Future<String> urlFor(Track t) async {
+    final local = await localFileFor(t);
+    if (local != null) return local;
+    final cached = await cache.cachedFile(t.id);
+    if (cached != null) return cached;
+    // Resolve before handing the URL to mpv so errors surface here.
+    await _resolve(t.id);
+    return proxy.urlFor(t.id).toString();
+  }
+
+  @override
+  Future<void> warm(Track t) async {
+    try {
+      if (await localFileFor(t) != null || await cache.cachedFile(t.id) != null) return;
+      await _resolve(t.id);
+    } on Object {
+      // Warming is best effort.
+    }
+  }
+
+  @override
+  Future<void> prebuffer(Track t) async {
+    if (t.isLocal) return;
+    await proxy.prebuffer(t.id);
+  }
+
+  @override
+  Future<double?> loudnessFor(Track t) async {
+    if (_loudness.containsKey(t.id)) return _loudness[t.id];
+    if (t.loudnessDb != null) return t.loudnessDb;
+    final r = await cache.resolved(t.id);
+    return r?.loudnessDb;
+  }
+}
