@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:media_kit/media_kit.dart';
 
@@ -26,7 +27,7 @@ class Deck {
     _configured = true;
     final n = _native;
     if (n == null) return;
-    for (final (k, v) in const [
+    for (final (k, v) in [
       ('vid', 'no'),
       ('audio-display', 'no'),
       ('gapless-audio', 'weak'),
@@ -37,6 +38,9 @@ class Deck {
       ('audio-client-name', 'YFMP'),
       ('cache-pause-initial', 'no'),
       ('ytdl', 'no'),
+      // Headless test runs (CI, xvfb) have no sound card; mpv would end
+      // every file at once. YFMP_AUDIO_OUT=null plays silently in real time.
+      if (Platform.environment['YFMP_AUDIO_OUT'] case final ao? when ao.isNotEmpty) ('ao', ao),
     ]) {
       try {
         await n.setProperty(k, v);

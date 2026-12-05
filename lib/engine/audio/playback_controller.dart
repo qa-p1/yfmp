@@ -524,7 +524,12 @@ class PlaybackController {
 
   void _onPosition(int deck, Duration p) {
     if (deck != _active) return;
-    if (p > const Duration(seconds: 2)) _failStreak = 0;
+    if (p > const Duration(seconds: 2)) {
+      // The file is playing: any earlier error came from prefetching the
+      // gapless next entry, not from this track.
+      _failStreak = 0;
+      _deckFailed = false;
+    }
     final dur = _deck.player.state.duration;
     final buffered = _deck.player.state.buffer;
     _pos = PositionState(p, buffered, dur);

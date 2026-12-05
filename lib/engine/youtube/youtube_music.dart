@@ -335,6 +335,7 @@ class YouTubeMusic {
     final albums = <AlbumRef>[];
     final singles = <AlbumRef>[];
     final related = <ArtistSummary>[];
+    final videos = <Track>[];
     String? songsBrowseId;
     for (final (title, shelf, key) in shelves(raw)) {
       final t = normalizedTitle(title);
@@ -348,8 +349,13 @@ class YouTubeMusic {
         singles.addAll(items.where((i) => i.kind == RawKind.album).map((i) => _withArtist(i.toAlbumRef(), name, channelId, single: true)));
       } else if (t.startsWith('fans might also like') || t.startsWith('similar') || t.contains('also like')) {
         related.addAll(items.where((i) => i.kind == RawKind.artist).map((i) => i.toArtist()));
+      } else if (t.startsWith('videos')) {
+        videos.addAll(playableTracks(items).map((i) => i.toTrack()));
       }
     }
+    // Some responses (regions, signed-out sessions) carry no Songs shelf;
+    // the artist's music videos are the next best thing to play.
+    if (top.isEmpty) top.addAll(videos.take(10));
     return ArtistPage(
       summary: ArtistSummary(id: 'yt:$channelId', name: name, thumbnailUrl: thumb),
       topSongs: top,

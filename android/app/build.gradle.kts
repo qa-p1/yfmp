@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "io.github.qap1.yfmp"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler 13 needs API 37 to compile against.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

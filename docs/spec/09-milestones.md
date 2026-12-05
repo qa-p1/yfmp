@@ -1,5 +1,9 @@
 # 09 · Milestones, spikes and risks
 
+> **Status (0.1.0-beta.1):** the owner asked for the app in one pass, so M0–M4 were built
+> together rather than milestone by milestone. Device spikes (S2, S3, S8, S10) and the CI jobs
+> that need recorded baselines are still open; see `docs/decisions.md`.
+
 Work happens in this order. A milestone is done only when every acceptance item passes and the
 definition of done (§4) holds. Each milestone ends with a pre-release build (`-beta.N`) the
 owner installs on their own devices.
