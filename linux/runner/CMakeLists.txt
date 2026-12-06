@@ -19,6 +19,13 @@ apply_standard_settings(${BINARY_NAME})
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
+# libgcc_s must be the first library the loader searches. libflutter_linux_gtk
+# exports its own _Unwind_* symbols; when they come first, LuaJIT inside the
+# system libmpv (Arch and others) unwinds through them and segfaults the app as
+# soon as any built-in mpv script raises a Lua error. Link options land before
+# every library on the command line, so this puts libgcc_s first in DT_NEEDED.
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
