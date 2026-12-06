@@ -71,7 +71,7 @@ class SmartListScreen extends ConsumerWidget {
           height: size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Radii.artLarge),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.accent, Color.lerp(c.accent, c.bg, 0.7)!]),
+            color: c.accent,
           ),
           child: Icon(kind.icon, size: size * 0.36, color: c.onAccent),
         ),

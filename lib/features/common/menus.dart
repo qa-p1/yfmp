@@ -29,11 +29,15 @@ Future<void> showActionMenu(BuildContext context, {required List<MenuAction> act
   final c = context.colors;
   final wide = MediaQuery.sizeOf(context).width >= Layout.compactMax;
   if (at != null && wide) {
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    // [at] is in window coordinates, so measure against the root overlay and
+    // open on the root navigator. The nearest overlay is the content pane's,
+    // which starts at the sidebar edge and pushed the menu sideways.
+    final overlay = Overlay.of(context, rootOverlay: true).context.findRenderObject()! as RenderBox;
     final chosen = await showMenu<int>(
       context: context,
+      useRootNavigator: true,
       color: c.surface2,
-      position: RelativeRect.fromRect(at & const Size(1, 1), Offset.zero & overlay.size),
+      position: RelativeRect.fromRect(overlay.globalToLocal(at) & const Size(1, 1), Offset.zero & overlay.size),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.control),
         side: BorderSide(color: c.line),

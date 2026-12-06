@@ -75,22 +75,34 @@ class AppShell extends ConsumerWidget {
     if (w >= Layout.expandedMin) {
       final panel = ref.watch(rightPanelProvider);
       final collapsed = ref.watch(sidebarCollapsedProvider);
-      body = Column(
+      // ANM layout: the sidebar runs full height; the player floats as a
+      // card under the content, inset from the edges.
+      body = Row(
         children: [
+          _Sidebar(index: shell.currentIndex, onSelect: _go, collapsed: collapsed),
           Expanded(
-            child: Row(
+            child: Column(
               children: [
-                _Sidebar(index: shell.currentIndex, onSelect: _go, collapsed: collapsed),
-                Expanded(child: content),
-                if (panel != null)
-                  SizedBox(
-                    width: Layout.rightPanelWidth,
-                    child: RightPanel(tab: panel, onTab: ref.read(rightPanelProvider.notifier).set),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(child: content),
+                      if (panel != null)
+                        SizedBox(
+                          width: Layout.rightPanelWidth,
+                          child: RightPanel(tab: panel, onTab: ref.read(rightPanelProvider.notifier).set),
+                        ),
+                    ],
+                  ),
+                ),
+                if (hasTrack)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.l),
+                    child: PlayerBar(panel: panel, onPanel: ref.read(rightPanelProvider.notifier).toggle),
                   ),
               ],
             ),
           ),
-          if (hasTrack) PlayerBar(panel: panel, onPanel: ref.read(rightPanelProvider.notifier).toggle),
         ],
       );
     } else if (w >= Layout.compactMax) {
@@ -129,14 +141,13 @@ class AppShell extends ConsumerWidget {
         bottomNavigationBar: w < Layout.compactMax
             ? NavigationBar(
                 height: Layout.tabBarHeight,
-                backgroundColor: c.bg,
                 selectedIndex: shell.currentIndex,
                 onDestinationSelected: _go,
                 destinations: [
                   for (var i = 0; i < 4; i++)
                     NavigationDestination(
                       icon: Icon(_icons[i]),
-                      selectedIcon: Icon(_active[i], color: c.accentText),
+                      selectedIcon: Icon(_active[i]),
                       label: _labels[i],
                     ),
                 ],
@@ -192,21 +203,30 @@ class _SidebarState extends ConsumerState<_Sidebar> {
     child: Material(
       color: selected ? c.surface3 : Colors.transparent,
       borderRadius: BorderRadius.circular(Radii.control),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.control),
         onTap: onTap,
         child: Tooltip(
           message: widget.collapsed ? label : '',
           child: SizedBox(
-            height: 44,
+            height: 40,
             child: Row(
               children: [
-                const SizedBox(width: Space.m),
-                Icon(icon, color: selected ? c.accentText : c.text1, size: 22),
+                // ANM: a short accent bar marks the current page.
+                Container(
+                  width: 3,
+                  height: 18,
+                  decoration: BoxDecoration(color: selected ? c.accentText : Colors.transparent, borderRadius: BorderRadius.circular(2)),
+                ),
+                const SizedBox(width: Space.m - 3),
+                Icon(icon, color: selected ? c.text1 : c.text2, size: 20),
                 if (!widget.collapsed) ...[
                   const SizedBox(width: Space.m),
                   Expanded(
-                    child: Text(label, style: TypeScale.bodyStrong.copyWith(color: selected ? c.text1 : c.text2)),
+                    child: Text(
+                      label,
+                      style: TypeScale.callout.copyWith(fontSize: 15, color: selected ? c.text1 : c.text2, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+                    ),
                   ),
                   if (badge != null)
                     Padding(
@@ -256,7 +276,10 @@ class _SidebarState extends ConsumerState<_Sidebar> {
 
     return Container(
       width: collapsed ? 72.0 : Layout.sidebarWidth,
-      color: c.surface1,
+      decoration: BoxDecoration(
+        color: c.surface1,
+        border: Border(right: BorderSide(color: c.line)),
+      ),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,10 +289,17 @@ class _SidebarState extends ConsumerState<_Sidebar> {
               child: Row(
                 children: [
                   if (!collapsed) ...[
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(10)),
+                      child: Icon(YIcons.waveform, size: 20, color: c.onAccent),
+                    ),
+                    const SizedBox(width: Space.m - 2),
                     Expanded(
                       child: Text(
                         'YFMP',
-                        style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                        style: TypeScale.headline.copyWith(fontSize: 18, color: c.text1, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                       ),
                     ),
                     YIconButton(icon: YIcons.search, label: 'Quick find (Ctrl K)', size: 20, color: c.text2, onPressed: () => showCommandPalette(context)),

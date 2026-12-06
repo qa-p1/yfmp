@@ -14,7 +14,11 @@ void showToast(String message, {VoidCallback? onUndo, String undoLabel = 'Undo',
   final ctx = m.context;
   final c = ctx.colors;
   final w = MediaQuery.sizeOf(ctx).width;
-  final bottom = w < Layout.compactMax ? Layout.tabBarHeight + Layout.miniPlayerHeight + 24 : (w >= Layout.expandedMin ? Layout.playerBarHeight + 16 : Layout.miniPlayerHeight + 24);
+  // On phones the shell Scaffold already floats snackbars above the tab bar
+  // and safe area; only the floating mini player needs clearing.
+  final phone = w < Layout.compactMax;
+  final side = phone ? 16.0 : ((w - 440) / 2).clamp(16.0, double.infinity);
+  final bottom = phone ? Layout.miniPlayerHeight + Space.l : (w >= Layout.expandedMin ? Layout.playerBarHeight + 16 : Layout.miniPlayerHeight + 24);
   m
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -22,9 +26,11 @@ void showToast(String message, {VoidCallback? onUndo, String undoLabel = 'Undo',
         content: Text(message, style: TypeScale.callout.copyWith(color: c.text1)),
         behavior: SnackBarBehavior.floating,
         backgroundColor: c.surface3,
+        elevation: 8,
         duration: onUndo == null ? duration : const Duration(seconds: 5),
-        margin: EdgeInsets.fromLTRB(16, 0, 16, bottom + MediaQuery.paddingOf(ctx).bottom),
-        width: w >= Layout.compactMax ? null : null,
+        // Phones: full width above the mini player. Larger windows: a
+        // compact pill centred above the player instead of a page-wide bar.
+        margin: EdgeInsets.fromLTRB(side, 0, side, bottom + (phone ? 0 : MediaQuery.paddingOf(ctx).bottom)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
         action: onUndo == null ? null : SnackBarAction(label: undoLabel, textColor: c.accentText, onPressed: onUndo),
       ),

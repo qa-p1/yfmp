@@ -52,14 +52,14 @@ class YColors {
 
   static YColors dark(AccentChoice a) => YColors(
     brightness: Brightness.dark,
-    bg: const Color(0xFF0F0F11),
-    surface1: const Color(0xFF17171A),
-    surface2: const Color(0xFF202024),
-    surface3: const Color(0xFF2A2A2F),
-    line: const Color(0x14FFFFFF),
-    text1: const Color(0xFFF4F2EE),
-    text2: const Color(0xFFABA79F),
-    text3: const Color(0xFF7A766F),
+    bg: const Color(0xFF0B0B0E),
+    surface1: const Color(0xFF151519),
+    surface2: const Color(0xFF1D1D22),
+    surface3: const Color(0xFF26262C),
+    line: const Color(0xFF2A2A30),
+    text1: const Color(0xFFF5F5F5),
+    text2: const Color(0xFFA9A9B2),
+    text3: const Color(0xFF74747E),
     accent: a.dark,
     accentPressed: a.darkPressed,
     accentText: a.dark,
@@ -92,6 +92,7 @@ class YColors {
 /// Accent choices (spec 02 §2.3). Light-text values are verified by
 /// `test/design/contrast_test.dart`.
 enum AccentChoice {
+  crimson('Crimson', Color(0xFFF33561), Color(0xFFE0244F), Color(0xFFB8143D), Color(0xFFFFFFFF)),
   marigold('Marigold', Color(0xFFF5A524), Color(0xFFE3931A), Color(0xFF9A5B00)),
   tomato('Tomato', Color(0xFFFF7A59), Color(0xFFEB6847), Color(0xFFB23A1A)),
   fern('Fern', Color(0xFF7BCB5A), Color(0xFF69B84A), Color(0xFF2F7A1F)),
@@ -99,15 +100,17 @@ enum AccentChoice {
   rose('Rose', Color(0xFFF27BA0), Color(0xFFE0688E), Color(0xFFA3305A)),
   slate('Slate', Color(0xFFB9C2CF), Color(0xFFA6AFBC), Color(0xFF47505C));
 
-  const AccentChoice(this.label, this.dark, this.darkPressed, this.lightText);
+  const AccentChoice(this.label, this.dark, this.darkPressed, this.lightText, [this.onAccent = const Color(0xFF1A1204)]);
 
   final String label;
   final Color dark;
   final Color darkPressed;
   final Color lightText;
-  Color get onAccent => const Color(0xFF1A1204);
 
-  static AccentChoice byName(String? name) => AccentChoice.values.firstWhere((a) => a.name == name, orElse: () => AccentChoice.marigold);
+  /// Text/icons drawn on an [dark] fill.
+  final Color onAccent;
+
+  static AccentChoice byName(String? name) => AccentChoice.values.firstWhere((a) => a.name == name, orElse: () => AccentChoice.crimson);
 }
 
 /// WCAG 2.x contrast ratio between two opaque colours.

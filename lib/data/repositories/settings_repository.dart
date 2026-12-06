@@ -32,7 +32,7 @@ abstract final class Settings {
   static const cacheLimitMb = SettingKey<int>('cache_limit_mb', 0); // 0 = platform default
   static const cacheRetentionDays = SettingKey<int>('cache_retention_days', 30);
   static const themeMode = SettingKey<String>('theme_mode', 'system', synced: true);
-  static const accent = SettingKey<String>('accent', 'marigold', synced: true);
+  static const accent = SettingKey<String>('accent', 'crimson', synced: true);
   static const coverTint = SettingKey<bool>('cover_tint', true, synced: true);
   static const reduceMotion = SettingKey<String>('reduce_motion', 'system');
   static const lyricsSize = SettingKey<String>('lyrics_size', 'm', synced: true);

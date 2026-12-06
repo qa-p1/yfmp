@@ -18,6 +18,7 @@ import '../../engine/recommendations/mixes.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/tiles.dart';
+import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/devices_sheet.dart';
 import 'setup_cards.dart';
@@ -63,7 +64,7 @@ class HomePage extends ConsumerWidget {
           SliverToBoxAdapter(child: _QuickPicks(tracks: f.quickPicks)),
         ],
         if (showMixes) const SliverToBoxAdapter(child: _Mixes()),
-        if (showCharts && f.global.isNotEmpty) ..._ranked(context, ref, 'Trending globally', f.global, 'chart:global'),
+        if (showCharts && f.global.isNotEmpty) ..._ranked(context, ref, 'Trending globally', f.global, 'chart:global', eyebrow: 'Daily top music · Global'),
         if (f.newReleases.isNotEmpty) ...[
           const SliverToBoxAdapter(
             child: Gutter(child: SectionHeader(title: 'Trending albums')),
@@ -72,7 +73,7 @@ class HomePage extends ConsumerWidget {
             child: MediaShelf(items: [for (final a in f.newReleases) AlbumItem(a)], onOpen: context.openItem),
           ),
         ],
-        if (showCharts && f.regional.isNotEmpty) ..._ranked(context, ref, 'Top in ${f.regionTitle.isEmpty ? s.region : f.regionTitle}', f.regional, 'chart:region'),
+        if (showCharts && f.regional.isNotEmpty) ..._ranked(context, ref, 'Top in ${f.regionTitle.isEmpty ? s.region : f.regionTitle}', f.regional, 'chart:region', eyebrow: 'Charts · This week'),
         for (final shelf in f.shelves.where((x) => x.items.isNotEmpty).take(6)) ...[
           SliverToBoxAdapter(
             child: Gutter(child: SectionHeader(title: shelf.title)),
@@ -100,7 +101,7 @@ class HomePage extends ConsumerWidget {
     ];
 
     return LargeTitlePage(
-      title: 'Home',
+      title: 'Listen now',
       onRefresh: refresh,
       actions: [
         if (sync?.enabled ?? false)
@@ -116,22 +117,39 @@ class HomePage extends ConsumerWidget {
     );
   }
 
-  List<Widget> _ranked(BuildContext context, WidgetRef ref, String title, List<Track> tracks, String id) {
+  List<Widget> _ranked(BuildContext context, WidgetRef ref, String title, List<Track> tracks, String id, {String? eyebrow}) {
     final ctx = QueueContext(type: 'chart', id: id, title: title);
-    final wide = MediaQuery.sizeOf(context).width >= Layout.expandedMin;
+    final cols = MediaQuery.sizeOf(context).width >= Layout.expandedMin ? 2 : 1;
     final s = ref.read(servicesProvider);
+    final list = tracks.take(cols == 2 ? 10 : 6).toList();
+    final c = context.colors;
     return [
       SliverToBoxAdapter(
-        child: Gutter(child: SectionHeader(title: title)),
+        child: Gutter(
+          child: SectionHeader(title: title, eyebrow: eyebrow, icon: YIcons.insights),
+        ),
       ),
       GutterSliver(
         sliver: SliverGrid.builder(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: wide ? 2 : 1, mainAxisExtent: 60, crossAxisSpacing: Space.xl),
-          itemCount: tracks.length,
-          itemBuilder: (_, i) => TrackRow(
-            track: tracks[i],
-            subtitle: '${i + 1} · ${tracks[i].artistLine}',
-            onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: 72, crossAxisSpacing: Space.l, mainAxisSpacing: Space.s),
+          itemCount: list.length,
+          itemBuilder: (_, i) => Row(
+            children: [
+              SizedBox(
+                width: 30,
+                child: Text(
+                  '${i + 1}',
+                  style: TypeScale.headline.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Expanded(
+                child: TrackRow(
+                  track: list[i],
+                  card: true,
+                  onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -179,47 +197,33 @@ class _TodaysPick extends ConsumerWidget {
       TrackItem(:final track) => ref.watch(likedIdsProvider).value?.contains(track.id) ?? false,
       PlaylistItem() => false,
     };
-    // Header and card share one 720 px column so "Not interested" sits on
-    // the card's right edge rather than the page's.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeader(
-              title: "Today's pick",
-              top: Space.xs,
-              trailing: YIconButton(
-                icon: YIcons.close,
-                label: 'Not interested',
-                size: 18,
-                color: context.colors.text2,
-                onPressed: () async {
-                  await s.mixes.skipTodaysPick(item.id);
-                  ref.invalidate(todaysPickProvider);
-                },
-              ),
-            ),
-            HeroCard(
-              item: item,
-              why: pick.why,
-              saved: saved,
-              // A song with no album page plays instead of doing nothing.
-              onOpen: () => item is TrackItem && item.track.albumId == null ? playItem(ref, item) : context.openItem(item),
-              onPlay: () => playItem(ref, item),
-              onSave: item is PlaylistItem
-                  ? null
-                  : () => switch (item) {
-                      AlbumItem(:final album) => s.library.setAlbumSaved(album, !saved),
-                      ArtistItem(:final artist) => s.library.setArtistFollowed(artist, !saved),
-                      TrackItem(:final track) => s.library.setLiked(track, !saved),
-                      PlaylistItem() => null,
-                    },
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s),
+      child: HeroCard(
+        item: item,
+        why: pick.why,
+        saved: saved,
+        // A song with no album page plays instead of doing nothing.
+        onOpen: () => item is TrackItem && item.track.albumId == null ? playItem(ref, item) : context.openItem(item),
+        onPlay: () => playItem(ref, item),
+        onQueue: item is TrackItem
+            ? () {
+                s.player.addToQueue([item.track]);
+                showToast('Added to queue');
+              }
+            : null,
+        onSave: item is PlaylistItem
+            ? null
+            : () => switch (item) {
+                AlbumItem(:final album) => s.library.setAlbumSaved(album, !saved),
+                ArtistItem(:final artist) => s.library.setArtistFollowed(artist, !saved),
+                TrackItem(:final track) => s.library.setLiked(track, !saved),
+                PlaylistItem() => null,
+              },
+        onDismiss: () async {
+          await s.mixes.skipTodaysPick(item.id);
+          ref.invalidate(todaysPickProvider);
+        },
       ),
     );
   }
@@ -269,7 +273,11 @@ class _Continue extends ConsumerWidget {
     final items = <Widget>[];
     for (final t in recent) {
       if (items.length >= (wide ? 8 : 6)) break;
-      if (t.albumId != null && !t.isLocal && seenAlbums.add(t.albumId!) && recent.where((x) => x.albumId == t.albumId).length > 1) {
+      // Several recent songs from one album collapse into the album tile;
+      // a lone song stays a song. (Marking the album seen before checking
+      // the count used to drop lone songs and left Continue empty.)
+      if (t.albumId != null && !t.isLocal && !seenAlbums.contains(t.albumId) && recent.where((x) => x.albumId == t.albumId).length > 1) {
+        seenAlbums.add(t.albumId!);
         items.add(
           QuickTile(
             title: t.albumTitle ?? t.title,
@@ -294,6 +302,7 @@ class _Continue extends ConsumerWidget {
         );
       }
     }
+    if (items.isEmpty) return const SizedBox.shrink();
     return Gutter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,34 +322,21 @@ class _QuickPicks extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final w = MediaQuery.sizeOf(context).width;
-    final g = Layout.gutter(w);
-    final wide = w >= Layout.expandedMin;
-    final colWidth = wide ? (w - Layout.sidebarWidth - g * 2) / 3 : w - g * 2 - 40;
-    final cols = <List<Track>>[];
-    for (var i = 0; i < tracks.length; i += 4) {
-      cols.add(tracks.sublist(i, (i + 4).clamp(0, tracks.length)));
-    }
+    final cols = MediaQuery.sizeOf(context).width >= Layout.expandedMin ? 2 : 1;
+    final list = tracks.take(cols == 2 ? 8 : 5).toList();
     final s = ref.read(servicesProvider);
     const ctx = QueueContext(type: 'mix', id: 'quick-picks', title: 'Quick picks');
-    return ShelfRow(
-      height: 4 * 60,
-      padding: EdgeInsets.symmetric(horizontal: g),
-      spacing: Space.l,
-      itemCount: cols.length,
-      itemBuilder: (_, ci) => SizedBox(
-        width: colWidth.clamp(260, 520),
-        child: Column(
-          children: [
-            for (final t in cols[ci])
-              SizedBox(
-                height: 60,
-                child: TrackRow(
-                  track: t,
-                  onTap: () => s.player.playContext(ctx, tracks, startIndex: tracks.indexOf(t)),
-                ),
-              ),
-          ],
+    return Gutter(
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: 72, crossAxisSpacing: Space.l, mainAxisSpacing: Space.s),
+        itemCount: list.length,
+        itemBuilder: (_, i) => TrackRow(
+          track: list[i],
+          card: true,
+          onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
         ),
       ),
     );
@@ -377,36 +373,13 @@ class MixTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final size = tileSize(context);
     final covers = mix.tracks.map((t) => t.artworkUrl).whereType<String>().toSet().take(4).toList();
     return MediaTile(
       size: size,
       item: PlaylistItem(PlaylistRef(id: mix.id, title: mix.title, subtitle: mix.subtitle, artworkUrl: covers.firstOrNull)),
       onTap: () => context.openMix(mix.id),
-      artOverride: Stack(
-        children: [
-          CoverCollage(urls: covers, size: size),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(Radii.art)),
-              child: Container(
-                color: c.scrim,
-                padding: const EdgeInsets.all(Space.s),
-                child: Text(
-                  mix.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TypeScale.title2.copyWith(color: Colors.white),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      artOverride: CoverCollage(urls: covers, size: size),
     );
   }
 }
@@ -477,25 +450,46 @@ class MoodTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // A dark bordered card with the mood's colour as a stripe and a soft
+    // corner, instead of a full saturated block (ANM style).
+    final hue = mood.colorArgb == null ? c.accent : Color(mood.colorArgb!);
     return SizedBox(
       width: width,
       child: Material(
-        color: tileColor(mood, c.surface3),
-        borderRadius: BorderRadius.circular(Radii.art),
+        color: c.surface1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.card),
+          side: BorderSide(color: c.line),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.openMood(mood),
-          child: Padding(
-            padding: const EdgeInsets.all(Space.m),
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Text(
-                mood.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TypeScale.bodyStrong.copyWith(color: Colors.white),
+          child: Row(
+            children: [
+              Container(width: 5, color: hue),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      mood.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.only(right: Space.l),
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: hue, shape: BoxShape.circle),
+                ),
+              ),
+            ],
           ),
         ),
       ),

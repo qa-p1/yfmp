@@ -72,6 +72,29 @@ ThemeData buildTheme(YColors c) {
     extensions: [YColorsExt(c)],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
     visualDensity: VisualDensity.standard,
+    // Selected tab: a soft accent pill with an accent icon. A solid accent
+    // pill under an accent icon made the selected icon invisible.
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: c.bg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: c.accent.withValues(alpha: c.isDark ? 0.18 : 0.14),
+      indicatorShape: pill,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 24, color: s.contains(WidgetState.selected) ? c.accentText : c.text2)),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => TypeScale.micro.copyWith(color: s.contains(WidgetState.selected) ? c.text1 : c.text2, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: c.surface1,
+      indicatorColor: c.accent.withValues(alpha: c.isDark ? 0.18 : 0.14),
+      indicatorShape: pill,
+      selectedIconTheme: IconThemeData(color: c.accentText),
+      unselectedIconTheme: IconThemeData(color: c.text2),
+      selectedLabelTextStyle: TypeScale.micro.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+      unselectedLabelTextStyle: TypeScale.micro.copyWith(color: c.text2),
+    ),
     dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
     iconTheme: IconThemeData(color: c.text1, size: 24),
     appBarTheme: AppBarTheme(

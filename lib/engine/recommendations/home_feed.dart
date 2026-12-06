@@ -107,7 +107,17 @@ class HomeService {
           if (i is TrackItem) i.track,
       ];
     }
-    if (quick.isEmpty) quick = global.tracks.take(20).toList();
+    if (quick.isEmpty && recent.isNotEmpty) {
+      final seed = recent.first.videoId ?? '';
+      quick = await safe(yt.radio(seed), const <Track>[]);
+      quick = [
+        for (final t in quick)
+          if (t.videoId != seed) t,
+      ];
+    }
+    // Last resort: chart songs below the ten Trending already shows, so the
+    // two sections never repeat each other.
+    if (quick.isEmpty) quick = global.tracks.skip(10).take(20).toList();
 
     final feed = HomeFeed(
       shelves: shelves.where((s) => s.key != 'quick-picks').toList(),

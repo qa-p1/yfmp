@@ -361,7 +361,7 @@ class _SmartRow extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(size > 80 ? Radii.art : Radii.artSmall),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [c.accent, Color.lerp(c.accent, c.bg, 0.7)!]),
+          color: c.accent,
         ),
         child: Icon(kind.icon, color: c.onAccent, size: size * 0.42),
       ),

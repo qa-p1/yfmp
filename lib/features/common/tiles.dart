@@ -12,7 +12,6 @@ import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/models.dart';
-import 'credits.dart';
 import 'menus.dart';
 
 double tileSize(BuildContext context) => MediaQuery.sizeOf(context).width >= Layout.expandedMin ? Layout.tileExpanded : Layout.tileCompact;
@@ -85,6 +84,7 @@ class MediaShelf extends StatelessWidget {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return ShelfRow(
       height: shelfHeight(context),
+      itemWidth: tileSize(context),
       itemCount: items.length,
       padding: EdgeInsets.symmetric(horizontal: g),
       itemBuilder: (_, i) => MediaTile(item: items[i], onTap: () => onOpen(items[i])),
@@ -106,7 +106,10 @@ class QuickTile extends ConsumerWidget {
     final c = context.colors;
     return Material(
       color: c.surface1,
-      borderRadius: BorderRadius.circular(Radii.artSmall + 2),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.card),
+        side: BorderSide(color: c.line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -116,8 +119,11 @@ class QuickTile extends ConsumerWidget {
           onPlay: onPlay,
           child: Row(
             children: [
-              ArtworkImage(url: art, size: 48, radius: 0),
-              const SizedBox(width: Space.m),
+              Padding(
+                padding: const EdgeInsets.all(Space.s),
+                child: ArtworkImage(url: art, size: 44),
+              ),
+              const SizedBox(width: Space.xs),
               Expanded(
                 child: Text(
                   title,
@@ -167,7 +173,7 @@ class _HoverPlayState extends State<_HoverPlay> {
 
 /// Grid with fixed-height children laid out in [columns].
 class QuickGrid extends StatelessWidget {
-  const QuickGrid({required this.children, required this.columns, this.rowHeight = 48, super.key});
+  const QuickGrid({required this.children, required this.columns, this.rowHeight = 60, super.key});
   final List<Widget> children;
   final int columns;
   final double rowHeight;
@@ -198,124 +204,192 @@ class QuickGrid extends StatelessWidget {
 /// Right column is exactly the art's height: why/title/meta on top, the
 /// Play pill and Save at the bottom.
 class HeroCard extends ConsumerWidget {
-  const HeroCard({required this.item, required this.why, required this.onOpen, required this.onPlay, this.saved = false, this.onSave, super.key});
+  const HeroCard({required this.item, required this.why, required this.onOpen, required this.onPlay, this.saved = false, this.onSave, this.onQueue, this.onDismiss, super.key});
   final MediaItem item;
   final String why;
   final VoidCallback onOpen;
   final VoidCallback onPlay;
   final bool saved;
   final VoidCallback? onSave;
+  final VoidCallback? onQueue;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final wide = MediaQuery.sizeOf(context).width >= Layout.expandedMin;
-    final art = wide ? Layout.heroArtExpanded : Layout.heroArtCompact;
-    final palette = item.artworkUrl == null ? null : ref.watch(paletteProvider(item.artworkUrl!)).value;
-    ref.watch(settingsTickProvider);
-    final tintOn = ref.read(servicesProvider).settings.get(Settings.coverTint);
-    final t = Tint.from(tintOn ? palette : null, c, hero: true);
+    final w = MediaQuery.sizeOf(context).width;
+    final wide = w >= Layout.compactMax;
     final kind = switch (item) {
       AlbumItem(:final album) => album.kind.label,
       PlaylistItem() => 'Playlist',
       ArtistItem() => 'Artist',
       TrackItem() => 'Song',
     };
-    final meta = [
+    final meta = <String>[
       switch (item) {
         AlbumItem(:final album) => album.artistLine,
         TrackItem(:final track) => track.artistLine,
         PlaylistItem(:final playlist) => playlist.subtitle ?? '',
         ArtistItem() => '',
       },
-      kind,
-    ].where((e) => e.isNotEmpty).join(' · ');
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 720),
+      if (item case TrackItem(:final track) when track.albumTitle != null && track.albumTitle != track.title) track.albumTitle!,
+      if (item case TrackItem(:final track) when track.durationMs != null) formatClock(Duration(milliseconds: track.durationMs!)) else kind,
+    ].where((e) => e.isNotEmpty).join('  •  ');
+
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: c.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(YIcons.waveform, size: 13, color: c.text2),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              why,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TypeScale.footnote.copyWith(color: c.text2),
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget dismiss(double size) => Tooltip(
+      message: 'Not interested',
       child: Semantics(
         button: true,
-        label: "Today's pick: ${item.title}, $meta",
-        child: AnimatedContainer(
-          duration: context.reduceMotion ? Duration.zero : Motion.player,
-          decoration: BoxDecoration(gradient: t.diagonal, borderRadius: BorderRadius.circular(Radii.card)),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(Radii.card),
-              onTap: onOpen,
-              onLongPress: () => showItemMenu(context, ref, item),
-              onSecondaryTapDown: (d) => showItemMenu(context, ref, item, at: d.globalPosition),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: SizedBox(
-                  height: art,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        label: 'Not interested',
+        child: Material(
+          color: Colors.transparent,
+          shape: CircleBorder(side: BorderSide(color: c.line)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onDismiss,
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(YIcons.close, size: size * 0.4, color: c.text2),
+            ),
+          ),
+        ),
+      ),
+    );
+    final buttons = Wrap(
+      spacing: Space.s,
+      runSpacing: Space.s,
+      children: [
+        YButton(label: 'Play', icon: YIcons.play, onPressed: onPlay),
+        if (onQueue != null) YButton(label: 'Queue', icon: YIcons.queue, kind: YButtonKind.outline, onPressed: onQueue),
+        if (onSave != null) YButton(label: saved ? 'Saved' : 'Save', icon: saved ? YIcons.checkCircle : YIcons.add, kind: YButtonKind.outline, onPressed: onSave),
+        if (wide && onDismiss != null) dismiss(44),
+      ],
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip,
+        SizedBox(height: wide ? Space.l : Space.m),
+        Text(
+          item.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: (wide ? TypeScale.display.copyWith(fontSize: 46, height: 1.05) : TypeScale.title1.copyWith(fontSize: 26, height: 1.1)).copyWith(color: c.text1),
+        ),
+        const SizedBox(height: Space.m),
+        Text(
+          meta,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: (wide ? TypeScale.headline.copyWith(fontWeight: FontWeight.w400) : TypeScale.callout).copyWith(color: c.text2),
+        ),
+        SizedBox(height: wide ? Space.xxl : Space.l),
+        buttons,
+      ],
+    );
+    final artSize = wide ? (w >= Layout.expandedMin ? 300.0 : 220.0) : 96.0;
+    final art = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(wide ? Radii.artLarge : Radii.art),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 30, offset: Offset(0, 14))],
+      ),
+      child: ArtworkImage(url: item.artworkUrl, size: artSize, radius: wide ? Radii.artLarge : Radii.art, circle: item is ArtistItem),
+    );
+
+    return Semantics(
+      button: true,
+      label: "Today's pick: ${item.title}, $meta",
+      child: Material(
+        color: c.surface1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.sheet),
+          side: BorderSide(color: c.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          onLongPress: () => showItemMenu(context, ref, item),
+          onSecondaryTapDown: (d) => showItemMenu(context, ref, item, at: d.globalPosition),
+          child: Padding(
+            padding: EdgeInsets.all(wide ? Space.xxl : Space.l),
+            child: wide
+                ? Row(
                     children: [
-                      ArtworkImage(url: item.artworkUrl, size: art, radius: Radii.art, circle: item is ArtistItem),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              why,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TypeScale.footnote.copyWith(color: t.accent, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TypeScale.title2.copyWith(color: t.text1, height: 24 / 20),
-                            ),
-                            const SizedBox(height: 2),
-                            switch (item) {
-                              TrackItem(:final track) => CreditLine(
-                                track: track,
-                                hideAlbum: true,
-                                suffix: ' · $kind',
-                                style: TypeScale.callout.copyWith(color: t.text2, height: 18 / 14),
-                                linkColor: t.text1,
-                              ),
-                              AlbumItem(:final album) => CreditLine(
-                                track: Track(id: album.id, title: album.title, artists: album.artists),
-                                hideAlbum: true,
-                                suffix: ' · $kind',
-                                style: TypeScale.callout.copyWith(color: t.text2, height: 18 / 14),
-                                linkColor: t.text1,
-                              ),
-                              _ => Text(
-                                meta,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TypeScale.callout.copyWith(color: t.text2, height: 18 / 14),
-                              ),
-                            },
-                            const Spacer(),
-                            Row(
+                      Expanded(child: text),
+                      const SizedBox(width: Space.xxl),
+                      art,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          art,
+                          const SizedBox(width: Space.l),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                YButton(label: 'Play', icon: YIcons.play, compact: true, onPressed: onPlay),
-                                const Spacer(),
-                                if (onSave != null)
-                                  YIconButton(
-                                    icon: saved ? YIcons.checkCircle : YIcons.addToPlaylist,
-                                    label: saved ? 'Saved' : 'Save to library',
-                                    color: saved ? t.accent : t.text1,
-                                    onPressed: onSave,
+                                if (onDismiss == null)
+                                  chip
+                                else
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Align(alignment: Alignment.centerLeft, child: chip),
+                                      ),
+                                      dismiss(32),
+                                    ],
                                   ),
+                                const SizedBox(height: Space.s),
+                                Text(
+                                  item.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TypeScale.title2.copyWith(color: c.text1, height: 1.15),
+                                ),
+                                const SizedBox(height: Space.xs),
+                                Text(
+                                  meta,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TypeScale.subhead.copyWith(color: c.text2),
+                                ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: Space.l),
+                      buttons,
                     ],
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),
@@ -391,31 +465,10 @@ class CollectionHeader extends ConsumerWidget {
         Wrap(spacing: Space.s, runSpacing: Space.s, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
       ],
     );
-    // The cover, blurred wide behind the header and melting into the page
-    // (Apple Music style). Kept soft: the page colour washes over it.
-    final dark = c.brightness == Brightness.dark;
+    // No blurred cover fading into the page: Impeller draws alpha fades as
+    // hard bands. The art itself carries the colour.
     return Stack(
       children: [
-        if (artUrl != null && tintOn)
-          Positioned.fill(
-            child: ShaderMask(
-              shaderCallback: (r) =>
-                  const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)], stops: [0, 0.55, 1]).createShader(r),
-              blendMode: BlendMode.dstIn,
-              child: Opacity(
-                opacity: dark ? 0.55 : 0.5,
-                child: BlurredArt(url: artUrl, sigma: 80, base: c.bg),
-              ),
-            ),
-          )
-        else
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [t.top, c.bg]),
-              ),
-            ),
-          ),
         SafeArea(
           bottom: false,
           child: Padding(
@@ -533,8 +586,9 @@ class _ProgressBarState extends State<ProgressBar> {
                           height: thickness,
                           decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(thickness)),
                         ),
-                        AnimatedContainer(
-                          duration: Motion.micro,
+                        // Fills snap instead of tweening: a tween on every
+                        // position tick kept the app redrawing ~30 times a second.
+                        Container(
                           height: thickness,
                           width: w * bufF,
                           decoration: BoxDecoration(color: c.text3.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(thickness)),
@@ -551,8 +605,7 @@ class _ProgressBarState extends State<ProgressBar> {
                               ),
                             ),
                           ),
-                        AnimatedContainer(
-                          duration: Motion.micro,
+                        Container(
                           height: thickness,
                           width: w * f,
                           decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(thickness)),

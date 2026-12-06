@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,9 +18,9 @@ import '../common/toast.dart';
 import 'controls.dart';
 
 /// Synced/plain lyrics (spec 03 §9.3), Apple Music style: big bold lines,
-/// the current one bright with a soft glow held near the top, the rest
-/// dimmed and softly blurred by distance. Tap a line to jump there; manual
-/// scrolling sharpens everything and pauses follow for 4 s ("Back to now").
+/// the current one bright and held near the top, the rest
+/// dimmed by distance. Tap a line to jump there; manual
+/// scrolling pauses follow for 4 s ("Back to now").
 class LyricsView extends ConsumerStatefulWidget {
   const LyricsView({required this.tint, this.compactHeader = false, super.key});
   final Tint tint;
@@ -136,15 +135,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
               children: [
                 actions,
                 Expanded(
-                  child: ShaderMask(
-                    // Lines fade in and out at the edges instead of being cut.
-                    shaderCallback: (r) => const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-                      stops: [0, 0.07, 0.82, 1],
-                    ).createShader(r),
-                    blendMode: BlendMode.dstIn,
+                  child: ClipRect(
                     child: NotificationListener<ScrollNotification>(
                       onNotification: _onScroll,
                       child: ListView.builder(
@@ -160,7 +151,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                             active: i == idx,
                             distance: idx < 0 ? i : (i - idx).abs(),
                             past: i < idx,
-                            sharp: _userScrolledAt != null,
                             onTap: () {
                               PlayerControls(ref).seek(Duration(milliseconds: l.lines[i].startMs));
                               _resume?.cancel();
@@ -199,9 +189,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
 }
 
 /// One lyric line. Distance from the current line sets its dimming and
-/// blur; changes animate together so the focus glides down the song.
+/// size; changes animate together so the focus glides down the song.
 class _LyricLine extends StatefulWidget {
-  const _LyricLine({required this.text, required this.style, required this.tint, required this.active, required this.distance, required this.past, required this.sharp, required this.onTap});
+  const _LyricLine({required this.text, required this.style, required this.tint, required this.active, required this.distance, required this.past, required this.onTap});
   final String text;
   final TextStyle style;
   final Tint tint;
@@ -209,8 +199,6 @@ class _LyricLine extends StatefulWidget {
   final int distance;
   final bool past;
 
-  /// While the user scrolls, nothing is blurred so every line is readable.
-  final bool sharp;
   final VoidCallback onTap;
 
   @override
@@ -224,9 +212,7 @@ class _LyricLineState extends State<_LyricLine> {
   Widget build(BuildContext context) {
     final active = widget.active;
     final t = widget.tint;
-    final focus = active || _hover;
     final opacity = active ? 1.0 : (_hover ? 0.75 : (widget.distance == 0 ? 0.6 : (widget.past ? 0.28 : 0.36)));
-    final blur = focus || widget.sharp || context.reduceMotion ? 0.0 : (0.7 * widget.distance).clamp(0.0, 2.6);
     final instrumental = widget.text.trim().isEmpty;
     final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 520);
     return Semantics(
@@ -247,35 +233,21 @@ class _LyricLineState extends State<_LyricLine> {
               color: _hover && !active ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
               borderRadius: BorderRadius.circular(Radii.card),
             ),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: blur),
+            // No per-line blur or glow: each is a blur pass Impeller redoes
+            // every frame, and a page of them made the lyrics stutter.
+            child: AnimatedScale(
+              scale: active ? 1 : 0.965,
+              alignment: Alignment.centerLeft,
               duration: dur,
               curve: Curves.easeOutCubic,
-              builder: (_, b, child) => b < 0.05
-                  ? child!
-                  : ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: b, sigmaY: b),
-                      child: child,
-                    ),
-              child: AnimatedScale(
-                scale: active ? 1 : 0.965,
-                alignment: Alignment.centerLeft,
+              child: AnimatedOpacity(
+                opacity: opacity,
                 duration: dur,
                 curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  opacity: opacity,
+                child: AnimatedDefaultTextStyle(
                   duration: dur,
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedDefaultTextStyle(
-                    duration: dur,
-                    style: widget.style.copyWith(
-                      color: t.text1,
-                      shadows: active
-                          ? [Shadow(color: t.text1.withValues(alpha: 0.55), blurRadius: 22), Shadow(color: t.text1.withValues(alpha: 0.25), blurRadius: 6)]
-                          : const [Shadow(color: Color(0x00FFFFFF), blurRadius: 22), Shadow(color: Color(0x00FFFFFF), blurRadius: 6)],
-                    ),
-                    child: Text(instrumental ? '•  •  •' : widget.text),
-                  ),
+                  style: widget.style.copyWith(color: t.text1),
+                  child: Text(instrumental ? '•  •  •' : widget.text),
                 ),
               ),
             ),

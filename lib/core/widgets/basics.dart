@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/icons.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 
-enum YButtonKind { primary, secondary, tertiary, destructive }
+enum YButtonKind { primary, secondary, tertiary, destructive, outline }
 
 /// Pill button (spec 02 §8 `YButton`). Loading keeps its width.
 class YButton extends StatelessWidget {
@@ -26,8 +29,9 @@ class YButton extends StatelessWidget {
       YButtonKind.secondary => (c.surface2, c.text1),
       YButtonKind.tertiary => (Colors.transparent, c.accentText),
       YButtonKind.destructive => (c.surface2, c.danger),
+      YButtonKind.outline => (Colors.transparent, c.text1),
     };
-    final h = compact ? 34.0 : 44.0;
+    final h = compact ? 38.0 : 44.0;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -49,7 +53,7 @@ class YButton extends StatelessWidget {
         opacity: onPressed == null ? 0.5 : 1,
         child: Material(
           color: bg,
-          shape: const StadiumBorder(),
+          shape: kind == YButtonKind.outline ? StadiumBorder(side: BorderSide(color: c.line)) : const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: loading ? null : onPressed,
@@ -150,29 +154,60 @@ class PlayButton extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({required this.title, this.onSeeAll, this.top = Space.x3, this.trailing, super.key});
+  const SectionHeader({required this.title, this.onSeeAll, this.top = Space.x3, this.trailing, this.eyebrow, this.icon, super.key});
   final String title;
   final VoidCallback? onSeeAll;
   final double top;
   final Widget? trailing;
 
+  /// Small uppercase accent label above the title (ANM shelves).
+  final String? eyebrow;
+
+  /// Optional icon in a tinted badge left of the title.
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = MediaQuery.sizeOf(context).width >= Layout.expandedMin;
+    final titleText = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: (wide ? TypeScale.title1.copyWith(fontSize: 26) : TypeScale.title2.copyWith(fontSize: 22)).copyWith(color: c.text1, fontWeight: FontWeight.w800),
+    );
     return Padding(
-      padding: EdgeInsets.only(top: top, bottom: Space.m),
+      padding: EdgeInsets.only(top: top, bottom: Space.l),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(Radii.control)),
+              child: Icon(icon, size: 20, color: c.accentText),
+            ),
+            const SizedBox(width: Space.m),
+          ],
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: (wide ? TypeScale.title1 : TypeScale.title2).copyWith(color: c.text1),
-              ),
+              child: eyebrow == null
+                  ? titleText
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          eyebrow!.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.micro.copyWith(color: c.accentText, letterSpacing: 1.6, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        titleText,
+                      ],
+                    ),
             ),
           ),
           ?trailing,
@@ -187,7 +222,9 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Horizontal scroller; mouse wheel scrolls sideways on desktop.
+/// Horizontal scroller. The mouse wheel keeps scrolling the page (a shelf
+/// under the pointer used to swallow it); Shift+wheel and trackpads scroll
+/// sideways, and on hover round arrow buttons page through (ANM style).
 class ShelfRow extends StatefulWidget {
   const ShelfRow({required this.itemCount, required this.itemBuilder, required this.height, this.itemWidth, this.padding, this.spacing = Space.m, super.key});
   final int itemCount;
@@ -203,11 +240,54 @@ class ShelfRow extends StatefulWidget {
 
 class _ShelfRowState extends State<ShelfRow> {
   final _ctrl = ScrollController();
+  bool _hover = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_hover) setState(() {});
+  }
 
   @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
+  }
+
+  void _page(int dir) {
+    if (!_ctrl.hasClients) return;
+    final pos = _ctrl.position;
+    final target = (pos.pixels + dir * pos.viewportDimension * 0.8).clamp(0.0, pos.maxScrollExtent);
+    unawaited(_ctrl.animateTo(target, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic));
+  }
+
+  Widget _arrow(BuildContext context, int dir, bool visible) {
+    final c = context.colors;
+    return AnimatedOpacity(
+      opacity: visible ? 1 : 0,
+      duration: const Duration(milliseconds: 150),
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: Tooltip(
+          message: dir < 0 ? 'Scroll left' : 'Scroll right',
+          child: Material(
+            color: c.surface2,
+            shape: CircleBorder(side: BorderSide(color: c.line)),
+            elevation: 6,
+            shadowColor: const Color(0xAA000000),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _page(dir),
+              child: SizedBox.square(dimension: 40, child: Icon(dir < 0 ? YIcons.chevronLeft : YIcons.chevronRight, size: 20, color: c.text1)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -220,19 +300,33 @@ class _ShelfRowState extends State<ShelfRow> {
       separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
       itemBuilder: widget.itemBuilder,
     );
+    final canLeft = _ctrl.hasClients && _ctrl.position.hasContentDimensions && _ctrl.position.pixels > 1;
+    final canRight = _ctrl.hasClients && _ctrl.position.hasContentDimensions && _ctrl.position.pixels < _ctrl.position.maxScrollExtent - 1;
+    // Arrows sit over the artwork, not the captions under it.
+    final art = widget.itemWidth ?? widget.height * 0.7;
     return SizedBox(
       height: widget.height,
-      child: Listener(
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent && _ctrl.hasClients && e.scrollDelta.dx == 0) {
-            final pos = _ctrl.position;
-            final target = (pos.pixels + e.scrollDelta.dy).clamp(0.0, pos.maxScrollExtent);
-            if (target != pos.pixels) {
-              GestureBinding.instance.pointerSignalResolver.register(e, (_) => _ctrl.jumpTo(target));
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Listener(
+          onPointerSignal: (e) {
+            if (e is PointerScrollEvent && _ctrl.hasClients && e.scrollDelta.dx == 0 && HardwareKeyboard.instance.isShiftPressed) {
+              final pos = _ctrl.position;
+              final target = (pos.pixels + e.scrollDelta.dy).clamp(0.0, pos.maxScrollExtent);
+              if (target != pos.pixels) {
+                GestureBinding.instance.pointerSignalResolver.register(e, (_) => _ctrl.jumpTo(target));
+              }
             }
-          }
-        },
-        child: list,
+          },
+          child: Stack(
+            children: [
+              Positioned.fill(child: list),
+              Positioned(left: (widget.padding?.left ?? 0) + Space.s, top: art / 2 - 20, child: _arrow(context, -1, _hover && canLeft)),
+              Positioned(right: (widget.padding?.right ?? 0) + Space.s, top: art / 2 - 20, child: _arrow(context, 1, _hover && canRight)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -607,12 +701,15 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final g = Layout.gutter(w);
+    final big = w >= Layout.expandedMin;
+    final expanded = big ? 132.0 : 108.0;
+    final bigTitle = big ? TypeScale.display.copyWith(fontSize: 50, height: 1.05, letterSpacing: -1.2, fontWeight: FontWeight.w800) : TypeScale.largeTitle;
     final scroll = CustomScrollView(
       controller: _controller,
       slivers: [
         SliverAppBar(
           pinned: true,
-          expandedHeight: 108,
+          expandedHeight: expanded,
           backgroundColor: c.bg,
           surfaceTintColor: Colors.transparent,
           actions: [
@@ -622,9 +719,14 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
           flexibleSpace: LayoutBuilder(
             builder: (context, box) {
               final top = MediaQuery.paddingOf(context).top;
-              final t = ((box.maxHeight - top - kToolbarHeight) / (108 - kToolbarHeight)).clamp(0.0, 1.0);
+              final t = ((box.maxHeight - top - kToolbarHeight) / (expanded - kToolbarHeight)).clamp(0.0, 1.0);
               return Stack(
                 children: [
+                  // Clear while expanded so the ambient glow shows; filled
+                  // once collapsed so content scrolls under a solid bar.
+                  Positioned.fill(
+                    child: ColoredBox(color: c.bg.withValues(alpha: (1 - t) * 0.94)),
+                  ),
                   Positioned(
                     left: g,
                     right: g + 56.0 * actions.length * (1 - t),
@@ -635,7 +737,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle.lerp(TypeScale.headline, TypeScale.largeTitle, t)!.copyWith(color: c.text1),
+                        style: TextStyle.lerp(TypeScale.headline, bigTitle, t)!.copyWith(color: c.text1),
                       ),
                     ),
                   ),

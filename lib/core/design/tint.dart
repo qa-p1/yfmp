@@ -43,7 +43,7 @@ class Tint {
 
   /// Always-dark tint for the full player and the side panel, which sit on
   /// the blurred cover (Apple Music style) in light and dark mode alike.
-  /// White text and controls; [scrim] is the wash laid over the blur.
+  /// White text and controls over the blurred cover.
   factory Tint.immersive(ArtPalette? p) {
     Color tone(int x, Color fallback) => p == null ? fallback : Color(p.tonal.get(x));
     final top = tone(30, const Color(0xFF2B2B30));
@@ -61,13 +61,6 @@ class Tint {
 
   /// The wash over the blurred cover: the cover's own darkest tones, so the
   /// colour survives while white text keeps its contrast.
-  LinearGradient get scrim => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [bottom.withValues(alpha: 0.38), bottom.withValues(alpha: 0.52), bottom.withValues(alpha: 0.78)],
-    stops: const [0, 0.5, 1],
-  );
-
   LinearGradient get vertical => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]);
 
   LinearGradient get diagonal => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]);

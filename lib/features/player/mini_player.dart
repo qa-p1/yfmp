@@ -9,9 +9,9 @@ import '../../app/providers.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
-import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../common/credits.dart';
 import '../common/nav.dart';
@@ -19,52 +19,90 @@ import '../common/tiles.dart';
 import 'controls.dart';
 import 'devices_sheet.dart';
 
-/// A soft colour from the current cover for the player bars, or null
-/// before the palette is known / with cover tinting off.
-final coverGlowProvider = Provider.family<Color?, Brightness>((ref, b) {
-  final art = ref.watch(nowPlayingProvider.select((n) => n.art));
-  ref.watch(settingsTickProvider);
-  if (art == null || !ref.read(servicesProvider).settings.get(Settings.coverTint)) return null;
-  final p = ref.watch(paletteProvider(art)).value;
-  return p == null ? null : Color(p.tonal.get(b == Brightness.dark ? 30 : 86));
-});
-
-/// Frosted surface for the mini player and desktop player bar only
-/// (spec 02 §1 rule 2). [glow] washes in the cover colour from the left.
+/// Floating player surface (mini player, desktop player bar): solid card
+/// with a hairline border and a soft shadow, like ANM.
+/// No gradients: Impeller on Linux draws fades with hard edges.
 class Frosted extends StatelessWidget {
-  const Frosted({required this.child, this.radius = 0, this.border = true, this.glow, super.key});
+  const Frosted({required this.child, this.radius = 0, this.border = true, this.floating = false, super.key});
   final Widget child;
   final double radius;
   final bool border;
-  final Color? glow;
+  final bool floating;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final noBlur = MediaQuery.of(context).highContrast;
+    // Opaque on purpose: a backdrop blur is recomputed on every frame
+    // anything behind it moves, which made scrolling stutter.
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: noBlur ? c.surface1 : c.surface1.withValues(alpha: 0.82),
+        color: c.surface1,
         borderRadius: BorderRadius.circular(radius),
-        border: border ? Border(top: BorderSide(color: c.line)) : null,
+        border: floating ? Border.all(color: c.line) : (border ? Border(top: BorderSide(color: c.line)) : null),
       ),
-      child: glow == null
-          ? child
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [glow!.withValues(alpha: 0.75), glow!.withValues(alpha: 0.25), glow!.withValues(alpha: 0)],
-                  stops: const [0, 0.3, 0.6],
+      child: child,
+    );
+    final clipped = ClipRRect(borderRadius: BorderRadius.circular(radius), child: box);
+    if (!floating) return RepaintBoundary(child: clipped);
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF000000).withValues(alpha: c.isDark ? 0.5 : 0.14),
+              blurRadius: 28,
+              spreadRadius: -10,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: clipped,
+      ),
+    );
+  }
+}
+
+class _MiniPlayButton extends StatelessWidget {
+  const _MiniPlayButton({required this.playing, required this.buffering, required this.onPressed});
+  final bool playing;
+  final bool buffering;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: playing ? 'Pause' : 'Play',
+      child: SizedBox.square(
+        dimension: 48,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (buffering)
+              SizedBox.square(
+                dimension: 44,
+                child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText, backgroundColor: c.accentText.withValues(alpha: 0.18)),
+              ),
+            Material(
+              color: c.text1,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onPressed,
+                child: SizedBox.square(
+                  dimension: 38,
+                  child: Padding(
+                    padding: EdgeInsets.only(left: playing ? 0 : 2),
+                    child: Icon(playing ? YIcons.pause : YIcons.play, size: 20, color: c.bg),
+                  ),
                 ),
               ),
-              child: child,
             ),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: noBlur ? box : BackdropFilter(filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: box),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -79,10 +117,9 @@ class MiniPlayer extends ConsumerWidget {
     if (np.isEmpty) return const SizedBox.shrink();
     final c = context.colors;
     final controls = PlayerControls(ref);
-    final pos = ref.watch(nowPositionProvider).value?.$1 ?? Duration.zero;
-    final frac = np.duration.inMilliseconds == 0 ? 0.0 : (pos.inMilliseconds / np.duration.inMilliseconds).clamp(0.0, 1.0);
+    final failed = ref.watch(playbackProvider.select((s) => s.value?.error != null));
     final content = SizedBox(
-      height: Layout.miniPlayerHeight,
+      height: Layout.miniPlayerHeight + (floating ? 6 : 0),
       child: Stack(
         children: [
           Row(
@@ -90,7 +127,16 @@ class MiniPlayer extends ConsumerWidget {
               const SizedBox(width: Space.s),
               Hero(
                 tag: 'player-art',
-                child: ArtworkImage(url: np.art, size: 40),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Radii.art),
+                    boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
+                  ),
+                  child: Opacity(
+                    opacity: np.buffering ? 0.6 : 1,
+                    child: ArtworkImage(url: np.art, size: 44),
+                  ),
+                ),
               ),
               const SizedBox(width: Space.m),
               Expanded(
@@ -102,9 +148,17 @@ class MiniPlayer extends ConsumerWidget {
                       np.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1),
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1, letterSpacing: -0.1),
                     ),
-                    if (np.remoteName == null && np.track != null)
+                    const SizedBox(height: 1),
+                    if (failed && np.remoteName == null)
+                      Text(
+                        "Couldn't play · tap play to retry",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TypeScale.subhead.copyWith(color: c.danger),
+                      )
+                    else if (np.remoteName == null && np.track != null)
                       CreditLine(
                         track: np.track!,
                         hideAlbum: true,
@@ -122,20 +176,16 @@ class MiniPlayer extends ConsumerWidget {
                 ),
               ),
               if (np.remoteName != null) Icon(YIcons.devicesActive, size: 20, color: c.accentText),
-              YIconButton(icon: np.playing ? YIcons.pause : YIcons.play, label: np.playing ? 'Pause' : 'Play', onPressed: controls.toggle),
-              YIconButton(icon: YIcons.next, label: 'Next', onPressed: controls.next),
+              _MiniPlayButton(playing: np.playing, buffering: np.buffering && !failed, onPressed: controls.toggle),
+              YIconButton(icon: YIcons.next, label: 'Next', color: c.text1, onPressed: controls.next),
               const SizedBox(width: Space.xs),
             ],
           ),
           Positioned(
-            left: floating ? Radii.card : 0,
-            right: floating ? Radii.card : 0,
+            left: floating ? Radii.sheet : 0,
+            right: floating ? Radii.sheet : 0,
             bottom: 0,
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: frac,
-              child: Container(height: 2, color: c.accentText),
-            ),
+            child: _MiniProgress(duration: np.duration),
           ),
         ],
       ),
@@ -159,10 +209,10 @@ class MiniPlayer extends ConsumerWidget {
         },
         child: floating
             ? Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.s),
-                child: Frosted(radius: Radii.card, border: false, glow: ref.watch(coverGlowProvider(c.brightness)), child: content),
+                padding: const EdgeInsets.symmetric(horizontal: Space.m),
+                child: Frosted(radius: Radii.sheet, floating: true, child: content),
               )
-            : Frosted(glow: ref.watch(coverGlowProvider(c.brightness)), child: content),
+            : Frosted(child: content),
       ),
     );
   }
@@ -181,137 +231,129 @@ class PlayerBar extends ConsumerWidget {
     final st = ref.watch(playbackProvider).value;
     final controls = PlayerControls(ref);
     final liked = ref.watch(likedIdsProvider.select((s) => s.value?.contains(np.trackId) ?? false));
-    final pos = ref.watch(nowPositionProvider).value;
-    final w = MediaQuery.sizeOf(context).width;
-    return Frosted(
-      glow: ref.watch(coverGlowProvider(c.brightness)),
-      child: SizedBox(
-        height: Layout.playerBarHeight,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.l),
-          child: Row(
-            children: [
-              SizedBox(
-                width: w * 0.26,
-                child: np.isEmpty
-                    ? const SizedBox.shrink()
-                    : InkWell(
-                        onTap: context.openPlayer,
-                        child: Row(
-                          children: [
-                            Hero(
-                              tag: 'player-art',
-                              child: ArtworkImage(url: np.art, size: 56),
-                            ),
-                            const SizedBox(width: Space.m),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    np.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TypeScale.bodyStrong.copyWith(color: c.text1),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth / 0.8;
+        return Frosted(
+          floating: true,
+          radius: Radii.sheet,
+          child: SizedBox(
+            height: Layout.playerBarHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: w * 0.26,
+                    child: np.isEmpty
+                        ? const SizedBox.shrink()
+                        : InkWell(
+                            onTap: context.openPlayer,
+                            child: Row(
+                              children: [
+                                Hero(
+                                  tag: 'player-art',
+                                  child: ArtworkImage(url: np.art, size: 52, radius: Radii.art),
+                                ),
+                                const SizedBox(width: Space.m),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        np.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TypeScale.bodyStrong.copyWith(color: c.text1),
+                                      ),
+                                      if (np.remoteName == null && np.track != null)
+                                        CreditLine(
+                                          track: np.track!,
+                                          style: TypeScale.subhead.copyWith(color: c.text2),
+                                          linkColor: c.text1,
+                                        )
+                                      else
+                                        Text(
+                                          np.remoteName != null ? 'Playing on ${np.remoteName}' : np.artist,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TypeScale.subhead.copyWith(color: c.text2),
+                                        ),
+                                    ],
                                   ),
-                                  if (np.remoteName == null && np.track != null)
-                                    CreditLine(
-                                      track: np.track!,
-                                      style: TypeScale.subhead.copyWith(color: c.text2),
-                                      linkColor: c.text1,
-                                    )
-                                  else
-                                    Text(
-                                      np.remoteName != null ? 'Playing on ${np.remoteName}' : np.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TypeScale.subhead.copyWith(color: c.text2),
-                                    ),
-                                ],
-                              ),
+                                ),
+                                if (st?.track != null)
+                                  YIconButton(
+                                    icon: liked ? YIcons.liked : YIcons.like,
+                                    label: liked ? 'Unlike' : 'Like',
+                                    size: 20,
+                                    color: liked ? c.accentText : c.text2,
+                                    onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),
+                                  ),
+                              ],
                             ),
-                            if (st?.track != null)
-                              YIconButton(
-                                icon: liked ? YIcons.liked : YIcons.like,
-                                label: liked ? 'Unlike' : 'Like',
-                                size: 20,
-                                color: liked ? c.accentText : c.text2,
-                                onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
+                          ),
+                  ),
+                  Expanded(
+                    child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        YIconButton(
-                          icon: YIcons.shuffle,
-                          label: 'Shuffle',
-                          size: 20,
-                          selected: st?.shuffle ?? false,
-                          color: (st?.shuffle ?? false) ? c.accentText : c.text2,
-                          onPressed: () => controls.shuffle(!(st?.shuffle ?? false)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            YIconButton(
+                              icon: YIcons.shuffle,
+                              label: 'Shuffle',
+                              size: 20,
+                              selected: st?.shuffle ?? false,
+                              color: (st?.shuffle ?? false) ? c.accentText : c.text2,
+                              onPressed: () => controls.shuffle(!(st?.shuffle ?? false)),
+                            ),
+                            YIconButton(icon: YIcons.previous, label: 'Previous', size: 22, onPressed: controls.previous),
+                            const SizedBox(width: Space.xs),
+                            _MiniPlayButton(playing: np.playing, buffering: np.buffering, onPressed: controls.toggle),
+                            const SizedBox(width: Space.xs),
+                            YIconButton(icon: YIcons.next, label: 'Next', size: 22, onPressed: controls.next),
+                            YIconButton(
+                              icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
+                              label: 'Repeat',
+                              size: 20,
+                              color: st?.repeat == RepeatMode.off || st == null ? c.text2 : c.accentText,
+                              onPressed: controls.cycleRepeat,
+                            ),
+                          ],
                         ),
-                        YIconButton(icon: YIcons.previous, label: 'Previous', size: 22, onPressed: controls.previous),
-                        PlayButton(playing: np.playing, buffering: np.buffering, size: 40, onPressed: controls.toggle),
-                        YIconButton(icon: YIcons.next, label: 'Next', size: 22, onPressed: controls.next),
-                        YIconButton(
-                          icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
-                          label: 'Repeat',
-                          size: 20,
-                          color: st?.repeat == RepeatMode.off || st == null ? c.text2 : c.accentText,
-                          onPressed: controls.cycleRepeat,
-                        ),
+                        _BarProgress(duration: np.duration, loopA: st?.loopA, loopB: st?.loopB, onSeek: controls.seek),
                       ],
                     ),
-                    SizedBox(
-                      height: 28,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: ProgressBar(
-                          position: pos?.$1 ?? Duration.zero,
-                          buffered: pos?.$2 ?? Duration.zero,
-                          duration: np.duration,
-                          onSeek: controls.seek,
-                          showTimes: false,
-                          loopA: st?.loopA,
-                          loopB: st?.loopB,
-                        ),
-                      ),
+                  ),
+                  SizedBox(
+                    width: w * 0.26,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        YIconButton(icon: panel == 'lyrics' ? YIcons.lyricsActive : YIcons.lyrics, label: 'Lyrics', size: 20, selected: panel == 'lyrics', onPressed: () => onPanel('lyrics')),
+                        YIconButton(icon: YIcons.queue, label: 'Queue', size: 20, selected: panel == 'queue', onPressed: () => onPanel('queue')),
+                        if (ref.watch(syncStatusProvider).value?.enabled ?? false)
+                          YIconButton(
+                            icon: np.remoteName != null ? YIcons.devicesActive : YIcons.devices,
+                            label: 'Devices',
+                            size: 20,
+                            selected: np.remoteName != null,
+                            onPressed: () => showDevicesSheet(context),
+                          ),
+                        YIconButton(icon: YIcons.studio, label: 'Studio', size: 20, selected: panel == 'studio', onPressed: () => onPanel('studio')),
+                        const _Volume(),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              SizedBox(
-                width: w * 0.26,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    YIconButton(icon: panel == 'lyrics' ? YIcons.lyricsActive : YIcons.lyrics, label: 'Lyrics', size: 20, selected: panel == 'lyrics', onPressed: () => onPanel('lyrics')),
-                    YIconButton(icon: YIcons.queue, label: 'Queue', size: 20, selected: panel == 'queue', onPressed: () => onPanel('queue')),
-                    if (ref.watch(syncStatusProvider).value?.enabled ?? false)
-                      YIconButton(
-                        icon: np.remoteName != null ? YIcons.devicesActive : YIcons.devices,
-                        label: 'Devices',
-                        size: 20,
-                        selected: np.remoteName != null,
-                        onPressed: () => showDevicesSheet(context),
-                      ),
-                    YIconButton(icon: YIcons.studio, label: 'Studio', size: 20, selected: panel == 'studio', onPressed: () => onPanel('studio')),
-                    const _Volume(),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -362,6 +404,84 @@ class _VolumeState extends ConsumerState<_Volume> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Hairline progress under the mini player. Only this rebuilds on position
+/// ticks, not the whole player.
+class _MiniProgress extends ConsumerWidget {
+  const _MiniProgress({required this.duration});
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final pos = ref.watch(nowPositionProvider).value?.$1 ?? Duration.zero;
+    final frac = duration.inMilliseconds == 0 ? 0.0 : (pos.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+    return Stack(
+      children: [
+        Container(height: 2, color: c.text1.withValues(alpha: 0.08)),
+        FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: frac,
+          child: Container(
+            height: 2,
+            decoration: BoxDecoration(color: c.accentText, borderRadius: BorderRadius.circular(1)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Times and seek bar of the desktop player bar; the only part that
+/// rebuilds on position ticks.
+class _BarProgress extends ConsumerWidget {
+  const _BarProgress({required this.duration, required this.onSeek, this.loopA, this.loopB});
+  final Duration duration;
+  final ValueChanged<Duration> onSeek;
+  final Duration? loopA;
+  final Duration? loopB;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final pos = ref.watch(nowPositionProvider).value;
+    return SizedBox(
+      height: 28,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 44,
+              child: Text(
+                formatClock(pos?.$1 ?? Duration.zero),
+                textAlign: TextAlign.right,
+                style: TypeScale.time.copyWith(color: c.text2),
+              ),
+            ),
+            const SizedBox(width: Space.s),
+            Expanded(
+              child: ProgressBar(
+                position: pos?.$1 ?? Duration.zero,
+                buffered: pos?.$2 ?? Duration.zero,
+                duration: duration,
+                onSeek: onSeek,
+                showTimes: false,
+                loopA: loopA,
+                loopB: loopB,
+              ),
+            ),
+            const SizedBox(width: Space.s),
+            SizedBox(
+              width: 44,
+              child: Text(duration > Duration.zero ? formatClock(duration) : '--:--', style: TypeScale.time.copyWith(color: c.text2)),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -113,8 +113,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   );
 
   Widget _artists(YColors c) {
-    final popular = ref.watch(homeProvider).value?.popularArtists ?? const <ArtistSummary>[];
+    final home = ref.watch(homeProvider);
+    final popular = home.value?.popularArtists ?? const <ArtistSummary>[];
     final list = _results ?? popular;
+    // On first run Home is still loading here; say so instead of looking empty.
+    final loading = _results == null && popular.isEmpty && home.isLoading;
     final w = MediaQuery.sizeOf(context).width;
     final cols = (w.clamp(0, 960) / 132).floor().clamp(3, 8);
     final tile = (w.clamp(0, 960) - Space.xl * 2 - Space.l * (cols - 1)) / cols;
@@ -155,7 +158,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ),
               Expanded(
-                child: list.isEmpty
+                child: loading
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                            const SizedBox(height: Space.l),
+                            Text('Finding popular artists…', style: TypeScale.body.copyWith(color: c.text2)),
+                          ],
+                        ),
+                      )
+                    : list.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(Space.xl),

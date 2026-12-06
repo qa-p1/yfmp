@@ -35,11 +35,7 @@ class MoodScreen extends ConsumerWidget {
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsetsDirectional.only(start: 56, bottom: Space.l),
               title: Text(mood.title, style: TypeScale.title2.copyWith(color: Colors.white)),
-              background: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [tint, Color.lerp(tint, c.bg, 0.6)!]),
-                ),
-              ),
+              background: ColoredBox(color: tint),
             ),
           ),
           ...switch (async) {

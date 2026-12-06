@@ -3,6 +3,23 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.1.0-beta.2 - 2026-12-06
+
+- **Streaming works again**: Songs play through to the end on every platform, because YFMP now asks YouTube the way ANM Player does and checks each stream link before playing it.
+- **Faster streaming**: Songs start sooner and buffer faster, and skipping or seeking no longer leaves old downloads running in the background.
+- **Downloads finish**: Downloads get a fresh link when YouTube rejects one, and songs you already streamed are saved straight from the cache.
+- **Clearer download status**: Songs waiting to retry say "Retrying shortly" instead of looking paused.
+- **Visible tab icons**: The selected tab's icon no longer disappears into its highlight.
+- **New look**: Home, Search and the player follow ANM Player's design, with a crimson accent, a big "Listen now" hero, bordered song cards, ranked charts and a floating player bar.
+- **No more banded backgrounds**: Fades that showed hard edges are gone from the player, album pages and lyrics.
+- **Quick picks follow your listening**: Quick picks come from songs you played instead of repeating the Trending chart.
+- **Shelves don't steal the scroll wheel**: The mouse wheel scrolls the page over album rows; arrows on hover or Shift+wheel scroll the row.
+- **No more crash on Linux**: The app no longer crashes on distros whose mpv uses LuaJIT.
+- **Much smoother**: The player no longer redraws the whole window many times a second while a song plays, and the player bar, cover background and lyrics drop their costly live blurs.
+- **Menus open where you click**: Right-click menus on desktop appear at the pointer instead of off to the side.
+- **Artist picker shows it's loading**: The first-run artist picker says it's finding popular artists instead of looking empty.
+- **Toasts in the right place**: Messages sit just above the mini player instead of covering the page.
+
 ## 0.1.0-beta.1 - 2026-12-05
 
 - **First beta**: YFMP plays YouTube Music on iPhone, Android, Windows, macOS and Linux with no account and no ads.

@@ -1,5 +1,6 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -74,116 +75,120 @@ class CoverCollage extends StatelessWidget {
 }
 
 /// The cover blown up behind a surface and heavily blurred (Apple Music /
-/// ANM style). Cross-fades when the cover changes; with [animate] it drifts
-/// slowly so the colours feel alive (off with reduce motion). The image is
-/// decoded tiny since the blur throws the detail away anyway.
+/// ANM style). The blur is computed once on a 64 px thumbnail and scaled up:
+/// a live full-screen blur is redone on every frame by Impeller (it has no
+/// raster cache), which made the player stutter. Cross-fades on change.
 class BlurredArt extends StatefulWidget {
-  const BlurredArt({required this.url, this.sigma = 70, this.animate = false, this.base = const Color(0xFF121214), super.key});
+  const BlurredArt({required this.url, this.sigma = 70, this.base = const Color(0xFF121214), super.key});
   final String? url;
   final double sigma;
-  final bool animate;
   final Color base;
 
   @override
   State<BlurredArt> createState() => _BlurredArtState();
 }
 
-class _BlurredArtState extends State<BlurredArt> with SingleTickerProviderStateMixin {
-  late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 48));
+class _BlurredArtState extends State<BlurredArt> {
+  static const _n = 64;
+  // Recent blurred thumbnails, so going back and forth costs nothing.
+  static final _cache = <String, ui.Image>{};
+  ui.Image? _img;
+  String? _key;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
+  void initState() {
+    super.initState();
+    unawaited(_load());
   }
 
   @override
   void didUpdateWidget(BlurredArt old) {
     super.didUpdateWidget(old);
-    _sync();
+    if (old.url != widget.url || old.sigma != widget.sigma) unawaited(_load());
   }
 
-  void _sync() {
-    final run = widget.animate && !context.reduceMotion;
-    if (run && !_drift.isAnimating) {
-      _drift.repeat();
-    } else if (!run && _drift.isAnimating) {
-      _drift.stop();
+  Future<void> _load() async {
+    final u = widget.url;
+    if (u == null || u.isEmpty) {
+      if (mounted) setState(() => _set(null, null));
+      return;
+    }
+    final key = '$u@${widget.sigma}';
+    final hit = _cache.remove(key);
+    if (hit != null) {
+      _cache[key] = hit;
+      if (mounted) setState(() => _set(hit, key));
+      return;
+    }
+    try {
+      final ImageProvider src = u.startsWith('file:') ? FileImage(File(Uri.parse(u).toFilePath())) : NetworkImage(sizedArtwork(u, 120));
+      final info = await _resolve(ResizeImage(src, width: _n, allowUpscaling: true));
+      final w = info.image.width.toDouble();
+      final h = info.image.height.toDouble();
+      // Blur radius in thumbnail pixels, scaled from screen pixels.
+      final sigma = (widget.sigma * _n / 800).clamp(2.0, 12.0);
+      final rec = ui.PictureRecorder();
+      // Overscan so the clamped edges stay out of view.
+      Canvas(rec).drawImageRect(
+        info.image,
+        Rect.fromLTWH(0, 0, w, h),
+        const Rect.fromLTWH(-_n * 0.2, -_n * 0.2, _n * 1.4, _n * 1.4),
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.clamp),
+      );
+      final out = await rec.endRecording().toImage(_n, _n);
+      info.dispose();
+      _cache[key] = out;
+      // Evicted images are left to the GC: one may still be on screen.
+      while (_cache.length > 8) {
+        _cache.remove(_cache.keys.first);
+      }
+      if (mounted && widget.url == u) setState(() => _set(out, key));
+    } on Object {
+      if (mounted && widget.url == u) setState(() => _set(null, null));
     }
   }
 
-  @override
-  void dispose() {
-    _drift.dispose();
-    super.dispose();
+  void _set(ui.Image? img, String? key) {
+    _img = img;
+    _key = key;
   }
 
-  Widget _image(String u) {
-    const px = 96;
-    return u.startsWith('file:')
-        ? Image.file(File(Uri.parse(u).toFilePath()), cacheWidth: px, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink())
-        : Image.network(sizedArtwork(u, 120), cacheWidth: px, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox.shrink());
+  static Future<ImageInfo> _resolve(ImageProvider p) {
+    final done = Completer<ImageInfo>();
+    final stream = p.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    l = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(l);
+        if (!done.isCompleted) done.complete(info);
+      },
+      onError: (Object e, StackTrace? st) {
+        stream.removeListener(l);
+        if (!done.isCompleted) done.completeError(e, st);
+      },
+    );
+    stream.addListener(l);
+    return done.future;
   }
 
   @override
   Widget build(BuildContext context) {
-    final u = widget.url;
-    final layer = AnimatedSwitcher(
-      duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 900),
-      layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      child: u == null || u.isEmpty ? const SizedBox.expand(key: ValueKey('none')) : SizedBox.expand(key: ValueKey(u), child: _image(u)),
-    );
-    // The blurred layer is laid out larger than the visible area so the
-    // blur's soft edges fall outside the clip.
+    final img = _img;
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: ColoredBox(
           color: widget.base,
-          child: ClipRect(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final side = (box.biggest.longestSide.isFinite ? box.biggest.longestSide : 800.0) * 1.5;
-                return OverflowBox(
-                  minWidth: side,
-                  maxWidth: side,
-                  minHeight: side,
-                  maxHeight: side,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: widget.sigma, sigmaY: widget.sigma, tileMode: TileMode.decal),
-                    child: AnimatedBuilder(
-                      animation: _drift,
-                      builder: (_, child) {
-                        final a = _drift.value * 2 * 3.141592653589793;
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Transform.rotate(
-                              angle: a,
-                              child: Transform.scale(scale: 1.25, child: child),
-                            ),
-                            // A mirrored copy turning the other way mixes the
-                            // cover's colours into soft moving blobs.
-                            Transform.rotate(
-                              angle: -a * 0.7 + 1.2,
-                              child: Transform.scale(
-                                scaleX: -0.8,
-                                scaleY: 0.8,
-                                child: ShaderMask(
-                                  blendMode: BlendMode.dstIn,
-                                  shaderCallback: (r) => const RadialGradient(colors: [Color(0xCCFFFFFF), Color(0x00FFFFFF)]).createShader(r),
-                                  child: child,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                      child: layer,
-                    ),
+          child: AnimatedSwitcher(
+            duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 900),
+            layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+            child: img == null
+                ? const SizedBox.expand(key: ValueKey('none'))
+                : SizedBox.expand(
+                    key: ValueKey(_key),
+                    child: RawImage(image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
                   ),
-                );
-              },
-            ),
           ),
         ),
       ),

@@ -56,8 +56,9 @@ class ImmersiveSurface extends ConsumerWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (on) BlurredArt(url: art, animate: animate, base: tint.bottom) else ColoredBox(color: tint.bottom),
-            DecoratedBox(decoration: BoxDecoration(gradient: tint.scrim)),
+            if (on) BlurredArt(url: art, base: tint.bottom) else ColoredBox(color: tint.bottom),
+            // A flat wash: alpha gradients band into hard steps on Impeller.
+            ColoredBox(color: tint.bottom.withValues(alpha: 0.5)),
             child,
           ],
         ),
@@ -267,7 +268,6 @@ class _NowPlaying extends ConsumerWidget {
     final st = ref.watch(playbackProvider).value;
     final controls = PlayerControls(ref);
     final liked = ref.watch(likedIdsProvider.select((s) => s.value?.contains(np.trackId) ?? false));
-    final pos = ref.watch(nowPositionProvider).value;
     final t = tint;
     final remote = np.remoteName != null;
     return LayoutBuilder(
@@ -356,9 +356,7 @@ class _NowPlaying extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: Space.l),
-              ProgressBar(
-                position: pos?.$1 ?? Duration.zero,
-                buffered: pos?.$2 ?? Duration.zero,
+              _LiveProgress(
                 duration: np.duration,
                 onSeek: controls.seek,
                 color: t.accent,
@@ -492,12 +490,16 @@ class _LyricsPreview extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: Space.xl),
       child: Material(
-        color: tint.surface.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(Radii.card),
-        child: InkWell(
+        color: const Color(0x33000000),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.card),
+          side: const BorderSide(color: Color(0x1FFFFFFF)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           onTap: onTap,
-          child: Padding(
+          child: Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(Space.l),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,12 +532,11 @@ class _CompactControls extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final np = ref.watch(nowPlayingProvider);
     final controls = PlayerControls(ref);
-    final pos = ref.watch(nowPositionProvider).value;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.s),
       child: Column(
         children: [
-          ProgressBar(position: pos?.$1 ?? Duration.zero, duration: np.duration, onSeek: controls.seek, color: tint.accent, trackColor: tint.text1.withValues(alpha: 0.2), showTimes: false),
+          _LiveProgress(duration: np.duration, onSeek: controls.seek, color: tint.accent, trackColor: tint.text1.withValues(alpha: 0.2), showTimes: false),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -659,6 +660,35 @@ class _PanelNowPlaying extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Seek bar that alone rebuilds on position ticks, so the rest of the
+/// player stays still.
+class _LiveProgress extends ConsumerWidget {
+  const _LiveProgress({required this.duration, required this.onSeek, this.color, this.trackColor, this.showTimes = true, this.loopA, this.loopB});
+  final Duration duration;
+  final ValueChanged<Duration> onSeek;
+  final Color? color;
+  final Color? trackColor;
+  final bool showTimes;
+  final Duration? loopA;
+  final Duration? loopB;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pos = ref.watch(nowPositionProvider).value;
+    return ProgressBar(
+      position: pos?.$1 ?? Duration.zero,
+      buffered: pos?.$2 ?? Duration.zero,
+      duration: duration,
+      onSeek: onSeek,
+      color: color,
+      trackColor: trackColor,
+      showTimes: showTimes,
+      loopA: loopA,
+      loopB: loopB,
     );
   }
 }
