@@ -122,11 +122,12 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   0 => TrackRow(
                     track: t,
                     onTap: () {},
-                    subtitle: d.state == 'paused'
-                        ? 'Paused'
-                        : d.state == 'queued'
-                        ? 'Waiting'
-                        : '${(d.progress * 100).round()}%${d.bytesTotal == null ? '' : ' of ${formatBytes(d.bytesTotal!)}'}',
+                    subtitle: switch (d.state) {
+                      'paused' when d.retries > 0 => 'Retrying shortly',
+                      'paused' => 'Paused',
+                      'queued' => 'Waiting',
+                      _ => 'Downloading · ${(d.progress * 100).round()}%${d.bytesTotal == null ? '' : ' of ${formatBytes(d.bytesTotal!)}'}',
+                    },
                     trailing: YIconButton(icon: YIcons.close, label: 'Cancel', color: c.text2, onPressed: () => s.downloads.remove(d.trackId)),
                   ),
                   1 => TrackRow(

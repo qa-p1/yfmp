@@ -43,40 +43,76 @@ class YtClient {
 
 const webUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
 
+/// Player clients YFMP knows how to use. Only clients that hand out plain
+/// (unciphered) stream URLs belong here: YFMP has no JS signature solver.
+///
+/// VISIONOS is first because, as of Dec 2026, its URLs serve every byte
+/// range without a PO token. IOS and ANDROID_VR URLs answer the first
+/// ~1 MiB and then return 403, so they are fallbacks only; the resolver
+/// probes several byte ranges before trusting any URL.
+const _defaultPlayers = <String, YtClient>{
+  'VISIONOS': YtClient(
+    name: 'VISIONOS',
+    version: '0.1',
+    id: '101',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    osName: 'visionOS',
+    osVersion: '1.3.21O771',
+    deviceMake: 'Apple',
+    deviceModel: 'RealityDevice14,1',
+  ),
+  'IOS': YtClient(
+    name: 'IOS',
+    version: '21.03.1',
+    id: '5',
+    userAgent: 'com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)',
+    osVersion: '18.2.22C152',
+    deviceMake: 'Apple',
+    deviceModel: 'iPhone16,2',
+  ),
+  'ANDROID_VR': YtClient(
+    name: 'ANDROID_VR',
+    version: '1.65.10',
+    id: '28',
+    userAgent: 'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    osName: 'Android',
+    osVersion: '12L',
+    deviceMake: 'Oculus',
+    deviceModel: 'Quest 3',
+    androidSdk: 32,
+  ),
+};
+
 /// Bundled defaults, kept in step with `config/innertube.json`.
 class YtClients {
-  const YtClients({required this.webRemix, required this.ios, required this.android, this.playerOrder = const ['IOS', 'ANDROID']});
+  const YtClients({required this.webRemix, this.players = _defaultPlayers, this.playerOrder = const ['VISIONOS', 'IOS', 'ANDROID_VR']});
 
   final YtClient webRemix;
-  final YtClient ios;
-  final YtClient android;
+  final Map<String, YtClient> players;
   final List<String> playerOrder;
 
   static const defaults = YtClients(
-    webRemix: YtClient(name: 'WEB_REMIX', version: '1.20260213.01.00', id: '67', userAgent: webUserAgent),
-    ios: YtClient(
-      name: 'IOS',
-      version: '21.03.1',
-      id: '5',
-      userAgent: 'com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)',
-      osVersion: '18.2.22C152',
-      deviceMake: 'Apple',
-      deviceModel: 'iPhone16,2',
-    ),
-    android: YtClient(name: 'ANDROID', version: '21.03.38', id: '3', userAgent: 'com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip', osName: 'Android', osVersion: '14', androidSdk: 34),
+    webRemix: YtClient(name: 'WEB_REMIX', version: '1.20261130.07.00', id: '67', userAgent: webUserAgent),
   );
+
+  /// Remote config schema this build understands. Older documents (schema 1
+  /// listed IOS and ANDROID first, both broken now) are ignored.
+  static const schema = 2;
 
   List<YtClient> get playerClients => [
     for (final n in playerOrder)
-      if (n == 'IOS') ios else if (n == 'ANDROID') android,
+      if (players[n] case final c?) c,
   ];
+
+  YtClients copyWith({YtClient? webRemix, Map<String, YtClient>? players, List<String>? playerOrder}) =>
+      YtClients(webRemix: webRemix ?? this.webRemix, players: players ?? this.players, playerOrder: playerOrder ?? this.playerOrder);
 
   /// Applies a remote config document. Invalid input returns `this`
   /// unchanged: the remote file may only change identifiers, never URLs.
   YtClients applyRemote(String jsonText) {
     try {
       final doc = jsonDecode(jsonText);
-      if (doc is! Map || doc['schema'] != 1) return this;
+      if (doc is! Map || doc['schema'] != schema) return this;
       final clients = doc['clients'];
       if (clients is! Map) return this;
       YtClient patch(YtClient base, Object? raw) {
@@ -94,8 +130,12 @@ class YtClients {
       }
 
       final order = doc['playerClientsOrder'];
-      final validOrder = order is List && order.isNotEmpty && order.every((e) => e == 'IOS' || e == 'ANDROID') ? order.cast<String>() : playerOrder;
-      return YtClients(webRemix: patch(webRemix, clients['WEB_REMIX']), ios: patch(ios, clients['IOS']), android: patch(android, clients['ANDROID']), playerOrder: validOrder);
+      final validOrder = order is List && order.isNotEmpty && order.every(players.containsKey) ? order.cast<String>() : playerOrder;
+      return YtClients(
+        webRemix: patch(webRemix, clients['WEB_REMIX']),
+        players: {for (final e in players.entries) e.key: patch(e.value, clients[e.key])},
+        playerOrder: validOrder,
+      );
     } on FormatException {
       return this;
     }

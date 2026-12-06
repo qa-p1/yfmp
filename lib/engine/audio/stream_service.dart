@@ -36,10 +36,16 @@ class StreamService implements TrackLocator {
     return StreamQuality.values.asNameMap()[settings.get(key)] ?? StreamQuality.high;
   }
 
-  Future<ResolvedStream> _resolve(String trackId, {bool force = false}) {
+  /// Resolves [trackId], sharing concurrent calls. With [rejected] (YouTube
+  /// answered 403/410 for that URL) the cached row is dropped and its client
+  /// demoted, so the fresh resolve tries a different one first.
+  Future<ResolvedStream> _resolve(String trackId, {ResolvedStream? rejected}) {
+    final force = rejected != null;
     if (!force) {
       final f = _inflight[trackId];
       if (f != null) return f;
+    } else {
+      resolver.reportRejected(rejected.client);
     }
     final fut = () async {
       if (!force) {
@@ -56,7 +62,7 @@ class StreamService implements TrackLocator {
     }();
     _inflight[trackId] = fut;
     return fut.whenComplete(() {
-      _inflight.remove(trackId);
+      if (identical(_inflight[trackId], fut)) _inflight.remove(trackId);
     });
   }
 

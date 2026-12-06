@@ -6,7 +6,7 @@ const failureMessages = {
   'network': "Couldn't reach YouTube Music. Check your connection and try again.",
   'youtubeChanged': 'YouTube Music changed something on its side. Try again later or update YFMP.',
   'unplayable': "This song can't be played right now. Skipping to the next one.",
-  'playbackStopped': "Several songs in a row couldn't be played, so playback stopped. Check your connection or sound output.",
+  'playbackStopped': "Couldn't play the last few songs, so playback paused. Check your connection, then press play to try again.",
   'regionBlocked': "This song isn't available in your region.",
   'notFound': "This page doesn't exist anymore.",
   'storageFull': 'Your device is out of space. Free some space or remove downloads.',

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -168,7 +169,7 @@ class AppServices {
       yt: yt,
     );
     final downloadsDir = settings.get(Settings.downloadFolder).isNotEmpty ? Directory(settings.get(Settings.downloadFolder)) : dirs.downloads;
-    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir);
+    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir, cache: cache);
     final local = LocalLibrary(db: db, library: library, musicDir: dirs.music, artDir: dirs.art, deviceId: deviceId, copyOnImport: Platform.isAndroid || Platform.isIOS);
     final secure = SecureStore(dirs.support);
     final sync = SyncEngine(
@@ -225,6 +226,16 @@ class AppServices {
   }
 
   Future<void> _startMediaSession() async {
+    if (Platform.isIOS || Platform.isAndroid) {
+      // Music category: plays with the silent switch on and in the
+      // background, and pauses for calls (spec 04 §9).
+      try {
+        final session = await AudioSession.instance;
+        await session.configure(const AudioSessionConfiguration.music());
+      } on Object catch (e) {
+        Log.w('boot', 'audio session setup failed', e);
+      }
+    }
     try {
       if (Platform.isWindows) {
         smtc = SmtcAdapter(player);

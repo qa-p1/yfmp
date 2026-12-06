@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../core/errors/app_failure.dart';
 import '../../core/logging/log.dart';
 import '../../data/db/database.dart';
+import '../../data/repositories/cache_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../lyrics/lyrics_service.dart';
@@ -15,11 +16,16 @@ import '../youtube/playback_resolver.dart';
 
 enum DownloadState { queued, running, paused, done, failed }
 
-/// Downloads (spec 04 §10): DB-backed queue, N parallel workers, 1 MiB
-/// ranged chunks with resume from `.part`, 3 retries (5 s / 30 s / 2 min).
+/// Downloads (spec 04 §10): DB-backed queue, N parallel workers, ranged
+/// chunks with resume from `.part`, a fresh URL from another client when
+/// YouTube rejects one, 3 retries (5 s / 30 s / 2 min).
 class DownloadManager {
-  DownloadManager({required this.db, required this.library, required this.settings, required this.resolver, required this.lyrics, required this.dir, this.allowedNow, http.Client? client})
+  DownloadManager({required this.db, required this.library, required this.settings, required this.resolver, required this.lyrics, required this.dir, this.cache, this.allowedNow, http.Client? client})
     : _http = client ?? http.Client();
+
+  /// The stream cache: a song that was already streamed in full is copied
+  /// from there instead of being fetched again.
+  final CacheRepository? cache;
 
   final AppDatabase db;
   final LibraryRepository library;
@@ -34,7 +40,7 @@ class DownloadManager {
   final _running = <String>{};
   final _cancelled = <String>{};
   bool _pumping = false;
-  static const int _chunk = 1024 * 1024;
+  static const int _chunk = 4 * 1024 * 1024;
   static const _backoff = [Duration(seconds: 5), Duration(seconds: 30), Duration(minutes: 2)];
 
   Stream<List<DownloadRow>> watchAll() => (db.select(db.downloads)..orderBy([(d) => OrderingTerm.desc(d.createdAt)])).watch();
@@ -148,44 +154,23 @@ class DownloadManager {
     await _set(id, const DownloadsCompanion(state: Value('running')));
     try {
       final quality = row.quality == 'normal' ? StreamQuality.normal : StreamQuality.high;
-      final s = await resolver.resolve(id.substring(3), quality: quality);
-      final total = s.contentLength;
-      final path = '${_base(id)}.${s.extension}';
-      final part = File('$path.part');
-      var done = part.existsSync() ? await part.length() : 0;
-      if (total != null && done > total) {
-        await part.delete();
-        done = 0;
+      final fromCache = await _copyFromStreamCache(id);
+      if (fromCache != null) {
+        final len = await File(fromCache).length();
+        await _set(
+          id,
+          DownloadsCompanion(
+            state: const Value('done'),
+            filePath: Value(fromCache),
+            format: Value(fromCache.endsWith('.webm') ? 'webm' : 'm4a'),
+            bytesDone: Value(len),
+            bytesTotal: Value(len),
+            progress: const Value(1),
+          ),
+        );
+      } else {
+        await _fetchTo(id, quality);
       }
-      final sink = part.openWrite(mode: FileMode.append);
-      try {
-        await _set(id, DownloadsCompanion(bytesTotal: Value(total), format: Value(s.extension)));
-        var lastReport = DateTime(0);
-        while (total == null || done < total) {
-          if (_cancelled.contains(id)) throw const _Cancelled();
-          final end = total == null ? done + _chunk - 1 : (done + _chunk - 1).clamp(0, total - 1);
-          final uri = Uri.parse(s.url);
-          final req = http.Request('GET', uri.replace(queryParameters: {...uri.queryParameters, 'range': '$done-$end'}))..headers['User-Agent'] = s.userAgent;
-          final res = await _http.send(req).timeout(const Duration(seconds: 30));
-          if (res.statusCode >= 400) throw NetworkFailure('download ${res.statusCode}');
-          var got = 0;
-          await for (final b in res.stream) {
-            sink.add(b);
-            got += b.length;
-          }
-          if (got == 0) break;
-          done += got;
-          if (DateTime.now().difference(lastReport) > const Duration(milliseconds: 400)) {
-            lastReport = DateTime.now();
-            await _set(id, DownloadsCompanion(bytesDone: Value(done), progress: Value(total == null ? 0 : done / total)));
-          }
-        }
-      } finally {
-        await sink.close();
-      }
-      if (total != null && await part.length() != total) throw const DownloadFailure('size mismatch');
-      await part.rename(path);
-      await _set(id, DownloadsCompanion(state: const Value('done'), filePath: Value(path), bytesDone: Value(done), progress: const Value(1)));
       if (settings.get(Settings.downloadLyrics)) {
         final t = await library.trackById(id);
         if (t != null) unawaited(lyrics.forTrack(t).then((_) {}, onError: (_) {}));
@@ -206,13 +191,94 @@ class DownloadManager {
       if (retriable && retries <= _backoff.length) {
         await _set(id, DownloadsCompanion(state: const Value('paused'), retries: Value(retries), errorCode: Value(f.code)));
         Timer(_backoff[retries - 1], () async {
-          await _set(id, const DownloadsCompanion(state: Value('queued')));
+          // Only if nothing else (remove, pause all, retry) touched it since.
+          await (db.update(
+            db.downloads,
+          )..where((d) => d.trackId.equals(id) & d.state.equals('paused') & d.retries.equals(retries))).write(DownloadsCompanion(state: const Value('queued'), updatedAt: Value(nowMs())));
           unawaited(_pump());
         });
       } else {
         await _set(id, DownloadsCompanion(state: const Value('failed'), errorCode: Value(f.code), retries: Value(retries)));
       }
     }
+  }
+
+  /// Copies a complete stream-cache file into the downloads folder.
+  Future<String?> _copyFromStreamCache(String id) async {
+    final cached = await cache?.cachedFile(id);
+    if (cached == null) return null;
+    final ext = cached.endsWith('.webm') ? 'webm' : 'm4a';
+    final path = '${_base(id)}.$ext';
+    try {
+      await File(cached).copy('$path.part');
+      await File('$path.part').rename(path);
+      return path;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Future<void> _fetchTo(String id, StreamQuality quality) async {
+    var s = await resolver.resolve(id.substring(3), quality: quality);
+    final total = s.contentLength;
+    final path = '${_base(id)}.${s.extension}';
+    final part = File('$path.part');
+    // A leftover .part from another format would corrupt the file.
+    for (final ext in const ['webm', 'm4a']) {
+      final other = File('${_base(id)}.$ext.part');
+      if (ext != s.extension && other.existsSync()) await other.delete();
+    }
+    var done = part.existsSync() ? await part.length() : 0;
+    if (total != null && done > total) {
+      await part.delete();
+      done = 0;
+    }
+    final sink = part.openWrite(mode: FileMode.append);
+    var rejections = 0;
+    try {
+      await _set(id, DownloadsCompanion(bytesTotal: Value(total), format: Value(s.extension)));
+      var lastReport = DateTime(0);
+      while (total == null || done < total) {
+        if (_cancelled.contains(id)) throw const _Cancelled();
+        final end = total == null ? done + _chunk - 1 : (done + _chunk - 1).clamp(0, total - 1);
+        final uri = Uri.parse(s.url);
+        final req = http.Request('GET', uri.replace(queryParameters: {...uri.queryParameters, 'range': '$done-$end'}))..headers.addAll(streamHeaders(s.userAgent));
+        final res = await _http.send(req).timeout(const Duration(seconds: 30));
+        if (res.statusCode == 403 || res.statusCode == 410) {
+          await res.stream.drain<void>();
+          if (++rejections > 2) throw NetworkFailure('download ${res.statusCode}');
+          // Same format from another client: the bytes already on disk stay valid.
+          resolver.reportRejected(s.client);
+          final fresh = await resolver.resolve(id.substring(3), quality: quality);
+          if (fresh.itag != s.itag || fresh.contentLength != total) throw const DownloadFailure('format changed');
+          s = fresh;
+          continue;
+        }
+        if (res.statusCode >= 400) {
+          await res.stream.drain<void>();
+          throw NetworkFailure('download ${res.statusCode}');
+        }
+        var got = 0;
+        await for (final b in res.stream) {
+          sink.add(b);
+          got += b.length;
+        }
+        if (got == 0) break;
+        done += got;
+        if (DateTime.now().difference(lastReport) > const Duration(milliseconds: 400)) {
+          lastReport = DateTime.now();
+          await _set(id, DownloadsCompanion(bytesDone: Value(done), progress: Value(total == null ? 0 : done / total)));
+        }
+      }
+    } finally {
+      await sink.close();
+    }
+    if (total != null && await part.length() != total) {
+      await part.delete();
+      throw const DownloadFailure('size mismatch');
+    }
+    await part.rename(path);
+    await _set(id, DownloadsCompanion(state: const Value('done'), filePath: Value(path), bytesDone: Value(done), progress: const Value(1)));
   }
 }
 

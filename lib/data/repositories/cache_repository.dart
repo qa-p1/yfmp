@@ -29,7 +29,9 @@ class CacheRepository {
   Future<ResolvedStream?> resolved(String trackId) async {
     final r = await (db.select(db.resolvedStreams)..where((c) => c.trackId.equals(trackId))).getSingleOrNull();
     if (r == null) return null;
-    final s = ResolvedStream.fromJson((jsonDecode(r.json) as Map).cast());
+    final j = (jsonDecode(r.json) as Map).cast<String, Object?>();
+    if (j['v'] != ResolvedStream.cacheVersion) return null;
+    final s = ResolvedStream.fromJson(j);
     return s.isFresh ? s : null;
   }
 

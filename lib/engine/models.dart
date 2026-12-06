@@ -439,7 +439,12 @@ class ResolvedStream {
   /// Spec 04 §6: a cached resolution is valid until 30 min before expiry.
   bool get isFresh => DateTime.now().isBefore(expiresAt.subtract(const Duration(minutes: 30)));
 
+  /// Bumped when the resolver changes how URLs are chosen, so rows written
+  /// by an older build (unprobed IOS URLs) are not reused.
+  static const cacheVersion = 2;
+
   Json toJson() => {
+    'v': cacheVersion,
     'url': url,
     'client': client,
     'itag': itag,

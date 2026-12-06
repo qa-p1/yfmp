@@ -40,12 +40,7 @@ class InnerTube {
       _apiKey = field('INNERTUBE_API_KEY');
       final version = field('INNERTUBE_CONTEXT_CLIENT_VERSION');
       if (version != null && RegExp(r'^[0-9.]+$').hasMatch(version)) {
-        clients = YtClients(
-          webRemix: clients.webRemix.copyWith(version: version),
-          ios: clients.ios,
-          android: clients.android,
-          playerOrder: clients.playerOrder,
-        );
+        clients = clients.copyWith(webRemix: clients.webRemix.copyWith(version: version));
       }
       final vd = field('VISITOR_DATA');
       if (vd != null && visitorData == null) {
