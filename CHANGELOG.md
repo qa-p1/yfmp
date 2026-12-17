@@ -18,6 +18,11 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Smart downloads**: Settings can keep your 25, 50 or 100 most played songs downloaded, checked every few hours.
 - **See what takes space**: Storage lists downloads by album with their size, and you can remove an album's downloads or all of them.
 - **Export downloads**: On desktop, copy your downloads to any folder as Artist / Album / 01 Title for other players.
+- **Swipe the cover to skip**: The artwork follows your finger, flies off when you swipe far enough, and the next cover slides in.
+- **Pull the player down**: The full player follows your finger as you pull it down, rounds into a card, and springs back if you let go early.
+- **A living backdrop**: Soft light in the cover's colours drifts slowly behind the player. It stays still when reduced motion is on.
+- **Smoother song changes**: The title and artist fade across when the song changes.
+- **Home works offline**: Without internet, Home shows your downloads and on-device songs instead of an empty page.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

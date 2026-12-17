@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 import '../../app/providers.dart';
 import '../../core/design/colors.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tint.dart';
 import '../../core/design/tokens.dart';
@@ -20,9 +21,11 @@ import '../common/nav.dart';
 import '../common/tiles.dart';
 import 'controls.dart';
 import 'devices_sheet.dart';
+import 'living_backdrop.dart';
 import 'lyrics_view.dart';
 import 'queue_view.dart';
 import 'studio.dart';
+import 'swipe_art.dart';
 
 /// The current cover's immersive tint (always dark, white text).
 final Provider<Tint> playerTintProvider = Provider<Tint>((ref) {
@@ -59,6 +62,7 @@ class ImmersiveSurface extends ConsumerWidget {
             if (on) BlurredArt(url: art, base: tint.bottom) else ColoredBox(color: tint.bottom),
             // A flat wash: alpha gradients band into hard steps on Impeller.
             ColoredBox(color: tint.bottom.withValues(alpha: 0.5)),
+            if (on && animate) LivingBackdrop(colors: [tint.accent, tint.top, Color.lerp(tint.accent, tint.bottom, 0.4)!], animate: !context.reduceMotion),
             child,
           ],
         ),
@@ -93,11 +97,32 @@ class FullPlayerPage extends ConsumerStatefulWidget {
   ConsumerState<FullPlayerPage> createState() => _FullPlayerPageState();
 }
 
-class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
+class _FullPlayerPageState extends ConsumerState<FullPlayerPage> with SingleTickerProviderStateMixin {
   late PlayerView _view = widget.initial;
-  double _drag = 0;
+  // How far the player has been pulled down, in pixels.
+  late final AnimationController _drag = AnimationController.unbounded(vsync: this);
+  bool _closing = false;
 
-  void _close() => context.pop();
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    context.pop();
+  }
+
+  @override
+  void dispose() {
+    _drag.dispose();
+    super.dispose();
+  }
+
+  Future<void> _release(double velocity, double height) async {
+    if (_drag.value > height * 0.22 || velocity > 700) {
+      await _drag.springTo(height, spring: YSprings.smooth, velocity: velocity, reduceMotion: context.reduceMotion);
+      if (mounted) _close();
+    } else {
+      await _drag.springTo(0, spring: YSprings.snappy, velocity: velocity, reduceMotion: context.reduceMotion);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,18 +132,23 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
     return AnimatedTint(
       tint: tint,
       builder: (context, t) => GestureDetector(
-        onVerticalDragUpdate: _view == PlayerView.nowPlaying ? (d) => setState(() => _drag = (_drag + d.delta.dy).clamp(0, size.height)) : null,
-        onVerticalDragEnd: _view == PlayerView.nowPlaying
-            ? (d) {
-                if (_drag > size.height * 0.25 || (d.primaryVelocity ?? 0) > 700) {
-                  _close();
-                } else {
-                  setState(() => _drag = 0);
-                }
-              }
-            : null,
-        child: Transform.translate(
-          offset: Offset(0, _drag),
+        onVerticalDragStart: _view == PlayerView.nowPlaying ? (_) => _drag.stop() : null,
+        onVerticalDragUpdate: _view == PlayerView.nowPlaying ? (d) => _drag.value = (_drag.value + d.delta.dy).clamp(0, size.height) : null,
+        onVerticalDragEnd: _view == PlayerView.nowPlaying ? (d) => _release(d.primaryVelocity ?? 0, size.height) : null,
+        child: AnimatedBuilder(
+          animation: _drag,
+          builder: (context, child) {
+            // Pulled down, the player becomes a card: it rounds and shrinks a little.
+            final f = (_drag.value / size.height).clamp(0.0, 1.0);
+            return Transform.translate(
+              offset: Offset(0, _drag.value),
+              child: Transform.scale(
+                scale: 1 - f * 0.06,
+                alignment: Alignment.topCenter,
+                child: ClipRRect(borderRadius: BorderRadius.circular(f == 0 ? 0 : Radii.sheet * (0.6 + f)), child: child),
+              ),
+            );
+          },
           child: Scaffold(
             backgroundColor: t.bottom,
             body: ImmersiveSurface(
@@ -280,12 +310,10 @@ class _NowPlaying extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: Space.l),
-              GestureDetector(
-                onHorizontalDragEnd: (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  if (v < -300) controls.next();
-                  if (v > 300) controls.previous();
-                },
+              SwipeArt(
+                trackKey: np.trackId,
+                onNext: controls.next,
+                onPrevious: controls.previous,
                 child: AnimatedScale(
                   scale: scale,
                   duration: Motion.standard,
@@ -319,29 +347,43 @@ class _NowPlaying extends ConsumerWidget {
                         final tr = st?.track;
                         if (tr?.albumId != null && !tr!.isLocal) context.openAlbum(tr.albumId!);
                       },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            np.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TypeScale.title2.copyWith(color: t.text1),
+                      child: AnimatedSwitcher(
+                        duration: context.reduceMotion ? Duration.zero : Motion.standard,
+                        switchInCurve: Motion.standardCurve,
+                        switchOutCurve: Motion.exitCurve,
+                        layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(anim),
+                            child: child,
                           ),
-                          if (remote || np.track == null)
+                        ),
+                        child: Column(
+                          key: ValueKey(np.trackId),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              remote ? '${np.artist} · Playing on ${np.remoteName}' : np.artist,
+                              np.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
-                            )
-                          else
-                            CreditLine(
-                              track: np.track!,
-                              style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
-                              linkColor: t.text1,
+                              style: TypeScale.title2.copyWith(color: t.text1),
                             ),
-                        ],
+                            if (remote || np.track == null)
+                              Text(
+                                remote ? '${np.artist} · Playing on ${np.remoteName}' : np.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
+                              )
+                            else
+                              CreditLine(
+                                track: np.track!,
+                                style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
+                                linkColor: t.text1,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

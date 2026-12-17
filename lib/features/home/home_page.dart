@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,6 +42,7 @@ class HomePage extends ConsumerWidget {
     final w = MediaQuery.sizeOf(context).width;
     final g = Layout.gutter(w);
     final wide = w >= Layout.expandedMin;
+    final offline = [...?ref.watch(downloadedTracksProvider).value, ...?ref.watch(localTracksProvider).value]..shuffle(Random(DateTime.now().day));
 
     Future<void> refresh() async {
       try {
@@ -52,6 +54,7 @@ class HomePage extends ConsumerWidget {
     }
 
     final f = feed.value;
+    final noFeed = f == null ? feed.hasError : f.isEmpty;
     final slivers = <Widget>[
       const SliverToBoxAdapter(child: SetupCards()),
       const SliverToBoxAdapter(child: Gutter(child: _TodaysPick())),
@@ -88,12 +91,35 @@ class HomePage extends ConsumerWidget {
         ],
       ],
       if (feed.isLoading && f == null) const SliverToBoxAdapter(child: Gutter(child: _HomeSkeleton())),
-      if (feed.hasError && f == null)
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: ErrorState(message: userMessage(feed.error!), onRetry: () => ref.invalidate(homeProvider)),
-        ),
-      if (f != null && f.isEmpty && (ref.watch(recentTracksProvider).value?.isEmpty ?? true))
+      if (noFeed)
+        if (offline.isEmpty && feed.hasError)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: ErrorState(message: userMessage(feed.error!), onRetry: () => ref.invalidate(homeProvider)),
+          )
+        else ...[
+          // Offline or YouTube unreachable: Home still has your music.
+          if (feed.hasError)
+            SliverToBoxAdapter(
+              child: Gutter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(userMessage(feed.error!), style: TypeScale.subhead.copyWith(color: c.text2)),
+                    ),
+                    YButton(label: 'Try again', kind: YButtonKind.tertiary, compact: true, onPressed: () => ref.invalidate(homeProvider)),
+                  ],
+                ),
+              ),
+            ),
+          const SliverToBoxAdapter(
+            child: Gutter(child: SectionHeader(title: 'Ready without internet')),
+          ),
+          SliverToBoxAdapter(
+            child: _QuickPicks(tracks: offline, title: 'Ready without internet'),
+          ),
+        ],
+      if (f != null && f.isEmpty && offline.isEmpty && (ref.watch(recentTracksProvider).value?.isEmpty ?? true))
         SliverFillRemaining(
           hasScrollBody: false,
           child: EmptyState(icon: YIcons.search, message: 'Search for a song to get started.', actionLabel: 'Search', onAction: () => context.goTab(1)),
@@ -317,15 +343,16 @@ class _Continue extends ConsumerWidget {
 
 /// Horizontally paged grid of songs: 4 rows (compact) / 3 columns of 4.
 class _QuickPicks extends ConsumerWidget {
-  const _QuickPicks({required this.tracks});
+  const _QuickPicks({required this.tracks, this.title = 'Quick picks'});
   final List<Track> tracks;
+  final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cols = MediaQuery.sizeOf(context).width >= Layout.expandedMin ? 2 : 1;
     final list = tracks.take(cols == 2 ? 8 : 5).toList();
     final s = ref.read(servicesProvider);
-    const ctx = QueueContext(type: 'mix', id: 'quick-picks', title: 'Quick picks');
+    final ctx = QueueContext(type: 'mix', id: 'quick-picks', title: title);
     return Gutter(
       child: GridView.builder(
         shrinkWrap: true,
