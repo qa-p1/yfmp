@@ -52,6 +52,9 @@ abstract final class Settings {
   static const downloadFolder = SettingKey<String>('download_folder', '');
   static const deviceName = SettingKey<String>('device_name', '');
   static const keepLikedDownloaded = SettingKey<bool>('keep_liked_downloaded', false);
+
+  /// Keep this many of your most played songs downloaded; 0 = off.
+  static const smartDownloads = SettingKey<int>('smart_downloads', 0);
 }
 
 /// Typed settings over `settings_synced` + `settings_device`, cached in

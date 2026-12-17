@@ -56,6 +56,7 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
         actions: [
           YButton(label: 'Play', icon: YIcons.play, onPressed: page.topSongs.isEmpty ? null : () => s.player.playContext(ctx, page.topSongs)),
           YButton(label: 'Radio', icon: YIcons.radio, kind: YButtonKind.secondary, onPressed: page.topSongs.isEmpty ? null : () => s.player.startRadio(page.topSongs.first)),
+          DownloadAllButton(tracks: page.topSongs),
           YButton(
             label: following ? 'Following' : 'Follow',
             kind: following ? YButtonKind.secondary : YButtonKind.tertiary,

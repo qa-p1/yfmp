@@ -10,6 +10,14 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Ready before you tap**: Pressing or hovering a song gets it ready, and the next song in the queue is fetched ahead, so skips start straight away.
 - **Fast seeking**: Jumping far into a song plays from there almost at once instead of waiting for everything before it.
 - **Playback speed in About**: About shows how long your recent plays took from tap to sound.
+- **Downloads are proper music files**: Downloaded songs are saved as .opus or .m4a with the title, artists, album, cover, lyrics and loudness written into the file, so other players show them correctly.
+- **All your songs in one place**: The Songs view in Library now shows liked, downloaded and on-device songs together.
+- **Library no longer looks empty**: Library shows your downloads and on-device songs even when you haven't liked or saved anything.
+- **Folders catch up at launch**: Music folders are checked for changes made while YFMP was closed.
+- **Download an artist's top songs**: Artist pages have a download button next to Play and Radio.
+- **Smart downloads**: Settings can keep your 25, 50 or 100 most played songs downloaded, checked every few hours.
+- **See what takes space**: Storage lists downloads by album with their size, and you can remove an album's downloads or all of them.
+- **Export downloads**: On desktop, copy your downloads to any folder as Artist / Album / 01 Title for other players.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

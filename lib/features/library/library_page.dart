@@ -107,7 +107,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           for (final a in albums) _AlbumRow(a: a),
           for (final a in artists) _ArtistRow(a: a),
         ];
-        if (playlists.isEmpty && albums.isEmpty && artists.isEmpty && liked.isEmpty) {
+        if (playlists.isEmpty && albums.isEmpty && artists.isEmpty && liked.isEmpty && downloaded.isEmpty && local.isEmpty) {
           return [
             SliverFillRemaining(
               hasScrollBody: false,
@@ -176,7 +176,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             _grid ? _gridOf([for (final a in artists) _ArtistRow(a: a)]) : _listOf([for (final a in artists) _ArtistRow(a: a)]),
         ];
       case _View.songs:
-        return _tracks(_sortTracks(liked), 'liked', 'Liked songs', SmartList.liked.empty);
+        // Everything you have: liked, downloaded and your own files, once each.
+        final all = {
+          for (final t in [...liked, ...downloaded, ...local]) t.id: t,
+        }.values.toList();
+        return _tracks(_sortTracks(all), 'library', 'Songs', 'Songs you like, download or add from this device show up here.');
       case _View.downloaded:
         return _tracks(_sortTracks(downloaded), 'downloads', 'Downloaded', SmartList.downloaded.empty);
       case _View.local:

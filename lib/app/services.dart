@@ -331,6 +331,10 @@ class AppServices {
         if (missing.isNotEmpty) await downloads.enqueue(missing);
       }
     }());
+    // Settings › Downloads › Smart downloads: once after startup, then every 6 hours.
+    Future<void> smart() => downloads.syncSmart().then((_) {}, onError: (Object e) => Log.w('boot', 'smart downloads failed', e));
+    Timer(const Duration(seconds: 30), () => unawaited(smart()));
+    Timer.periodic(const Duration(hours: 6), (_) => unawaited(smart()));
     if (isDesktop) {
       desktop = DesktopIntegration(player: player, settings: settings, library: library, onShowToast: toasts.add);
       unawaited(desktop!.start());
