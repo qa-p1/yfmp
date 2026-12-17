@@ -3,6 +3,14 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## Unreleased
+
+- **Songs start much faster**: A song you haven't played before starts after one trip to YouTube instead of four, and the first sound comes from the first bytes that arrive.
+- **Each song downloads once**: Streaming fetches the song in parallel pieces into the cache, so replays, seeks and skips back play from your device.
+- **Ready before you tap**: Pressing or hovering a song gets it ready, and the next song in the queue is fetched ahead, so skips start straight away.
+- **Fast seeking**: Jumping far into a song plays from there almost at once instead of waiting for everything before it.
+- **Playback speed in About**: About shows how long your recent plays took from tap to sound.
+
 ## 0.1.0-beta.2 - 2026-12-06
 
 - **Streaming works again**: Songs play through to the end on every platform, because YFMP now asks YouTube the way ANM Player does and checks each stream link before playing it.

@@ -155,6 +155,8 @@ class AppServices {
     final cache = CacheRepository(db);
     final connectivity = Connectivity();
     final it = InnerTube(visitorData: await db.kvGet('visitor_data'), onVisitorData: (v) => unawaited(db.kvSet('visitor_data', v)), gl: regionFromLocale(Platform.localeName));
+    // Fetch the web config now, off the play path (plays don't wait for it).
+    unawaited(it.ensureBootstrapped());
     final remoteConfig = RemoteConfig(db, it);
     await remoteConfig.applyCached();
     final yt = YouTubeMusic(it);
