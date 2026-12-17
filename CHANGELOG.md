@@ -11,6 +11,9 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Fast seeking**: Jumping far into a song plays from there almost at once instead of waiting for everything before it.
 - **Playback speed in About**: About shows how long your recent plays took from tap to sound.
 - **Downloads are proper music files**: Downloaded songs are saved as .opus or .m4a with the title, artists, album, cover, lyrics and loudness written into the file, so other players show them correctly.
+- **All your songs in one place**: The Songs view in Library now shows liked, downloaded and on-device songs together.
+- **Library no longer looks empty**: Library shows your downloads and on-device songs even when you haven't liked or saved anything.
+- **Folders catch up at launch**: Music folders are checked for changes made while YFMP was closed.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

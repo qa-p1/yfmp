@@ -128,8 +128,13 @@ class LocalLibrary {
       for (final f in await db.select(db.localFolders).get()) {
         _watch(f.path);
       }
+      // Files changed while the app was closed: catch up once startup is done.
+      Timer(const Duration(seconds: 8), () => unawaited(rescanAll().catchError((Object e) => Log.w('local', 'startup rescan failed', e))));
     }
   }
+
+  /// Matches files inside [folder] only, not `/music2` for `/music`.
+  static String _under(String folder) => '${folder.endsWith(p.separator) ? folder : '$folder${p.separator}'}%';
 
   /// Imports picked files. Returns the number of tracks added.
   Future<int> importFiles(List<String> paths) async {
@@ -156,7 +161,7 @@ class LocalLibrary {
   Future<void> removeFolder(String path) async {
     await _watchers.remove(path)?.cancel();
     await (db.delete(db.localFolders)..where((f) => f.path.equals(path))).go();
-    final rows = await (db.select(db.localFilesIndex)..where((f) => f.path.like('$path%'))).get();
+    final rows = await (db.select(db.localFilesIndex)..where((f) => f.path.like(_under(path)))).get();
     await _forget(rows.map((r) => r.trackId).toList());
   }
 
@@ -168,7 +173,7 @@ class LocalLibrary {
 
   /// Re-reads only files whose size or mtime changed (ANM parity).
   Future<void> rescan(String folder) async {
-    final known = {for (final r in await (db.select(db.localFilesIndex)..where((f) => f.path.like('$folder%'))).get()) r.path: r};
+    final known = {for (final r in await (db.select(db.localFilesIndex)..where((f) => f.path.like(_under(folder)))).get()) r.path: r};
     final files = await _listAudio(folder);
     final changed = [
       for (final (path, size, mtime) in files)
