@@ -30,6 +30,14 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Rust toolchain (yfmp_core)
+        working-directory: native
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Rust tests
+        working-directory: native
+        run: |
+          sudo apt-get install -y ffmpeg
+          cargo test --release --locked
       - run: flutter pub get
       - name: Format
         run: dart format --output=none --set-exit-if-changed lib test tool
