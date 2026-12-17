@@ -180,6 +180,9 @@ class ProgressiveFile {
   ResolvedStream _stream;
   final File _part;
   RandomAccessFile? _raf;
+
+  /// Set once every byte is on disk: later writes are dropped.
+  bool _sealed = false;
   Future<void> _writes = Future.value();
   final have = ByteRanges();
   final _inflight = ByteRanges();
@@ -284,16 +287,19 @@ class ProgressiveFile {
         final before = pos;
         try {
           await for (final bytes in res.stream.timeout(_owner.idleTimeout)) {
-            if (_disposed || error != null) return;
+            // Done elsewhere (an overlapping urgent request finished it).
+            if (_disposed || error != null || _sealed) return;
             final n = min(bytes.length, end - pos);
             if (n <= 0) break;
             final at = pos;
             pos += n;
             final data = n == bytes.length ? bytes : bytes.sublist(0, n);
             _writes = _writes.then((_) async {
-              if (_disposed) return;
-              await _raf!.setPosition(at);
-              await _raf!.writeFrom(data);
+              final raf = _raf;
+              // Once sealed the file is complete and closed; these bytes are already in it.
+              if (_disposed || _sealed || raf == null) return;
+              await raf.setPosition(at);
+              await raf.writeFrom(data);
               have.add(at, at + n);
               _notify();
             });
@@ -408,6 +414,7 @@ class ProgressiveFile {
 
   void _maybeFinalize() {
     if (_readers > 0 || _finalPath != null || _finalizing != null || _disposed || !isComplete) return;
+    _sealed = true;
     _finalizing = () async {
       try {
         await _writes;
