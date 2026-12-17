@@ -30,6 +30,7 @@ import '../engine/platform/widgets/widget_writer.dart';
 import '../engine/recommendations/home_feed.dart';
 import '../engine/recommendations/mixes.dart';
 import '../engine/recommendations/palette.dart';
+import '../engine/recommendations/taste_service.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/secure_store.dart';
 import '../engine/sync/sync_engine.dart';
@@ -79,6 +80,7 @@ class AppServices {
     required this.downloads,
     required this.local,
     required this.mixes,
+    required this.taste,
     required this.home,
     required this.palettes,
     required this.insights,
@@ -109,6 +111,7 @@ class AppServices {
   final DownloadManager downloads;
   final LocalLibrary local;
   final MixesBuilder mixes;
+  final TasteService taste;
   final HomeService home;
   final PaletteService palettes;
   final InsightsService insights;
@@ -163,7 +166,8 @@ class AppServices {
     final resolver = PlaybackResolver(it);
     final streams = StreamService(db: db, cache: cache, resolver: resolver, settings: settings, cacheDir: dirs.streamCache);
     await streams.start();
-    final player = PlaybackController(locator: streams, library: library, settings: settings, yt: yt, db: db);
+    final taste = TasteService(db: db, library: library);
+    final player = PlaybackController(locator: streams, library: library, settings: settings, yt: yt, db: db, taste: taste);
     final lyrics = LyricsService(
       library: library,
       cache: cache,
@@ -202,7 +206,8 @@ class AppServices {
       downloads: downloads,
       local: local,
       mixes: MixesBuilder(db: db, library: library, yt: yt),
-      home: HomeService(yt, cache),
+      taste: taste,
+      home: HomeService(yt, cache, taste: taste),
       palettes: PaletteService(cache),
       insights: InsightsService(db, library),
       backup: BackupService(db, coversDir: dirs.covers),

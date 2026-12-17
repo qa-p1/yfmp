@@ -8,6 +8,8 @@ import '../../data/db/database.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../models.dart';
+import '../recommendations/taste.dart';
+import '../recommendations/taste_service.dart';
 import '../youtube/youtube_music.dart';
 import 'deck.dart';
 import 'filter_chain.dart';
@@ -35,13 +37,14 @@ abstract interface class TrackLocator {
 /// Single writer of playback state (spec 04 §1, 05 §4.2). Every surface —
 /// UI, media sessions, Connect, shortcuts — calls these intents.
 class PlaybackController {
-  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db});
+  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db, this.taste});
 
   final TrackLocator locator;
   final LibraryRepository library;
   final SettingsRepository settings;
   final YouTubeMusic yt;
   final AppDatabase db;
+  final TasteService? taste;
 
   PlayQueue _queue = PlayQueue();
   PlayQueue get queue => _queue;
@@ -705,9 +708,12 @@ class PlaybackController {
       for (final t in radio) {
         if (known.contains(t.id) || !keys.add(_versionKey(t))) continue;
         fresh.add(t);
-        if (fresh.length >= 20) break;
       }
-      queue.setAutoplay(fresh);
+      // Ranked by your taste, with artists spread out and nothing from the
+      // last three hours (plan D2). Without taste, the radio order stays.
+      final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+      final ranked = rankTracks(fresh, profile, skipPlayedWithin: const Duration(hours: 3), after: [...queue.playedTracks, seed]);
+      queue.setAutoplay(ranked.take(20).toList());
       _queueChanged();
     } on AppFailure catch (e) {
       Log.i('playback', 'autoplay failed: $e');

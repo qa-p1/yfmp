@@ -5,6 +5,8 @@ import '../../core/logging/log.dart';
 import '../../data/repositories/cache_repository.dart';
 import '../models.dart';
 import '../youtube/youtube_music.dart';
+import 'taste.dart';
+import 'taste_service.dart';
 
 /// Everything Home shows from YouTube Music, cached for instant paint and
 /// offline use (spec 03 §5: refresh on open if older than 30 min).
@@ -62,9 +64,10 @@ class HomeFeed {
 }
 
 class HomeService {
-  HomeService(this.yt, this.cache);
+  HomeService(this.yt, this.cache, {this.taste});
   final YouTubeMusic yt;
   final CacheRepository cache;
+  final TasteService? taste;
 
   static const _key = 'home_feed_v1';
 
@@ -94,7 +97,11 @@ class HomeService {
     final regionF = safe(yt.chart(region), ChartResult(title: old.regionTitle, tracks: old.regional, topArtists: old.popularArtists));
     final newF = safe(yt.newReleases(), old.newReleases);
     final moodsF = safe(yt.moods(), old.moods);
-    final quickF = recent.isEmpty ? Future.syncValue(<Track>[]) : safe(yt.related(recent.first.videoId ?? ''), old.quickPicks);
+    // Seed Quick picks from the recent song you like most, not just the last one.
+    final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+    final seeds = [...recent.where((t) => t.videoId != null)]..sort((x, y) => profile.scoreOf(y).compareTo(profile.scoreOf(x)));
+    final seed = seeds.firstOrNull;
+    final quickF = seed == null ? Future.syncValue(<Track>[]) : safe(yt.related(seed.videoId!), old.quickPicks);
     final shelves = await homeF;
     final global = await globalF;
     final regional = await regionF;
@@ -107,17 +114,19 @@ class HomeService {
           if (i is TrackItem) i.track,
       ];
     }
-    if (quick.isEmpty && recent.isNotEmpty) {
-      final seed = recent.first.videoId ?? '';
-      quick = await safe(yt.radio(seed), const <Track>[]);
+    if (quick.isEmpty && seed != null) {
+      quick = await safe(yt.radio(seed.videoId!), const <Track>[]);
       quick = [
         for (final t in quick)
-          if (t.videoId != seed) t,
+          if (t.videoId != seed.videoId) t,
       ];
     }
     // Last resort: chart songs below the ten Trending already shows, so the
     // two sections never repeat each other.
     if (quick.isEmpty) quick = global.tracks.skip(10).take(20).toList();
+    // Ranked by your taste with artists spread out, minus what you played
+    // this morning (plan D2).
+    quick = rankTracks(quick, profile, skipPlayedWithin: const Duration(hours: 12));
 
     final feed = HomeFeed(
       shelves: shelves.where((s) => s.key != 'quick-picks').toList(),
