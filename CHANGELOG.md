@@ -10,6 +10,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Ready before you tap**: Pressing or hovering a song gets it ready, and the next song in the queue is fetched ahead, so skips start straight away.
 - **Fast seeking**: Jumping far into a song plays from there almost at once instead of waiting for everything before it.
 - **Playback speed in About**: About shows how long your recent plays took from tap to sound.
+- **Downloads are proper music files**: Downloaded songs are saved as .opus or .m4a with the title, artists, album, cover, lyrics and loudness written into the file, so other players show them correctly.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

@@ -12,7 +12,9 @@ import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../lyrics/lyrics_service.dart';
 import '../models.dart';
+import '../youtube/parsing/nav.dart' show upscaleArtwork;
 import '../youtube/playback_resolver.dart';
+import 'finish_download.dart';
 
 enum DownloadState { queued, running, paused, done, failed }
 
@@ -171,10 +173,7 @@ class DownloadManager {
       } else {
         await _fetchTo(id, quality);
       }
-      if (settings.get(Settings.downloadLyrics)) {
-        final t = await library.trackById(id);
-        if (t != null) unawaited(lyrics.forTrack(t).then((_) {}, onError: (_) {}));
-      }
+      await _finish(id);
     } on _Cancelled {
       final still = await (db.select(db.downloads)..where((d) => d.trackId.equals(id))).getSingleOrNull();
       if (still != null && still.state == 'running') await _set(id, const DownloadsCompanion(state: Value('paused')));
@@ -200,6 +199,48 @@ class DownloadManager {
       } else {
         await _set(id, DownloadsCompanion(state: const Value('failed'), errorCode: Value(f.code), retries: Value(retries)));
       }
+    }
+  }
+
+  /// Turns the raw download into a tagged `.opus`/`.m4a` (yfmp_core) with
+  /// the cover and, when the setting is on, lyrics.
+  Future<void> _finish(String id) async {
+    final row = await (db.select(db.downloads)..where((d) => d.trackId.equals(id))).getSingleOrNull();
+    final path = row?.filePath;
+    final t = await library.trackById(id);
+    if (path == null || t == null || !File(path).existsSync()) return;
+    String? lyricsLrc;
+    if (settings.get(Settings.downloadLyrics)) {
+      try {
+        lyricsLrc = lyricsText(await lyrics.forTrack(t).timeout(const Duration(seconds: 10)));
+      } on Object {
+        // Lyrics are optional.
+      }
+    }
+    final cover = await _fetchCover(id, t.artworkUrl);
+    try {
+      final done = await finishDownload(path, tagsFor(t, lyrics: lyricsLrc, coverPath: cover?.path));
+      if (done.path != path) {
+        final len = await File(done.path).length();
+        await _set(id, DownloadsCompanion(filePath: Value(done.path), format: Value(done.format), bytesDone: Value(len), bytesTotal: Value(len)));
+      }
+    } on Object catch (e) {
+      Log.w('download', 'finishing $id failed, keeping the raw file', e);
+    } finally {
+      if (cover != null && cover.existsSync()) await cover.delete();
+    }
+  }
+
+  Future<File?> _fetchCover(String id, String? url) async {
+    if (url == null || !url.startsWith('http')) return null;
+    try {
+      final res = await _http.get(Uri.parse(upscaleArtwork(url, 1200))).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      final f = File('${_base(id)}.cover');
+      await f.writeAsBytes(res.bodyBytes);
+      return f;
+    } on Object {
+      return null;
     }
   }
 
