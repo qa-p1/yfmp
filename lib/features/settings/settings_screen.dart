@@ -15,7 +15,10 @@ import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/basics.dart';
+import '../../data/db/database.dart' show DownloadRow;
 import '../../data/repositories/settings_repository.dart';
+import '../../engine/downloads/download_tools.dart';
+import '../../engine/models.dart';
 import '../../engine/platform/desktop/autostart.dart';
 import '../../engine/platform/desktop/desktop_integration.dart' show isDesktop;
 import '../../engine/sync/sync_engine.dart';
@@ -234,6 +237,28 @@ class _SectionBody extends ConsumerWidget {
         value: st.get(Settings.keepLikedDownloaded),
         onChanged: (v) => st.set(Settings.keepLikedDownloaded, v),
       ),
+      _Choice<int>(
+        title: 'Smart downloads',
+        value: st.get(Settings.smartDownloads),
+        options: const {0: 'Off', 25: 'Your 25 most played', 50: 'Your 50 most played', 100: 'Your 100 most played'},
+        onChanged: (v) async {
+          await st.set(Settings.smartDownloads, v);
+          final n = await s.downloads.syncSmart();
+          if (n > 0) showToast('Downloading ${plural(n, 'song')} you play a lot');
+        },
+      ),
+      if (s.isDesktop)
+        SettingsTile(
+          title: 'Export downloads',
+          subtitle: 'Copy them to a folder as Artist / Album / 01 Title, ready for other players',
+          onTap: () async {
+            final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Export downloads to');
+            if (dir == null) return;
+            showToast('Exporting downloads');
+            final n = await s.downloads.exportTo(dir);
+            showToast(n == 0 ? 'Everything was already in that folder' : 'Exported ${plural(n, 'song')}');
+          },
+        ),
       if (s.isDesktop)
         SettingsTile(
           title: 'Download folder',
@@ -549,6 +574,7 @@ class _Storage extends ConsumerWidget {
               trailing: Text(formatBytes(e.value), style: TypeScale.callout.copyWith(color: c.text2)),
             ),
         ],
+        const _DownloadsByAlbum(),
         _Choice<int>(
           title: 'Stream cache limit',
           value: st.get(Settings.cacheLimitMb),
@@ -846,6 +872,73 @@ class _ResetSection extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Storage › Downloads by album: what takes space, with remove per album
+/// and remove all.
+class _DownloadsByAlbum extends ConsumerWidget {
+  const _DownloadsByAlbum();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final s = ref.read(servicesProvider);
+    final map = ref.watch(downloadMapProvider).value ?? const {};
+    final done = map.values.where((d) => d.state == 'done').length;
+    if (done == 0) return const SizedBox.shrink();
+    return FutureBuilder(
+      key: ValueKey(done),
+      future: s.downloads.finished(),
+      builder: (context, snap) {
+        final groups = byAlbum([for (final (t, r) in snap.data ?? const <(Track, DownloadRow)>[]) (t, r.bytesDone)]);
+        if (groups.isEmpty) return const SizedBox.shrink();
+        final total = groups.fold<int>(0, (a, g) => a + g.bytes);
+        Future<void> removeGroup(String what, List<Track> tracks) async {
+          final ok = await confirm(context, title: 'Remove $what?', message: '${plural(tracks.length, 'song')} will need internet to play.', action: 'Remove');
+          if (!ok) return;
+          await s.downloads.removeMany(tracks.map((t) => t.id));
+          ref.invalidate(storageUsageProvider);
+          showToast('Removed ${plural(tracks.length, 'download')}');
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _Header('Downloads by album'),
+            for (final g in groups.take(30))
+              ListTile(
+                dense: true,
+                title: Text(
+                  g.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TypeScale.body.copyWith(color: c.text1),
+                ),
+                subtitle: Text(
+                  [if (g.artist.isNotEmpty) g.artist, plural(g.tracks.length, 'song')].join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TypeScale.footnote.copyWith(color: c.text2),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(formatBytes(g.bytes), style: TypeScale.callout.copyWith(color: c.text2)),
+                    YIconButton(icon: YIcons.delete, label: 'Remove ${g.title} downloads', size: 18, onPressed: () => removeGroup('${g.title} downloads', g.tracks)),
+                  ],
+                ),
+              ),
+            if (groups.length > 30) _Note('And ${plural(groups.length - 30, 'more album')}.'),
+            SettingsTile(
+              title: 'Remove all downloads',
+              subtitle: formatBytes(total),
+              onTap: () => removeGroup('all downloads', [for (final g in groups) ...g.tracks]),
+            ),
+          ],
+        );
+      },
     );
   }
 }

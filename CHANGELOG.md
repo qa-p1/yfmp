@@ -14,6 +14,10 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **All your songs in one place**: The Songs view in Library now shows liked, downloaded and on-device songs together.
 - **Library no longer looks empty**: Library shows your downloads and on-device songs even when you haven't liked or saved anything.
 - **Folders catch up at launch**: Music folders are checked for changes made while YFMP was closed.
+- **Download an artist's top songs**: Artist pages have a download button next to Play and Radio.
+- **Smart downloads**: Settings can keep your 25, 50 or 100 most played songs downloaded, checked every few hours.
+- **See what takes space**: Storage lists downloads by album with their size, and you can remove an album's downloads or all of them.
+- **Export downloads**: On desktop, copy your downloads to any folder as Artist / Album / 01 Title for other players.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

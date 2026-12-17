@@ -14,6 +14,7 @@ import '../lyrics/lyrics_service.dart';
 import '../models.dart';
 import '../youtube/parsing/nav.dart' show upscaleArtwork;
 import '../youtube/playback_resolver.dart';
+import 'download_tools.dart';
 import 'finish_download.dart';
 
 enum DownloadState { queued, running, paused, done, failed }
@@ -88,6 +89,65 @@ class DownloadManager {
       if (part.existsSync()) await part.delete();
     }
     await (db.delete(db.downloads)..where((d) => d.trackId.equals(trackId))).go();
+  }
+
+  Future<void> removeMany(Iterable<String> trackIds) async {
+    for (final id in trackIds) {
+      await remove(id);
+    }
+  }
+
+  /// Smart downloads: keeps your most played songs (Settings) downloaded.
+  /// Songs that fall out of the top are left alone; you remove them.
+  Future<int> syncSmart() async {
+    final n = settings.get(Settings.smartDownloads);
+    if (n <= 0) return 0;
+    final since = DateTime.now().subtract(const Duration(days: 90)).millisecondsSinceEpoch;
+    final rows = await db.customSelect('SELECT track_id, started_at FROM history WHERE counted = 1 AND deleted = 0 AND started_at >= ?', variables: [Variable.withInt(since)]).get();
+    final ids = mostPlayed([for (final r in rows) (r.read<String>('track_id'), r.read<int>('started_at'))], limit: n);
+    final have = (await watchMap().first).keys.toSet();
+    final missing = [
+      for (final t in await library.tracksByIds(ids.where((id) => !have.contains(id)).toList()))
+        if (!t.isLocal) t,
+    ];
+    if (missing.isNotEmpty) {
+      Log.i('download', 'smart downloads: ${missing.length} new');
+      await enqueue(missing);
+    }
+    return missing.length;
+  }
+
+  /// Finished downloads with their tracks, for storage and export.
+  Future<List<(Track, DownloadRow)>> finished() async {
+    final rows = await (db.select(db.downloads)..where((d) => d.state.equals('done'))).get();
+    final tracks = {
+      for (final t in await library.tracksByIds([for (final r in rows) r.trackId])) t.id: t,
+    };
+    return [
+      for (final r in rows)
+        if (tracks[r.trackId] case final t?) (t, r),
+    ];
+  }
+
+  /// Copies every finished download into [folder] as `Artist/Album/NN Title.ext`.
+  /// Existing files of the same size are skipped. Returns how many were copied.
+  Future<int> exportTo(String folder, {void Function(int done, int total)? onProgress}) async {
+    final items = await finished();
+    var copied = 0;
+    for (final (i, (t, r)) in items.indexed) {
+      onProgress?.call(i + 1, items.length);
+      final src = r.filePath;
+      if (src == null || !File(src).existsSync()) continue;
+      final dot = src.lastIndexOf('.');
+      final ext = dot < 0 ? (r.format ?? 'opus') : src.substring(dot + 1);
+      final parts = exportPath(t, ext);
+      final dest = File([folder, ...parts].join(Platform.pathSeparator));
+      if (dest.existsSync() && dest.lengthSync() == File(src).lengthSync()) continue;
+      await dest.parent.create(recursive: true);
+      await File(src).copy(dest.path);
+      copied++;
+    }
+    return copied;
   }
 
   Future<void> retry(String trackId) async {
