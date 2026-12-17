@@ -13,6 +13,7 @@ import '../../core/widgets/basics.dart';
 import '../../engine/models.dart';
 import 'credits.dart';
 import 'menus.dart';
+import 'play_intent.dart';
 
 /// The now-playing dot that breathes (spec 02 §1 Groove marker).
 class GrooveMarker extends StatefulWidget {
@@ -148,100 +149,103 @@ class TrackRow extends ConsumerWidget {
         child: _cardFrame(
           c,
           current,
-          InkWell(
-            onTap: unavailable && !track.isLocal ? () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Needs internet. Download it to play offline.'))) : onTap,
-            onLongPress: () {
-              HapticFeedback.lightImpact();
-              menu();
-            },
-            onSecondaryTapDown: (d) => menu(d.globalPosition),
-            child: Padding(
-              padding: card ? const EdgeInsets.fromLTRB(Space.m, Space.m, Space.xs, Space.m) : EdgeInsets.symmetric(vertical: dense ? Space.xs : Space.s - 2),
-              child: Row(
-                children: [
-                  leading,
-                  const SizedBox(width: Space.m),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TypeScale.bodyStrong.copyWith(color: current ? c.accentText : c.text1),
-                              ),
-                            ),
-                            if (track.explicit) ...[const SizedBox(width: Space.xs), const YBadge('E')],
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            if (dl?.state == 'done') ...[Icon(YIcons.downloaded, size: 14, color: c.success), const SizedBox(width: Space.xs)],
-                            if (dl != null && dl.state == 'running')
-                              Padding(
-                                padding: const EdgeInsets.only(right: Space.xs),
-                                child: SizedBox.square(
-                                  dimension: 12,
-                                  child: CircularProgressIndicator(strokeWidth: 2, value: dl.progress == 0 ? null : dl.progress, color: c.accentText),
+          PlayIntent(
+            track: unavailable ? null : track,
+            child: InkWell(
+              onTap: unavailable && !track.isLocal ? () => ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Needs internet. Download it to play offline.'))) : onTap,
+              onLongPress: () {
+                HapticFeedback.lightImpact();
+                menu();
+              },
+              onSecondaryTapDown: (d) => menu(d.globalPosition),
+              child: Padding(
+                padding: card ? const EdgeInsets.fromLTRB(Space.m, Space.m, Space.xs, Space.m) : EdgeInsets.symmetric(vertical: dense ? Space.xs : Space.s - 2),
+                child: Row(
+                  children: [
+                    leading,
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TypeScale.bodyStrong.copyWith(color: current ? c.accentText : c.text1),
                                 ),
                               ),
-                            if (track.isLocal) ...[Icon(YIcons.localFile, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
-                            if (!online && !track.isLocal && dl?.state != 'done') ...[Icon(YIcons.offline, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
-                            Expanded(
-                              child: subtitle != null
-                                  ? Text(
-                                      subtitle!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TypeScale.subhead.copyWith(color: c.text2),
-                                    )
-                                  : CreditLine(
-                                      track: track,
-                                      hideAlbum: index != null,
-                                      style: TypeScale.subhead.copyWith(color: c.text2),
-                                      linkColor: c.text1,
-                                    ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  ?trailing,
-                  if (wide && track.durationMs != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.m),
-                      child: Text(
-                        formatClock(Duration(milliseconds: track.durationMs!)),
-                        style: TypeScale.time.copyWith(color: c.text2),
+                              if (track.explicit) ...[const SizedBox(width: Space.xs), const YBadge('E')],
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              if (dl?.state == 'done') ...[Icon(YIcons.downloaded, size: 14, color: c.success), const SizedBox(width: Space.xs)],
+                              if (dl != null && dl.state == 'running')
+                                Padding(
+                                  padding: const EdgeInsets.only(right: Space.xs),
+                                  child: SizedBox.square(
+                                    dimension: 12,
+                                    child: CircularProgressIndicator(strokeWidth: 2, value: dl.progress == 0 ? null : dl.progress, color: c.accentText),
+                                  ),
+                                ),
+                              if (track.isLocal) ...[Icon(YIcons.localFile, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
+                              if (!online && !track.isLocal && dl?.state != 'done') ...[Icon(YIcons.offline, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
+                              Expanded(
+                                child: subtitle != null
+                                    ? Text(
+                                        subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TypeScale.subhead.copyWith(color: c.text2),
+                                      )
+                                    : CreditLine(
+                                        track: track,
+                                        hideAlbum: index != null,
+                                        style: TypeScale.subhead.copyWith(color: c.text2),
+                                        linkColor: c.text1,
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                  if (wide || liked)
-                    YIconButton(
-                      icon: liked ? YIcons.liked : YIcons.like,
-                      label: liked ? 'Unlike' : 'Like',
-                      size: 20,
-                      color: liked ? c.accentText : c.text2,
-                      onPressed: () => ref.read(servicesProvider).library.setLiked(track, !liked),
+                    ?trailing,
+                    if (wide && track.durationMs != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.m),
+                        child: Text(
+                          formatClock(Duration(milliseconds: track.durationMs!)),
+                          style: TypeScale.time.copyWith(color: c.text2),
+                        ),
+                      ),
+                    if (wide || liked)
+                      YIconButton(
+                        icon: liked ? YIcons.liked : YIcons.like,
+                        label: liked ? 'Unlike' : 'Like',
+                        size: 20,
+                        color: liked ? c.accentText : c.text2,
+                        onPressed: () => ref.read(servicesProvider).library.setLiked(track, !liked),
+                      ),
+                    Builder(
+                      builder: (ctx) => YIconButton(
+                        icon: Theme.of(context).platform == TargetPlatform.android ? YIcons.moreVertical : YIcons.more,
+                        label: 'More',
+                        size: 20,
+                        color: c.text2,
+                        onPressed: () {
+                          final box = ctx.findRenderObject()! as RenderBox;
+                          menu(box.localToGlobal(box.size.center(Offset.zero)));
+                        },
+                      ),
                     ),
-                  Builder(
-                    builder: (ctx) => YIconButton(
-                      icon: Theme.of(context).platform == TargetPlatform.android ? YIcons.moreVertical : YIcons.more,
-                      label: 'More',
-                      size: 20,
-                      color: c.text2,
-                      onPressed: () {
-                        final box = ctx.findRenderObject()! as RenderBox;
-                        menu(box.localToGlobal(box.size.center(Offset.zero)));
-                      },
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

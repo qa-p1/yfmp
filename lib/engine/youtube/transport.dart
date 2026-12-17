@@ -67,8 +67,14 @@ class InnerTube {
   };
 
   Future<Map<String, Object?>> post(String endpoint, Map<String, Object?> body, {YtClient? client, Map<String, String>? query, bool retry = true}) async {
-    await ensureBootstrapped();
     final c = client ?? clients.webRemix;
+    // Player clients only need visitor data from the web page. Once that's
+    // known (it's persisted), a play never waits for the page download.
+    if (c.name == 'WEB_REMIX' || visitorData == null) {
+      await ensureBootstrapped();
+    } else {
+      unawaited(ensureBootstrapped());
+    }
     final payload = <String, Object?>{
       'context': {'client': c.context(gl: gl, hl: hl, visitorData: visitorData), 'user': <String, Object?>{}},
       ...body,

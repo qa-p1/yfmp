@@ -55,7 +55,7 @@ class StreamService implements TrackLocator {
         await cache.dropResolved(trackId);
       }
       if (!trackId.startsWith('yt:')) throw const UnplayableFailure('not a YouTube track');
-      final r = await resolver.resolve(trackId.substring(3), quality: _quality);
+      final r = await resolver.resolve(trackId.substring(3), quality: _quality, preferItag: rejected?.itag);
       _loudness[trackId] = r.loudnessDb;
       await cache.putResolved(trackId, r);
       return r;
@@ -81,13 +81,15 @@ class StreamService implements TrackLocator {
   }
 
   @override
-  Future<String> urlFor(Track t) async {
+  Future<String> urlFor(Track t, {bool playNow = false}) async {
     final local = await localFileFor(t);
     if (local != null) return local;
     final cached = await cache.cachedFile(t.id);
     if (cached != null) return cached;
     // Resolve before handing the URL to mpv so errors surface here.
     await _resolve(t.id);
+    // Start the first bytes now, while mpv is still opening.
+    if (playNow) unawaited(proxy.fetcher.want(t.id, priority: FetchPriority.playing));
     return proxy.urlFor(t.id).toString();
   }
 
@@ -101,11 +103,30 @@ class StreamService implements TrackLocator {
     }
   }
 
+  /// Fetches the next song ahead of time: all of it on unmetered networks,
+  /// the first MiB on mobile data, so a skip starts from disk.
   @override
   Future<void> prebuffer(Track t) async {
     if (t.isLocal) return;
-    await proxy.prebuffer(t.id);
+    final metered = onMobileData?.call() ?? false;
+    await proxy.prebuffer(t.id, bytes: metered ? 1024 * 1024 : null);
   }
+
+  /// The user pressed or hovered a song: get its link and first bytes so a
+  /// tap starts at once.
+  Future<void> intent(Track t) async {
+    if (t.isLocal || !t.id.startsWith('yt:')) return;
+    try {
+      if (await cache.cachedFile(t.id) != null) return;
+      if (await localFileFor(t) != null) return;
+      await proxy.prebuffer(t.id, bytes: 256 * 1024, priority: FetchPriority.intent);
+    } on Object {
+      // Best effort.
+    }
+  }
+
+  @override
+  void release(String trackId) => proxy.fetcher.release(trackId);
 
   @override
   Future<double?> loudnessFor(Track t) async {

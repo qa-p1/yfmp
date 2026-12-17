@@ -15,6 +15,7 @@ import '../../core/design/tokens.dart';
 import '../../core/logging/log.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../engine/audio/playback_timings.dart';
 import '../common/toast.dart';
 
 const repoUrl = 'https://github.com/qa-p1/yfmp';
@@ -34,6 +35,45 @@ class AboutScreen extends ConsumerWidget {
       return;
     }
     showToast('Logs saved');
+  }
+
+  static String _ms(Duration? d) => d == null ? '–' : '${d.inMilliseconds} ms';
+
+  static String _speedLine(PlaybackTimings t) {
+    final p50 = t.percentile(PlaySource.stream, 50);
+    if (p50 == null) return 'Time from tap to sound, measured as you play';
+    return 'Streams start in ${_ms(p50)} (typical)';
+  }
+
+  void _showSpeed(BuildContext context, PlaybackTimings t) {
+    final c = context.colors;
+    String row(PlaySource src, String label) {
+      final n = t.all.where((x) => x.source == src).length;
+      return '$label: ${_ms(t.percentile(src, 50))} typical, ${_ms(t.percentile(src, 95))} slowest 1 in 20 ($n plays)';
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surface1,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(Space.l),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Playback speed', style: TypeScale.title2.copyWith(color: c.text1)),
+            const SizedBox(height: Space.s),
+            Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
+            const SizedBox(height: Space.m),
+            for (final (src, label) in [(PlaySource.stream, 'Streamed'), (PlaySource.cache, 'From cache'), (PlaySource.file, 'Downloads and own files')])
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.s),
+                child: Text(row(src, label), style: TypeScale.body.copyWith(color: c.text1)),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -84,6 +124,7 @@ class AboutScreen extends ConsumerWidget {
             ),
             SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
             SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
+            SettingsTile(title: 'Playback speed', subtitle: _speedLine(s.player.timings), onTap: () => _showSpeed(context, s.player.timings)),
             SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
             SettingsTile(
               title: 'Report a problem',

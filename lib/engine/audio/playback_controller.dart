@@ -11,15 +11,24 @@ import '../models.dart';
 import '../youtube/youtube_music.dart';
 import 'deck.dart';
 import 'filter_chain.dart';
+import 'playback_timings.dart';
 import 'playback_state.dart';
 import 'queue.dart';
 
 /// Where a track's audio comes from: a downloaded/local file, a cached
 /// stream, or the loopback proxy (spec 04 §6). Throws [AppFailure].
 abstract interface class TrackLocator {
-  Future<String> urlFor(Track t);
+  /// A URL or path mpv can open. [playNow] starts fetching it at once.
+  Future<String> urlFor(Track t, {bool playNow = false});
+
+  /// Resolves the link so a later [urlFor] is instant.
   Future<void> warm(Track t);
+
+  /// Fetches the song's bytes ahead of time.
   Future<void> prebuffer(Track t);
+
+  /// Stops fetching a song that's no longer coming up.
+  void release(String trackId);
   Future<double?> loudnessFor(Track t);
 }
 
@@ -70,6 +79,12 @@ class PlaybackController {
   bool _crossfading = false;
   bool _autoplayLoading = false;
   int _openSeq = 0;
+
+  /// Start times of recent plays (tap → audible), shown in Settings.
+  final timings = PlaybackTimings();
+  PlayStopwatch? _startWatch;
+  Timer? _settleTimer;
+  String? _fetchingId;
   DateTime _lastPosEmit = DateTime(0);
   double? _currentGain;
   double? _standbyGain;
@@ -400,18 +415,21 @@ class PlaybackController {
     _deckFailed = false;
     _pos = PositionState(start ?? Duration.zero, Duration.zero, Duration(milliseconds: t.durationMs ?? 0));
     _posCtrl.add(_pos);
+    final watch = _startWatch = PlayStopwatch(t.id);
+    _releasePrevious(t);
     try {
-      final url = await locator.urlFor(t);
+      // Deck housekeeping runs while the link resolves, not after it.
+      final prep = Future.wait([_standby.stop(), _deck.setVolume(_state.volume), _deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no')]);
+      final url = await locator.urlFor(t, playNow: true);
+      watch.markResolved(url);
+      await prep;
       if (seq != _openSeq) return;
       _currentGain = await locator.loudnessFor(t);
-      await _standby.stop();
       await _deck.setFilter(_filterFor(_currentGain));
-      await _deck.setVolume(_state.volume);
-      await _deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no');
       await _deck.open(url, t.id, play: play, start: start);
       _beginListen(t);
       unawaited(_refreshGaplessNext());
-      unawaited(_warmUpcoming());
+      _scheduleUpcoming(seq);
     } on AppFailure catch (e) {
       if (seq != _openSeq) return;
       Log.w('playback', 'cannot play ${t.id}', e);
@@ -524,6 +542,13 @@ class PlaybackController {
 
   void _onPosition(int deck, Duration p) {
     if (deck != _active) return;
+    final w = _startWatch;
+    if (w != null && p > Duration.zero && w.trackId == _deck.trackId) {
+      _startWatch = null;
+      final t = w.finish();
+      timings.add(t);
+      Log.i('playback', 'start ${t.source.name} ${t.audible.inMilliseconds} ms (resolved ${t.resolved.inMilliseconds} ms)');
+    }
     if (p > const Duration(seconds: 2)) {
       // The file is playing: any earlier error came from prefetching the
       // gapless next entry, not from this track.
@@ -634,6 +659,31 @@ class PlaybackController {
     for (final t in up) {
       unawaited(locator.warm(t));
     }
+    // The very next song is fetched whole, so a skip plays from disk.
+    if (up.isNotEmpty && _prebuffered != up.first.id) {
+      _prebuffered = up.first.id;
+      unawaited(locator.prebuffer(up.first));
+    }
+  }
+
+  /// Warms what's coming once the user has settled on a song (OpenTune's
+  /// 600 ms settle), so rapid skipping doesn't start a fetch per skip.
+  void _scheduleUpcoming(int seq) {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(const Duration(milliseconds: 600), () {
+      if (seq == _openSeq) unawaited(_warmUpcoming());
+    });
+  }
+
+  /// Stops background fetching of the song we just left, unless it's
+  /// coming up again next.
+  void _releasePrevious(Track now) {
+    final prev = _fetchingId;
+    _fetchingId = now.id;
+    if (prev == null || prev == now.id) return;
+    final next = queue.peekNext();
+    if (next?.id == prev) return;
+    locator.release(prev);
   }
 
   /// Autoplay radio when ≤ 2 tracks remain (spec 04 §4).
