@@ -3,7 +3,7 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
-## Unreleased
+## 0.2.0-beta.1 - 2026-12-17
 
 - **Songs start much faster**: A song you haven't played before starts after one trip to YouTube instead of four, and the first sound comes from the first bytes that arrive.
 - **Each song downloads once**: Streaming fetches the song in parallel pieces into the cache, so replays, seeks and skips back play from your device.
