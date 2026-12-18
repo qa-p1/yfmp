@@ -1,0 +1,50 @@
+name: LiveContainer source
+
+# Keeps apps.json on the `livecontainer` branch pointing at the newest
+# published iPhone build. Add this once in LiveContainer's Sources tab:
+# https://raw.githubusercontent.com/qa-p1/yfmp/livecontainer/apps.json
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: livecontainer-source
+  cancel-in-progress: false
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build apps.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/ipa
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" > work/releases.json
+          url=$(jq -r '[.[] | select(.draft | not) | .assets[] | select(.name | endswith(".ipa"))][0].browser_download_url // empty' work/releases.json)
+          [ -n "$url" ] || { echo "No published iPhone build yet"; exit 0; }
+          curl -fsSL "$url" -o work/app.ipa
+          unzip -q -o work/app.ipa 'Payload/*.app/Info.plist' -d work/ipa
+          python3 -I tool/livecontainer_source.py work/releases.json work/ipa/Payload/*.app/Info.plist work/apps.json
+      - name: Publish to the livecontainer branch
+        run: |
+          [ -f work/apps.json ] || exit 0
+          cp work/apps.json "$RUNNER_TEMP/apps.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin livecontainer 2>/dev/null; then
+            git checkout -B livecontainer FETCH_HEAD
+          else
+            git checkout --orphan livecontainer
+            git rm -rq --cached . && git clean -fdxq -e work
+          fi
+          cp "$RUNNER_TEMP/apps.json" apps.json
+          git add apps.json
+          git diff --cached --quiet && { echo "apps.json unchanged"; exit 0; }
+          git commit -m "LiveContainer source: $(jq -r '.apps[0].versions[0].version' apps.json)"
+          git push origin livecontainer
