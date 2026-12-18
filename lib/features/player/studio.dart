@@ -14,16 +14,12 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/filter_chain.dart';
 import '../common/menus.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
-Future<void> showStudioSheet(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: context.colors.surface1,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
-  builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.8, child: const StudioPanel()),
+Future<void> showStudioSheet(BuildContext context) => showYSheet<void>(
+  context,
+  builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.78, child: const StudioPanel()),
 );
 
 /// Studio (spec 03 §9.5): Playback · Sound · Timer · Markers.

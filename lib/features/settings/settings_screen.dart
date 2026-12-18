@@ -24,6 +24,7 @@ import '../../engine/platform/desktop/desktop_integration.dart' show isDesktop;
 import '../../engine/sync/sync_engine.dart';
 import '../../engine/youtube/regions.dart';
 import '../common/menus.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 import '../player/devices_sheet.dart';
 import '../you/you_page.dart';
@@ -514,39 +515,11 @@ class _Choice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return SettingsTile(
       title: title,
       subtitle: options[value] ?? '$value',
       onTap: () async {
-        final picked = await showDialog<T>(
-          context: context,
-          builder: (ctx) => SimpleDialog(
-            backgroundColor: c.surface2,
-            title: Text(title, style: TypeScale.headline.copyWith(color: c.text1)),
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 420),
-                child: SingleChildScrollView(
-                  child: RadioGroup<T>(
-                    groupValue: value,
-                    onChanged: (v) => Navigator.pop(ctx, v),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final e in options.entries)
-                          RadioListTile<T>(
-                            value: e.key,
-                            title: Text(e.value, style: TypeScale.body.copyWith(color: c.text1)),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
+        final picked = await pickOne<T>(context, title: title, value: value, options: options);
         if (picked != null && picked != value) onChanged(picked);
       },
     );
@@ -670,15 +643,15 @@ class _Storage extends ConsumerWidget {
                 for (final e in preview.counts.entries)
                   if (e.value > 0) '${e.key}: ${e.value}',
               ].join('\n');
-              final replace = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('Restore this backup?'),
-                  content: Text('Made ${timeAgo(preview.createdAt)}.\n\n$summary'),
+              final replace = await showYDialog<bool>(
+                context,
+                builder: (ctx) => YDialog(
+                  title: 'Restore this backup?',
+                  message: 'Made ${timeAgo(preview.createdAt)}.\n\n$summary',
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replace library')),
-                    FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Merge')),
+                    YButton(label: 'Cancel', kind: YButtonKind.secondary, onPressed: () => Navigator.pop(ctx)),
+                    YButton(label: 'Replace library', kind: YButtonKind.destructive, onPressed: () => Navigator.pop(ctx, true)),
+                    YButton(label: 'Merge', onPressed: () => Navigator.pop(ctx, false)),
                   ],
                 ),
               );
@@ -745,13 +718,15 @@ class _SyncSection extends ConsumerWidget {
         SettingsTile(
           title: 'Add a device',
           subtitle: 'Show a code to scan or paste on your other device',
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              backgroundColor: c.surface2,
-              title: const Text('Add a device'),
-              content: const SizedBox(width: 320, child: SingleChildScrollView(child: PairCodeCard())),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+          onTap: () => showYDialog<void>(
+            context,
+            builder: (ctx) => YDialog(
+              title: 'Add a device',
+              content: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
+                child: const SingleChildScrollView(child: PairCodeCard()),
+              ),
+              actions: [YButton(label: 'Done', onPressed: () => Navigator.pop(ctx))],
             ),
           ),
         ),

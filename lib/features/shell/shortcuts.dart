@@ -9,11 +9,13 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/widgets/artwork.dart';
+import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 import '../player/controls.dart';
 import '../player/devices_sheet.dart';
@@ -200,35 +202,37 @@ void showShortcutHelp(BuildContext context) {
     (groups[sc.group] ??= []).add(sc);
   }
   unawaited(
-    showDialog<void>(
-      context: context,
+    showYDialog<void>(
+      context,
       builder: (ctx) {
         final c = ctx.colors;
-        return AlertDialog(
-          backgroundColor: c.surface1,
-          title: Text('Keyboard shortcuts', style: TypeScale.headline.copyWith(color: c.text1)),
-          content: SizedBox(
-            width: 420,
+        return YDialog(
+          title: 'Keyboard shortcuts',
+          content: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final g in groups.entries) ...[
+                  for (final (gi, g) in groups.entries.indexed) ...[
                     Padding(
-                      padding: const EdgeInsets.only(top: Space.m, bottom: Space.xs),
-                      child: Text(g.key.toUpperCase(), style: TypeScale.micro.copyWith(color: c.text2, letterSpacing: 0.8)),
+                      padding: EdgeInsets.only(top: gi == 0 ? 0 : Space.l, bottom: Space.xs),
+                      child: Text(
+                        g.key,
+                        style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                      ),
                     ),
                     for (final sc in g.value)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
                         child: Row(
                           children: [
                             SizedBox(
                               width: 130,
                               child: Text(
                                 mac ? sc.keys.replaceAll('Ctrl', '⌘') : sc.keys,
-                                style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w600),
+                                style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w700),
                               ),
                             ),
                             Expanded(
@@ -242,7 +246,7 @@ void showShortcutHelp(BuildContext context) {
               ),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+          actions: [YButton(label: 'Done', onPressed: () => Navigator.pop(ctx))],
         );
       },
     ),

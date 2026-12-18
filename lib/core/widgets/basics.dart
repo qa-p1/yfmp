@@ -33,7 +33,7 @@ class YButton extends StatelessWidget {
       YButtonKind.primary => dark ? (c.text1, c.bg) : (c.accent, c.onAccent),
       YButtonKind.secondary => dark ? (c.text1.withValues(alpha: 0.12), c.text1) : (c.surface2, c.text1),
       YButtonKind.tertiary => (Colors.transparent, c.accentText),
-      YButtonKind.destructive => (c.surface2, c.danger),
+      YButtonKind.destructive => dark ? (c.danger, Colors.white) : (c.surface2, c.danger),
       YButtonKind.outline => (Colors.transparent, c.text1),
     };
     final h = compact ? 38.0 : 48.0;

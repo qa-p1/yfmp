@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/playback_timings.dart';
 import '../common/art_glow.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
 const repoUrl = 'https://github.com/qa-p1/yfmp';
@@ -53,24 +55,36 @@ class AboutScreen extends ConsumerWidget {
       return '$label: ${_ms(t.percentile(src, 50))} typical, ${_ms(t.percentile(src, 95))} slowest 1 in 20 ($n plays)';
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface1,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(Space.l),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    unawaited(
+      showYSheet<void>(
+        context,
+        builder: (ctx) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: Space.m),
           children: [
-            Text('Playback speed', style: TypeScale.title2.copyWith(color: c.text1)),
-            const SizedBox(height: Space.s),
-            Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
-            const SizedBox(height: Space.m),
-            for (final (src, label) in [(PlaySource.stream, 'Streamed'), (PlaySource.cache, 'From cache'), (PlaySource.file, 'Downloads and own files')])
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.s),
-                child: Text(row(src, label), style: TypeScale.body.copyWith(color: c.text1)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.l),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Playback speed',
+                    style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
+                ],
               ),
+            ),
+            SettingsGroup(
+              children: [
+                for (final (src, label) in [(PlaySource.stream, 'Streamed'), (PlaySource.cache, 'From cache'), (PlaySource.file, 'Downloads and own files')])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+                    child: Text(row(src, label), style: TypeScale.callout.copyWith(color: c.text1)),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

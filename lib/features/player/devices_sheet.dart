@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/connect/connect_service.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
 IconData platformIcon(String p) => switch (p) {
@@ -20,15 +21,7 @@ IconData platformIcon(String p) => switch (p) {
   _ => YIcons.desktop,
 };
 
-Future<void> showDevicesSheet(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: context.colors.surface1,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
-  builder: (_) => const SafeArea(child: DevicesPanel()),
-);
+Future<void> showDevicesSheet(BuildContext context) => showYSheet<void>(context, builder: (_) => const DevicesPanel());
 
 /// Connect device list (spec 03 §9.8).
 class DevicesPanel extends ConsumerWidget {
