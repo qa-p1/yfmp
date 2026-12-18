@@ -3,7 +3,13 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
-## Unreleased
+## 0.2.0-beta.2 - 2026-12-18
+
+- **Songs play on iPhone, Android, Mac and Windows again**: The player on those systems lacks the sound filters YFMP asked for, so songs sat at 0:00; loudness levelling now goes through the player volume and the EQ uses only what every player has.
+- **No more grey box on pages opened from You**: A card from the You page no longer stays drawn on top of About and the other pages you open from there.
+- **Onboarding no longer crashes in the background**: Picking artists and leaving the screen quickly no longer logs an error.
+
+## 0.2.0-beta.1 - 2026-12-17
 
 - **Songs start much faster**: A song you haven't played before starts after one trip to YouTube instead of four, and the first sound comes from the first bytes that arrive.
 - **Each song downloads once**: Streaming fetches the song in parallel pieces into the cache, so replays, seeks and skips back play from your device.
@@ -23,6 +29,8 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **A living backdrop**: Soft light in the cover's colours drifts slowly behind the player. It stays still when reduced motion is on.
 - **Smoother song changes**: The title and artist fade across when the song changes.
 - **Home works offline**: Without internet, Home shows your downloads and on-device songs instead of an empty page.
+- **Quick picks that know you**: Quick picks lean toward songs and artists you play to the end and like, push down songs you skip in the first 30 seconds, and leave out what you played in the last 12 hours.
+- **Smarter autoplay**: When your queue runs out, the radio that follows is ordered by your taste, skips songs from the last three hours, and spreads artists out so one rarely plays twice within four songs.
 
 ## 0.1.0-beta.2 - 2026-12-06
 

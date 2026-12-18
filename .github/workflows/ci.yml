@@ -46,4 +46,7 @@ jobs:
       - name: Layer and style rules
         run: dart run tool/check_imports.dart
       - name: Tests
+        env:
+          # The deck tests run real libmpv; the runner has no sound card.
+          YFMP_AUDIO_OUT: 'null'
         run: flutter test --reporter=expanded

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/errors/app_failure.dart';
@@ -8,6 +9,8 @@ import '../../data/db/database.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../models.dart';
+import '../recommendations/taste.dart';
+import '../recommendations/taste_service.dart';
 import '../youtube/youtube_music.dart';
 import 'deck.dart';
 import 'filter_chain.dart';
@@ -35,13 +38,14 @@ abstract interface class TrackLocator {
 /// Single writer of playback state (spec 04 §1, 05 §4.2). Every surface —
 /// UI, media sessions, Connect, shortcuts — calls these intents.
 class PlaybackController {
-  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db});
+  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db, this.taste});
 
   final TrackLocator locator;
   final LibraryRepository library;
   final SettingsRepository settings;
   final YouTubeMusic yt;
   final AppDatabase db;
+  final TasteService? taste;
 
   PlayQueue _queue = PlayQueue();
   PlayQueue get queue => _queue;
@@ -94,7 +98,7 @@ class PlaybackController {
   Future<void> init() async {
     for (final d in _decks) {
       await d.configure();
-      await d.setFilter(_filterFor(null));
+      await d.applyChain(_chainFor(null));
     }
     _attach(0);
     _attach(1);
@@ -138,7 +142,8 @@ class PlaybackController {
       ..add(
         s.error.listen((e) {
           Log.w('deck', '${d.name}: $e');
-          if (i == _active) _deckFailed = true;
+          // The deck recovers from a filter failure by itself.
+          if (i == _active && !Deck.isFilterError(e)) _deckFailed = true;
         }),
       );
   }
@@ -339,8 +344,8 @@ class PlaybackController {
   Future<void> applySound() async {
     final s = settings.sound;
     _applySpeed(s);
-    await _deck.setFilter(_filterFor(_currentGain));
-    await _standby.setFilter(_filterFor(_standbyGain));
+    await _deck.applyChain(_chainFor(_currentGain));
+    await _standby.applyChain(_chainFor(_standbyGain));
   }
 
   void _applySpeed(SoundSettings s) {
@@ -351,7 +356,14 @@ class PlaybackController {
     _emit(_state.copyWith(speed: s.speed));
   }
 
-  String _filterFor(double? loudnessDb) => buildAudioFilter(settings.sound, trackGainDb: normalizationGainDb(loudnessDb: loudnessDb));
+  /// Filters this device's player actually has (spec 04 §7).
+  final FilterSupport _filters = FilterSupport.current(isLinux: Platform.isLinux);
+
+  AudioChain _chainFor(double? loudnessDb) => buildAudioChain(
+    settings.sound,
+    trackGainDb: normalizationGainDb(loudnessDb: loudnessDb),
+    support: _filters,
+  );
 
   // ---------------------------------------------------- sleep and A–B
 
@@ -425,7 +437,7 @@ class PlaybackController {
       await prep;
       if (seq != _openSeq) return;
       _currentGain = await locator.loudnessFor(t);
-      await _deck.setFilter(_filterFor(_currentGain));
+      await _deck.applyChain(_chainFor(_currentGain));
       await _deck.open(url, t.id, play: play, start: start);
       _beginListen(t);
       unawaited(_refreshGaplessNext());
@@ -492,7 +504,7 @@ class PlaybackController {
     }
     _finishListen();
     _currentGain = await locator.loudnessFor(t);
-    await _deck.setFilter(_filterFor(_currentGain));
+    await _deck.applyChain(_chainFor(_currentGain));
     _emit(
       _state.copyWith(
         track: t,
@@ -598,7 +610,7 @@ class PlaybackController {
     try {
       final url = await locator.urlFor(next);
       _standbyGain = await locator.loudnessFor(next);
-      await _standby.setFilter(_filterFor(_standbyGain));
+      await _standby.applyChain(_chainFor(_standbyGain));
       await _standby.setVolume(0);
       await _standby.open(url, next.id);
       final out = _deck;
@@ -705,9 +717,12 @@ class PlaybackController {
       for (final t in radio) {
         if (known.contains(t.id) || !keys.add(_versionKey(t))) continue;
         fresh.add(t);
-        if (fresh.length >= 20) break;
       }
-      queue.setAutoplay(fresh);
+      // Ranked by your taste, with artists spread out and nothing from the
+      // last three hours (plan D2). Without taste, the radio order stays.
+      final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+      final ranked = rankTracks(fresh, profile, skipPlayedWithin: const Duration(hours: 3), after: [...queue.playedTracks, seed]);
+      queue.setAutoplay(ranked.take(20).toList());
       _queueChanged();
     } on AppFailure catch (e) {
       Log.i('playback', 'autoplay failed: $e');

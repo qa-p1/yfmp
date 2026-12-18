@@ -62,7 +62,7 @@ class ImmersiveSurface extends ConsumerWidget {
             if (on) BlurredArt(url: art, base: tint.bottom) else ColoredBox(color: tint.bottom),
             // A flat wash: alpha gradients band into hard steps on Impeller.
             ColoredBox(color: tint.bottom.withValues(alpha: 0.5)),
-            if (on && animate) LivingBackdrop(colors: [tint.accent, tint.top, Color.lerp(tint.accent, tint.bottom, 0.4)!], animate: !context.reduceMotion),
+            if (on && animate) LivingBackdrop(colors: [tint.accent, tint.top, Color.lerp(tint.accent, tint.bottom, 0.4)!], base: tint.bottom, animate: !context.reduceMotion),
             child,
           ],
         ),
