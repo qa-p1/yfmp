@@ -56,4 +56,17 @@ void main() {
       expect(compareVersions('1.2.3+45', '1.2.3+46'), 0);
     });
   });
+
+  group('releaseVersion', () {
+    test('a beta build knows it is a beta, so the next beta counts as newer', () {
+      final v = releaseVersion('0.3.0', tag: 'v0.3.0-beta.2');
+      expect(v, '0.3.0-beta.2');
+      expect(compareVersions('v0.3.0-beta.3', v), greaterThan(0));
+      expect(compareVersions('v0.3.0-beta.2', v), 0);
+    });
+
+    test('a build without a release tag uses the app version', () {
+      expect(releaseVersion('0.3.0', tag: ''), '0.3.0');
+    });
+  });
 }

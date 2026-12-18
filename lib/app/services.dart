@@ -190,7 +190,7 @@ class AppServices {
     final s = AppServices._(
       db: db,
       deviceId: deviceId,
-      version: info.version,
+      version: releaseVersion(info.version),
       dirs: dirs,
       writer: writer,
       settings: settings,
@@ -211,7 +211,7 @@ class AppServices {
       palettes: PaletteService(cache),
       insights: InsightsService(db, library),
       backup: BackupService(db, coversDir: dirs.covers),
-      updates: UpdateChecker(db, info.version),
+      updates: UpdateChecker(db, releaseVersion(info.version)),
       remoteConfig: remoteConfig,
       secure: secure,
       sync: sync,

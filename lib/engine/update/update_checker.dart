@@ -15,6 +15,11 @@ class AvailableUpdate {
   final bool prerelease;
 }
 
+/// The release this build came from, such as `0.3.0-beta.2`. CI passes the
+/// tag with `--dart-define=YFMP_TAG`, because the platform version string
+/// can't carry `-beta.N` on iOS; without a tag it's [appVersion].
+String releaseVersion(String appVersion, {String tag = const String.fromEnvironment('YFMP_TAG')}) => tag.trim().isEmpty ? appVersion : tag.trim().replaceFirst(RegExp('^[vV]'), '');
+
 /// Semantic version compare (SemVer 2 precedence): a leading `v` and build
 /// metadata are ignored, missing parts count as 0, and pre-releases sort
 /// before the release, with numeric identifiers compared as numbers
