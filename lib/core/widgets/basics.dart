@@ -1038,9 +1038,10 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
           );
     // The page's own Material: ink (cards, press highlights) paints inside the
     // page and hides with it. Without it, ink lands on the shell's Material
-    // and stays on screen when another page covers this one.
+    // and stays on screen when another page covers this one. It is opaque,
+    // so the page underneath never shows through while this one slides in.
     return Material(
-      type: MaterialType.transparency,
+      color: c.bg,
       child: Stack(
         children: [
           if (widget.background case final bg?)
