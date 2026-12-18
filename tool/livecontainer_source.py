@@ -1,7 +1,7 @@
 """Writes apps.json, an AltStore-style source for LiveContainer.
 
-Reads the newest published (non-draft) YFMP release that has an iPhone
-build and lists it as the one version to install. Run by
+Reads the newest stable YFMP release (published, not a draft, not a beta)
+that has an iPhone build and lists it as the one version to install. Run by
 .github/workflows/livecontainer-source.yml when a release is published.
 
 Usage: python3 -I tool/livecontainer_source.py <releases.json> <Info.plist> <out.json>
@@ -17,7 +17,7 @@ SOURCE_URL = f"https://raw.githubusercontent.com/{REPO}/livecontainer/apps.json"
 
 def newest_with_ipa(releases):
     for r in releases:  # GitHub lists newest first.
-        if r.get("draft"):
+        if r.get("draft") or r.get("prerelease"):
             continue
         for a in r.get("assets", []):
             if a["name"].endswith(".ipa"):
@@ -30,7 +30,7 @@ def main(releases_path, plist_path, out_path):
         releases = json.load(f)
     release, ipa = newest_with_ipa(releases)
     if release is None:
-        sys.exit("No published release has an iPhone build yet")
+        sys.exit("No stable release has an iPhone build yet")
     with open(plist_path, "rb") as f:
         info = plistlib.load(f)
     tag = release["tag_name"]
