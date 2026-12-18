@@ -304,7 +304,7 @@ class _NowPlaying extends ConsumerWidget {
       builder: (context, box) {
         final artSize = (box.maxWidth - 48).clamp(120.0, 420.0).clamp(0.0, box.maxHeight - 330);
         final tall = box.maxHeight >= 800 - 120;
-        final scale = np.playing || context.reduceMotion ? 1.0 : 0.88;
+        final scale = np.playing || context.reduceMotion ? 1.0 : 0.86;
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
           child: Column(
@@ -316,8 +316,8 @@ class _NowPlaying extends ConsumerWidget {
                 onPrevious: controls.previous,
                 child: AnimatedScale(
                   scale: scale,
-                  duration: Motion.standard,
-                  curve: Motion.standardCurve,
+                  duration: const Duration(milliseconds: 600),
+                  curve: YCurves.spring,
                   child: Hero(
                     tag: 'player-art',
                     child: DecoratedBox(
@@ -367,7 +367,7 @@ class _NowPlaying extends ConsumerWidget {
                               np.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TypeScale.title2.copyWith(color: t.text1),
+                              style: TypeScale.title2.copyWith(color: t.text1, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.4),
                             ),
                             if (remote || np.track == null)
                               Text(
@@ -401,7 +401,7 @@ class _NowPlaying extends ConsumerWidget {
               _LiveProgress(
                 duration: np.duration,
                 onSeek: controls.seek,
-                color: t.accent,
+                color: t.text1,
                 trackColor: t.text1.withValues(alpha: 0.2),
                 loopA: st?.loopA,
                 loopB: st?.loopB,
@@ -418,9 +418,9 @@ class _NowPlaying extends ConsumerWidget {
                     color: (st?.shuffle ?? false) ? t.accent : t.text2,
                     onPressed: () => controls.shuffle(!(st?.shuffle ?? false)),
                   ),
-                  YIconButton(icon: YIcons.previous, label: 'Previous', size: 32, color: t.text1, onPressed: controls.previous),
+                  YIconButton(icon: YIcons.previous, label: 'Previous', size: 38, color: t.text1, onPressed: controls.previous),
                   _TintPlayButton(tint: t, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle),
-                  YIconButton(icon: YIcons.next, label: 'Next', size: 32, color: t.text1, onPressed: controls.next),
+                  YIconButton(icon: YIcons.next, label: 'Next', size: 38, color: t.text1, onPressed: controls.next),
                   YIconButton(
                     icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
                     label: 'Repeat',
@@ -450,36 +450,70 @@ class _NowPlaying extends ConsumerWidget {
   }
 }
 
-class _TintPlayButton extends StatelessWidget {
-  const _TintPlayButton({required this.tint, required this.playing, required this.buffering, required this.onPressed});
+/// The big white play button: it sinks a little under the finger and
+/// springs back.
+class _TintPlayButton extends StatefulWidget {
+  const _TintPlayButton({required this.tint, required this.playing, required this.buffering, required this.onPressed, this.size = 76});
   final Tint tint;
   final bool playing;
   final bool buffering;
   final VoidCallback onPressed;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: playing ? 'Pause' : 'Play',
-    child: Material(
-      color: tint.accent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: SizedBox.square(
-          dimension: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(playing ? YIcons.pause : YIcons.play, size: 34, color: tint.onAccent),
-              if (buffering) SizedBox.square(dimension: 60, child: CircularProgressIndicator(strokeWidth: 2, color: tint.onAccent.withValues(alpha: 0.6))),
-            ],
+  State<_TintPlayButton> createState() => _TintPlayButtonState();
+}
+
+class _TintPlayButtonState extends State<_TintPlayButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF0F0D15);
+    final d = widget.size;
+    return Semantics(
+      button: true,
+      label: widget.playing ? 'Pause' : 'Play',
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onPressed,
+        child: AnimatedScale(
+          scale: _down ? 0.9 : 1,
+          duration: const Duration(milliseconds: 380),
+          curve: YCurves.spring,
+          child: Container(
+            width: d,
+            height: d,
+            decoration: BoxDecoration(
+              color: widget.tint.text1,
+              shape: BoxShape.circle,
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10))],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  transitionBuilder: (child, a) => ScaleTransition(
+                    scale: a,
+                    child: FadeTransition(opacity: a, child: child),
+                  ),
+                  child: Icon(widget.playing ? YIcons.pause : YIcons.play, key: ValueKey(widget.playing), size: d * 0.46, color: ink),
+                ),
+                if (widget.buffering)
+                  SizedBox.square(
+                    dimension: d - 6,
+                    child: const CircularProgressIndicator(strokeWidth: 2, color: Color(0x990F0D15)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LabeledIcon extends StatelessWidget {
@@ -532,29 +566,47 @@ class _LyricsPreview extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: Space.xl),
       child: Material(
-        color: const Color(0x33000000),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: const BorderSide(color: Color(0x1FFFFFFF)),
-        ),
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(Space.l),
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.l, Space.l),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Lyrics', style: TypeScale.footnote.copyWith(color: tint.text2)),
+                Text(
+                  'Lyrics',
+                  style: TypeScale.footnote.copyWith(color: tint.text2, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: Space.xs),
-                for (final (n, line) in lines.indexed)
-                  Text(
-                    line,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TypeScale.headline.copyWith(color: n == 0 ? tint.text1 : tint.text2),
+                AnimatedSwitcher(
+                  duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420),
+                  switchInCurve: YCurves.glide,
+                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(a),
+                      child: child,
+                    ),
                   ),
+                  child: Column(
+                    key: ValueKey(i),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (n, line) in lines.indexed)
+                        Text(
+                          line,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.headline.copyWith(color: n == 0 ? tint.text1 : tint.text2, fontSize: n == 0 ? 19 : 16, fontWeight: FontWeight.w800, height: 1.25),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -564,7 +616,6 @@ class _LyricsPreview extends ConsumerWidget {
   }
 }
 
-/// Small controls row under lyrics/queue in compact layouts.
 class _CompactControls extends ConsumerWidget {
   const _CompactControls({required this.tint, required this.onBack});
   final Tint tint;
@@ -584,7 +635,7 @@ class _CompactControls extends ConsumerWidget {
             children: [
               YIconButton(icon: YIcons.chevronDown, label: 'Back to now playing', color: tint.text1, onPressed: onBack),
               YIconButton(icon: YIcons.previous, label: 'Previous', color: tint.text1, onPressed: controls.previous),
-              _TintPlayButton(tint: tint, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle),
+              _TintPlayButton(tint: tint, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle, size: 60),
               YIconButton(icon: YIcons.next, label: 'Next', color: tint.text1, onPressed: controls.next),
               YIconButton(icon: YIcons.studio, label: 'Studio', color: tint.text1, onPressed: () => showStudioSheet(context)),
             ],
