@@ -391,6 +391,7 @@ class _NowPlaying extends ConsumerWidget {
                     YIconButton(
                       icon: liked ? YIcons.liked : YIcons.like,
                       label: liked ? 'Unlike' : 'Like',
+                      haptic: true,
                       size: 28,
                       color: liked ? t.accent : t.text1,
                       onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),

@@ -91,7 +91,10 @@ class YButton extends StatelessWidget {
 
 /// 48 px hit area, tooltip on desktop, semantics label required.
 class YIconButton extends StatelessWidget {
-  const YIconButton({required this.icon, required this.label, required this.onPressed, this.size = 24, this.color, this.selected = false, super.key});
+  const YIconButton({required this.icon, required this.label, required this.onPressed, this.size = 24, this.color, this.selected = false, this.haptic = false, super.key});
+
+  /// A light tick on press, for toggles like Like.
+  final bool haptic;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
@@ -112,13 +115,24 @@ class YIconButton extends StatelessWidget {
         child: Pressable(
           scale: PressScale.icon,
           enabled: onPressed != null,
+          haptic: haptic,
           child: IconButton(
             onPressed: onPressed,
             iconSize: size,
             constraints: const BoxConstraints(minWidth: Layout.minTap, minHeight: Layout.minTap),
             // The press is the shrink; a grey disc behind it only shows on hover.
             style: ButtonStyle(overlayColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.hovered) ? c.text1.withValues(alpha: 0.06) : Colors.transparent)),
-            icon: Icon(icon, color: color ?? (selected ? c.accentText : c.text1)),
+            // A changed glyph (like, shuffle, pin) pops in with a spring.
+            icon: AnimatedSwitcher(
+              duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 320),
+              switchInCurve: YCurves.spring,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, a) => ScaleTransition(
+                scale: Tween<double>(begin: 0.6, end: 1).animate(a),
+                child: FadeTransition(opacity: a, child: child),
+              ),
+              child: Icon(icon, key: ValueKey(icon), color: color ?? (selected ? c.accentText : c.text1)),
+            ),
           ),
         ),
       ),

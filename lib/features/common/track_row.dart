@@ -272,6 +272,7 @@ class TrackRow extends ConsumerWidget {
                         YIconButton(
                           icon: liked ? YIcons.liked : YIcons.like,
                           label: liked ? 'Unlike' : 'Like',
+                          haptic: true,
                           size: 20,
                           color: liked ? c.accentText : c.text2,
                           onPressed: () => ref.read(servicesProvider).library.setLiked(track, !liked),
