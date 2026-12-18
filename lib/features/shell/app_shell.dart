@@ -71,7 +71,9 @@ class AppShell extends ConsumerWidget {
     final content = Column(
       children: [
         if (!online) const SafeArea(bottom: false, child: OfflineBanner()),
-        Expanded(child: shell),
+        Expanded(
+          child: TabFade(index: shell.currentIndex, child: shell),
+        ),
       ],
     );
 
@@ -632,4 +634,44 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
       ),
     );
   }
+}
+
+/// Switching tabs: the new tab rises 16 px and fades in.
+class TabFade extends StatefulWidget {
+  const TabFade({required this.index, required this.child, super.key});
+  final int index;
+  final Widget child;
+
+  @override
+  State<TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 340));
+
+  @override
+  void didUpdateWidget(TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && !context.reduceMotion) _in.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _in,
+    builder: (_, child) {
+      // Same tree every frame, so the tabs underneath keep their state.
+      final v = YCurves.glide.transform(_in.value);
+      return Opacity(
+        opacity: v.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, 16 * (1 - v)), child: child),
+      );
+    },
+    child: widget.child,
+  );
 }
