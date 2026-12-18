@@ -3,6 +3,22 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.3.0-beta.3 - 2026-12-18
+
+- **No white flash at launch**: The launch screen is the app's dark colour on Android and iPhone.
+- **Beta updates show up**: The update check now sees new beta builds instead of saying you're up to date.
+- **Covers work offline**: Album art is saved on the device, and downloaded songs keep their covers.
+- **Why a song won't play**: The full player says what went wrong, with Retry and Skip buttons.
+- **Not interested**: Hide a song or a whole artist from Quick picks, autoplay and your mixes from their menus.
+- **Easier to read grey text**: Small grey text is brighter in dark mode and darker in light mode.
+- **Simpler settings**: Nine sections instead of thirteen. Updates and reset are in About, audio quality is in Playback, and the two automatic download settings are one.
+- **Biggest text sizes fit**: The mini player and tab bar no longer overflow or cut off words at large system text sizes.
+- **Lyrics simply glow**: The current line lights up instead of filling with colour word by word.
+- **No surprise keyboard**: Opening Search no longer pops up the keyboard.
+- **Artists always show**: Songs no longer show "Unknown artist" when the artist is known.
+- **Precise taps in the mini player**: Artist and album names are underlined, only a tap on a name opens it, and artist or album pages opened from the player no longer come up blank.
+- **Clear caches keeps your own covers**: Clearing caches no longer removes the covers of music files you added.
+
 ## 0.3.0-beta.2 - 2026-12-18
 
 - **No more flash when opening a settings page**: The grey highlight that stayed lit while a page slid in is gone, and Settings uses the same large title and frosted bar as the rest of the app.
