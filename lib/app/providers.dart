@@ -126,10 +126,10 @@ final mixesProvider = FutureProvider<List<Mix>>((ref) async {
   ];
 });
 
-final todaysPickProvider = FutureProvider<TodaysPick?>((ref) async {
+final todaysPicksProvider = FutureProvider<List<TodaysPick>>((ref) async {
   final s = ref.watch(servicesProvider);
   final feed = await ref.watch(homeProvider.future);
-  return s.mixes.todaysPick(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, home: feed.shelves, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
+  return s.mixes.todaysPicks(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
 });
 
 final FutureProviderFamily<Album, String> albumProvider = FutureProvider.autoDispose.family<Album, String>((ref, id) async {

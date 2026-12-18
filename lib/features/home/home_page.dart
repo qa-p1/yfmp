@@ -9,6 +9,7 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../core/widgets/rise_in.dart';
@@ -52,7 +53,7 @@ class HomePage extends ConsumerWidget {
       } on Object catch (e) {
         showToast(userMessage(e));
       }
-      ref.invalidate(todaysPickProvider);
+      ref.invalidate(todaysPicksProvider);
     }
 
     final f = feed.value;
@@ -234,20 +235,35 @@ class _HomeSkeleton extends StatelessWidget {
   );
 }
 
-/// The big swipeable cards at the top: Today's pick, then your mixes.
-class _Hero extends ConsumerWidget {
+/// The big swipeable cards at the top: Today's pick (flip through the
+/// day's picks with the arrows), your mixes, your liked songs and a radio
+/// of the artist you play most.
+class _Hero extends ConsumerStatefulWidget {
   const _Hero({required this.mixes});
   final bool mixes;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pick = ref.watch(todaysPickProvider).value;
-    final all = mixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
+  ConsumerState<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends ConsumerState<_Hero> {
+  int _pick = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final picks = ref.watch(todaysPicksProvider).value ?? const <TodaysPick>[];
+    final all = widget.mixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
+    final liked = ref.watch(likedTracksProvider).value ?? const <Track>[];
+    final recent = ref.watch(recentTracksProvider).value ?? const <Track>[];
     final s = ref.read(servicesProvider);
+    final i = picks.isEmpty ? 0 : _pick.clamp(0, picks.length - 1);
+    final pick = picks.isEmpty ? null : picks[i];
+    final top = topRecentArtist(recent);
     final entries = <HeroEntry>[
       if (pick != null)
         HeroEntry(
-          kick: "Today's pick",
+          id: 'pick:${pick.item.id}',
+          kick: picks.length > 1 ? "Today's pick · ${i + 1} of ${picks.length}" : "Today's pick",
           title: pick.item.title,
           why: pick.why,
           art: (size) => ArtworkImage(url: pick.item.artworkUrl, size: size, radius: 0),
@@ -255,12 +271,10 @@ class _Hero extends ConsumerWidget {
           onOpen: () => pick.item is TrackItem && (pick.item as TrackItem).track.albumId == null ? unawaited(playItem(ref, pick.item)) : context.openItem(pick.item),
           onPlay: () => playItem(ref, pick.item),
           onMenu: itemMenu(context, ref, pick.item),
-          onDismiss: () async {
-            await s.mixes.skipTodaysPick(pick.item.id);
-            ref.invalidate(todaysPickProvider);
-          },
+          onPrev: picks.length < 2 ? null : () => setState(() => _pick = (i - 1 + picks.length) % picks.length),
+          onNext: picks.length < 2 ? null : () => setState(() => _pick = (i + 1) % picks.length),
         ),
-      for (final m in all)
+      for (final m in all.where((m) => m.id != 'forgotten'))
         HeroEntry(
           kick: 'Made for you',
           title: m.title,
@@ -269,6 +283,24 @@ class _Hero extends ConsumerWidget {
           onOpen: () => context.openMix(m.id),
           onPlay: () => s.player.playContext(QueueContext(type: 'mix', id: m.id, title: m.title), m.tracks),
         ),
+      if (top != null)
+        HeroEntry(
+          kick: 'Radio',
+          title: '${top.artist.name} radio',
+          why: 'Songs like the ${top.artist.name} you play',
+          art: (size) => ArtworkImage(url: top.track.artworkUrl, size: size, radius: 0),
+          onOpen: () => top.artist.id == null ? unawaited(s.player.startRadio(top.track)) : context.openArtist(top.artist.id!),
+          onPlay: () => s.player.startRadio(top.track),
+        ),
+      if (liked.length >= 5)
+        HeroEntry(
+          kick: 'Your likes',
+          title: 'Liked songs',
+          why: 'Shuffle ${plural(liked.length, 'song')} you liked',
+          art: (size) => CoverCollage(urls: [for (final t in liked.take(8)) t.artworkUrl], size: size, radius: 0),
+          onOpen: () => context.openSmart('liked'),
+          onPlay: () => s.player.playContext(const QueueContext(type: 'liked', id: 'liked', title: 'Liked songs'), liked, shuffle: true),
+        ),
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -276,6 +308,22 @@ class _Hero extends ConsumerWidget {
       child: HeroCarousel(entries: entries),
     );
   }
+}
+
+/// The artist you've played most among recent songs (by plays in the list),
+/// with one of their songs to start a radio from; null with no history.
+({ArtistRef artist, Track track})? topRecentArtist(List<Track> recent) {
+  final count = <String, (int, ArtistRef, Track)>{};
+  for (final t in recent) {
+    final a = t.artists.firstOrNull;
+    if (a == null || t.videoId == null) continue;
+    final k = a.id ?? a.name.toLowerCase();
+    final prev = count[k];
+    count[k] = ((prev?.$1 ?? 0) + 1, a, prev?.$3 ?? t);
+  }
+  if (count.isEmpty) return null;
+  final best = count.values.reduce((x, y) => y.$1 > x.$1 ? y : x);
+  return best.$1 < 2 ? null : (artist: best.$2, track: best.$3);
 }
 
 /// Plays any media item from the start.
