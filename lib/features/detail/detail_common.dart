@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/design/glass.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
@@ -40,7 +42,7 @@ class _DetailScaffoldState extends State<DetailScaffold> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      final o = ((_scroll.offset - 220) / 80).clamp(0.0, 1.0);
+      final o = ((_scroll.offset - 240) / 70).clamp(0.0, 1.0);
       if (o != _opacity) setState(() => _opacity = o);
     });
   }
@@ -75,37 +77,114 @@ class _DetailScaffoldState extends State<DetailScaffold> {
             left: 0,
             right: 0,
             top: 0,
-            child: ColoredBox(
-              color: c.bg.withValues(alpha: _opacity * 0.96),
-              child: SafeArea(
-                bottom: false,
-                child: SizedBox(
-                  height: 52,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: Space.xs),
-                      if (canPop) YIconButton(icon: YIcons.back, label: 'Back', onPressed: () => context.pop()),
-                      Expanded(
-                        child: Opacity(
-                          opacity: _opacity,
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TypeScale.headline.copyWith(color: c.text1),
-                          ),
-                        ),
-                      ),
-                      ...widget.actions,
-                      const SizedBox(width: Space.xs),
-                    ],
-                  ),
-                ),
-              ),
+            child: DetailBar(
+              progress: _opacity,
+              title: widget.title,
+              leading: canPop ? YIconButton(icon: YIcons.back, label: 'Back', size: 22, onPressed: () => context.pop()) : null,
+              actions: widget.actions,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The bar over a collection page. At the top it's clear and its buttons
+/// sit in small frosted circles so they read over any cover; as the header
+/// scrolls away it frosts over, the title rises into place and a hairline
+/// marks the edge.
+class DetailBar extends StatelessWidget {
+  const DetailBar({required this.progress, required this.title, this.leading, this.actions = const [], super.key});
+
+  /// 0 at the top of the page, 1 once the header has scrolled away.
+  final double progress;
+  final String title;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = progress.clamp(0.0, 1.0);
+    final blur = glassBlurSupported && !MediaQuery.highContrastOf(context);
+    Widget bar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.bg.withValues(alpha: t * (blur ? 0.72 : 0.97)),
+        border: Border(
+          bottom: BorderSide(color: c.line.withValues(alpha: t)),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            children: [
+              const SizedBox(width: Space.xs),
+              if (leading is YIconButton) BarFrost(solid: t, child: leading!) else if (leading != null) leading!,
+              const SizedBox(width: Space.xs),
+              Expanded(
+                child: Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, 10 * (1 - t)),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+              for (final a in actions)
+                if (a is YIconButton) BarFrost(solid: t, child: a) else a,
+              const SizedBox(width: Space.xs),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (blur && t > 0.01) {
+      bar = ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24 * t, sigmaY: 24 * t),
+          child: bar,
+        ),
+      );
+    }
+    return bar;
+  }
+}
+
+/// Puts an icon button in a frosted circle while the bar is clear, so it
+/// stays readable over a bright cover, and fades the circle as the bar fills.
+class BarFrost extends StatelessWidget {
+  const BarFrost({required this.child, this.solid = 0, super.key});
+  final Widget child;
+
+  /// How far the bar behind has filled in, 0 to 1.
+  final double solid;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = 1 - solid.clamp(0.0, 1.0);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.colors.bg.withValues(alpha: 0.42 * a),
+            ),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }

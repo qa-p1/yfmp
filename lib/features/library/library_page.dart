@@ -459,15 +459,7 @@ class _SmartRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return _Entry(
-      art: (size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(LibraryLook.radius(size)),
-          color: c.accent,
-        ),
-        child: Icon(kind.icon, color: c.onAccent, size: size * 0.42),
-      ),
+      art: (size) => SmartArt(icon: kind.icon, size: size, color: c.accent),
       title: kind.title,
       subtitle: 'Playlist · ${plural(count, 'song')}',
       onTap: () => context.openSmart(kind.name),

@@ -49,7 +49,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     final ctx = QueueContext(type: 'playlist', id: row.id, title: row.name);
     final covers = tracks.map((t) => t.artworkUrl).whereType<String>().toSet().take(4).toList();
     final w = MediaQuery.sizeOf(context).width;
-    final artSize = w >= Layout.expandedMin ? 280.0 : 240.0;
+    final artSize = collectionArtSize(w);
 
     Future<void> removeMany(List<int> idx) async {
       final items = [for (final i in idx) entries[i].item];
@@ -111,6 +111,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         eyebrow: row.sourceRef != null ? 'Playlist · from YouTube' : 'Playlist',
         title: row.name,
         art: CoverCollage(urls: covers, size: artSize, radius: Radii.artLarge),
+        artUrl: covers.firstOrNull,
         stats: collectionStats(tracks),
         description: row.description,
         actions: playActions(

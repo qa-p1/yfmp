@@ -51,7 +51,7 @@ class SmartListScreen extends ConsumerWidget {
     if (tracks == null) return DetailLoading(error: async.error);
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
-    final size = w >= Layout.expandedMin ? 280.0 : 240.0;
+    final size = collectionArtSize(w);
     final ctx = QueueContext(
       type: kind == SmartList.local
           ? 'local'
@@ -66,15 +66,8 @@ class SmartListScreen extends ConsumerWidget {
       header: CollectionHeader(
         eyebrow: 'Playlist · automatic',
         title: kind.title,
-        art: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Radii.artLarge),
-            color: c.accent,
-          ),
-          child: Icon(kind.icon, size: size * 0.36, color: c.onAccent),
-        ),
+        art: SmartArt(icon: kind.icon, size: size, color: c.accent),
+        glowColors: [c.accent, Color.lerp(c.accent, const Color(0xFF000000), 0.45)!],
         stats: collectionStats(tracks),
         actions: playActions(ref, ctx, tracks, extra: [if (kind != SmartList.downloaded && kind != SmartList.local) DownloadAllButton(tracks: tracks)]),
       ),
@@ -91,4 +84,28 @@ class SmartListScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Cover for an automatic playlist: the accent colour lit from the top
+/// left, with the list's icon in white.
+class SmartArt extends StatelessWidget {
+  const SmartArt({required this.icon, required this.size, required this.color, super.key});
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(size >= 120 ? Radii.artLarge : (size >= 56 ? 12 : 8)),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color.lerp(color, const Color(0xFFFFFFFF), 0.18)!, Color.lerp(color, const Color(0xFF000000), 0.35)!],
+      ),
+    ),
+    child: Icon(icon, size: size * 0.4, color: const Color(0xFFFFFFFF)),
+  );
 }

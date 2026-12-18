@@ -606,7 +606,7 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
                       if (widget.isSource)
                         Row(
                           children: [
-                            GrooveMarker(size: 6, playing: widget.playing),
+                            GrooveMarker(size: 10, playing: widget.playing),
                             const SizedBox(width: Space.xs),
                             Text(
                               widget.playing ? 'Playing' : 'Paused',
