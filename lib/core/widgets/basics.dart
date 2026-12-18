@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/icons.dart';
+import '../design/springs.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import 'pressable.dart';
 
 enum YButtonKind { primary, secondary, tertiary, destructive, outline }
 
@@ -54,22 +56,26 @@ class YButton extends StatelessWidget {
       enabled: onPressed != null,
       child: Opacity(
         opacity: onPressed == null ? 0.5 : 1,
-        child: Material(
-          color: bg,
-          shape: kind == YButtonKind.outline ? StadiumBorder(side: BorderSide(color: c.line)) : const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: loading ? null : onPressed,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: h, minWidth: h),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: compact ? Space.l : Space.xl),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Opacity(opacity: loading ? 0 : 1, child: content),
-                    if (loading) SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg)),
-                  ],
+        child: Pressable(
+          enabled: onPressed != null && !loading,
+          haptic: kind == YButtonKind.primary,
+          child: Material(
+            color: bg,
+            shape: kind == YButtonKind.outline ? StadiumBorder(side: BorderSide(color: c.line)) : const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: loading ? null : onPressed,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: h, minWidth: h),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: compact ? Space.l : Space.xl),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Opacity(opacity: loading ? 0 : 1, child: content),
+                      if (loading) SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -100,11 +106,17 @@ class YIconButton extends StatelessWidget {
         label: label,
         button: true,
         selected: selected,
-        child: IconButton(
-          onPressed: onPressed,
-          iconSize: size,
-          constraints: const BoxConstraints(minWidth: Layout.minTap, minHeight: Layout.minTap),
-          icon: Icon(icon, color: color ?? (selected ? c.accentText : c.text1)),
+        child: Pressable(
+          scale: PressScale.icon,
+          enabled: onPressed != null,
+          child: IconButton(
+            onPressed: onPressed,
+            iconSize: size,
+            constraints: const BoxConstraints(minWidth: Layout.minTap, minHeight: Layout.minTap),
+            // The press is the shrink; a grey disc behind it only shows on hover.
+            style: ButtonStyle(overlayColor: WidgetStateProperty.resolveWith((st) => st.contains(WidgetState.hovered) ? c.text1.withValues(alpha: 0.06) : Colors.transparent)),
+            icon: Icon(icon, color: color ?? (selected ? c.accentText : c.text1)),
+          ),
         ),
       ),
     );
@@ -128,31 +140,44 @@ class PlayButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: playing ? 'Pause' : 'Play',
-      child: SizedBox.square(
-        dimension: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Material(
-              color: bg,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onPressed,
-                child: SizedBox.square(
-                  dimension: size,
-                  child: Icon(playing ? YIcons.pause : YIcons.play, color: fg, size: size * 0.46),
+      child: Pressable(
+        enabled: onPressed != null,
+        haptic: true,
+        scale: 0.9,
+        child: SizedBox.square(
+          dimension: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Material(
+                color: bg,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onPressed,
+                  child: SizedBox.square(
+                    dimension: size,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: YCurves.spring,
+                      transitionBuilder: (child, a) => ScaleTransition(
+                        scale: Tween(begin: 0.6, end: 1.0).animate(a),
+                        child: FadeTransition(opacity: a, child: child),
+                      ),
+                      child: Icon(playing ? YIcons.pause : YIcons.play, key: ValueKey(playing), color: fg, size: size * 0.46),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            if (buffering)
-              IgnorePointer(
-                child: SizedBox.square(
-                  dimension: size - 4,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: fg.withValues(alpha: 0.6)),
+              if (buffering)
+                IgnorePointer(
+                  child: SizedBox.square(
+                    dimension: size - 4,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: fg.withValues(alpha: 0.6)),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -353,24 +378,30 @@ class YChip extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        color: bg,
-        animationDuration: const Duration(milliseconds: 220),
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs)],
-                Text(
-                  label,
-                  style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
-                ),
-              ],
+      child: Pressable(
+        child: Material(
+          color: bg,
+          animationDuration: const Duration(milliseconds: 220),
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs)],
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 220),
+                    style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                    child: Text(label),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

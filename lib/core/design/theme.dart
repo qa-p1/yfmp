@@ -70,7 +70,13 @@ ThemeData buildTheme(YColors c) {
     fontFamily: 'Manrope',
     textTheme: text,
     extensions: [YColorsExt(c)],
-    splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
+    // A press is a soft tint that fades fast, like an iOS list row. A
+    // ripple or sparkle stays lit while the next page slides in.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: c.text1.withValues(alpha: c.isDark ? 0.07 : 0.06),
+    hoverColor: c.text1.withValues(alpha: 0.04),
+    focusColor: c.text1.withValues(alpha: 0.08),
     visualDensity: VisualDensity.standard,
     // Selected tab: a soft accent pill with an accent icon. A solid accent
     // pill under an accent icon made the selected icon invisible.
