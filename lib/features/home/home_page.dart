@@ -20,12 +20,11 @@ import '../../engine/recommendations/mixes.dart';
 import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
-import '../common/tiles.dart';
 import '../common/toast.dart';
+import '../common/tiles.dart';
 import '../common/track_row.dart';
 import '../player/devices_sheet.dart';
 import 'home_cards.dart';
-import 'now_playing_strip.dart';
 import 'setup_cards.dart';
 
 /// Home (spec 03 §5). Cached for instant paint; refreshes when older than
@@ -144,7 +143,6 @@ class HomePage extends ConsumerWidget {
     return LargeTitlePage(
       background: const ArtGlow(),
       title: 'Listen now',
-      collapsedTitle: nowPlayingStripFor(ref),
       onRefresh: refresh,
       actions: [
         if (sync?.enabled ?? false)
