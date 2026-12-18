@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/src/providers/future_provider.dart';
@@ -12,8 +13,10 @@ import '../engine/audio/playback_state.dart';
 import '../engine/insights/insights.dart';
 import '../engine/models.dart';
 import '../engine/recommendations/home_feed.dart';
+import '../engine/recommendations/home_order.dart';
 import '../engine/recommendations/mixes.dart';
 import '../engine/recommendations/palette.dart';
+import '../engine/recommendations/personal_home.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/sync_engine.dart';
 import '../engine/update/update_checker.dart';
@@ -100,7 +103,10 @@ class HomeController extends AsyncNotifier<HomeFeed> {
   Future<HomeFeed> _fetch() async {
     final s = ref.read(servicesProvider);
     final recent = await s.library.watchRecentTracks(limit: 5).first;
-    return s.home.refresh(s.region, recent: recent);
+    final followed = await s.library.watchFollowedArtists().first;
+    final seeds = await s.library.tasteSeeds();
+    final artists = {for (final a in followed) a.id, for (final x in seeds) x.artistId}.toList();
+    return s.home.refresh(s.region, recent: recent, seedArtistIds: artists);
   }
 
   /// Refreshes in place; on failure the previous feed stays on screen.
@@ -116,12 +122,35 @@ class HomeController extends AsyncNotifier<HomeFeed> {
 
 final homeProvider = AsyncNotifierProvider<HomeController, HomeFeed>(HomeController.new);
 
-final mixesProvider = FutureProvider<List<Mix>>((ref) => ref.watch(servicesProvider).mixes.load());
+final mixesProvider = FutureProvider<List<Mix>>((ref) async {
+  final s = ref.watch(servicesProvider);
+  final mixes = await s.mixes.load();
+  final taste = await s.taste.profile();
+  return [
+    for (final m in mixes)
+      if (m.tracks.where((t) => !taste.hides(t)).toList() case final kept when kept.isNotEmpty) Mix(id: m.id, title: m.title, subtitle: m.subtitle, tracks: kept),
+  ];
+});
 
-final todaysPickProvider = FutureProvider<TodaysPick?>((ref) async {
+/// Home's personal sections: new from your artists, Because you play,
+/// Artists you might like. Built once a day.
+final personalHomeProvider = FutureProvider<PersonalHome>((ref) => ref.watch(servicesProvider).personal.load());
+
+/// How you use Home, for its learned order (this device only).
+final homeUsageProvider = FutureProvider<HomeUsage>((ref) async {
+  final raw = await ref.watch(servicesProvider).db.kvGet('home_usage_v1');
+  if (raw == null) return const HomeUsage();
+  try {
+    return HomeUsage.fromJson((jsonDecode(raw) as Map).cast()).pruned(DateTime.now().millisecondsSinceEpoch);
+  } on Object {
+    return const HomeUsage();
+  }
+});
+
+final todaysPicksProvider = FutureProvider<List<TodaysPick>>((ref) async {
   final s = ref.watch(servicesProvider);
   final feed = await ref.watch(homeProvider.future);
-  return s.mixes.todaysPick(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, home: feed.shelves, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
+  return s.mixes.todaysPicks(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
 });
 
 final FutureProviderFamily<Album, String> albumProvider = FutureProvider.autoDispose.family<Album, String>((ref, id) async {
@@ -205,5 +234,10 @@ final updateProvider = FutureProvider<AvailableUpdate?>((ref) async {
 
 final FutureProvider<Map<String, int>> storageUsageProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
   final s = ref.watch(servicesProvider);
-  return {'Downloads': await s.downloads.totalBytes(), 'Stream cache': await s.cache.cacheBytes(), 'Artwork': await dirSize(s.dirs.art.path), 'Logs': await dirSize(s.dirs.logs.path)};
+  return {
+    'Downloads': await s.downloads.totalBytes(),
+    'Stream cache': await s.cache.cacheBytes(),
+    'Artwork': await dirSize(s.dirs.art.path) + await dirSize(s.dirs.artCache.path) + await dirSize(s.dirs.artKept.path),
+    'Logs': await dirSize(s.dirs.logs.path),
+  };
 });

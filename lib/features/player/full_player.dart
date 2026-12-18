@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../app/providers.dart';
@@ -10,6 +9,7 @@ import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tint.dart';
 import '../../core/design/tokens.dart';
+import '../../core/errors/messages.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
@@ -23,6 +23,7 @@ import 'controls.dart';
 import 'devices_sheet.dart';
 import 'living_backdrop.dart';
 import 'lyrics_view.dart';
+import 'play_error.dart';
 import 'queue_view.dart';
 import 'studio.dart';
 import 'swipe_art.dart';
@@ -105,8 +106,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> with SingleTick
 
   void _close() {
     if (_closing) return;
-    _closing = true;
-    context.pop();
+    setState(() => _closing = true);
+    context.popIfCurrent();
   }
 
   @override
@@ -117,8 +118,11 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> with SingleTick
 
   Future<void> _release(double velocity, double height) async {
     if (_drag.value > height * 0.22 || velocity > 700) {
+      // On its way down the player passes over the mini player; a tap there
+      // must reach the mini player, not this page's artist or album link.
+      setState(() => _closing = true);
       await _drag.springTo(height, spring: YSprings.smooth, velocity: velocity, reduceMotion: context.reduceMotion);
-      if (mounted) _close();
+      if (mounted) context.popIfCurrent();
     } else {
       await _drag.springTo(0, spring: YSprings.snappy, velocity: velocity, reduceMotion: context.reduceMotion);
     }
@@ -135,72 +139,75 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> with SingleTick
         onVerticalDragStart: _view == PlayerView.nowPlaying ? (_) => _drag.stop() : null,
         onVerticalDragUpdate: _view == PlayerView.nowPlaying ? (d) => _drag.value = (_drag.value + d.delta.dy).clamp(0, size.height) : null,
         onVerticalDragEnd: _view == PlayerView.nowPlaying ? (d) => _release(d.primaryVelocity ?? 0, size.height) : null,
-        child: AnimatedBuilder(
-          animation: _drag,
-          builder: (context, child) {
-            // Pulled down, the player becomes a card: it rounds and shrinks a little.
-            final f = (_drag.value / size.height).clamp(0.0, 1.0);
-            return Transform.translate(
-              offset: Offset(0, _drag.value),
-              child: Transform.scale(
-                scale: 1 - f * 0.06,
-                alignment: Alignment.topCenter,
-                child: ClipRRect(borderRadius: BorderRadius.circular(f == 0 ? 0 : Radii.sheet * (0.6 + f)), child: child),
-              ),
-            );
-          },
-          child: Scaffold(
-            backgroundColor: t.bottom,
-            body: ImmersiveSurface(
-              tint: t,
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    _TopBar(tint: t, onClose: _close),
-                    Expanded(
-                      child: twoCol
-                          ? Row(
-                              children: [
-                                Expanded(child: _NowPlaying(tint: t, compactArt: false)),
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: Space.l),
-                                        child: SegmentedTabs(
-                                          background: Colors.white.withValues(alpha: 0.10),
-                                          thumb: Colors.white.withValues(alpha: 0.20),
-                                          labels: const ['Lyrics', 'Queue'],
-                                          index: _view == PlayerView.queue ? 1 : 0,
-                                          onChanged: (i) => setState(() => _view = i == 1 ? PlayerView.queue : PlayerView.lyrics),
+        child: IgnorePointer(
+          ignoring: _closing,
+          child: AnimatedBuilder(
+            animation: _drag,
+            builder: (context, child) {
+              // Pulled down, the player becomes a card: it rounds and shrinks a little.
+              final f = (_drag.value / size.height).clamp(0.0, 1.0);
+              return Transform.translate(
+                offset: Offset(0, _drag.value),
+                child: Transform.scale(
+                  scale: 1 - f * 0.06,
+                  alignment: Alignment.topCenter,
+                  child: ClipRRect(borderRadius: BorderRadius.circular(f == 0 ? 0 : Radii.sheet * (0.6 + f)), child: child),
+                ),
+              );
+            },
+            child: Scaffold(
+              backgroundColor: t.bottom,
+              body: ImmersiveSurface(
+                tint: t,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _TopBar(tint: t, onClose: _close),
+                      Expanded(
+                        child: twoCol
+                            ? Row(
+                                children: [
+                                  Expanded(child: _NowPlaying(tint: t, compactArt: false)),
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                                          child: SegmentedTabs(
+                                            background: Colors.white.withValues(alpha: 0.10),
+                                            thumb: Colors.white.withValues(alpha: 0.20),
+                                            labels: const ['Lyrics', 'Queue'],
+                                            index: _view == PlayerView.queue ? 1 : 0,
+                                            onChanged: (i) => setState(() => _view = i == 1 ? PlayerView.queue : PlayerView.lyrics),
+                                          ),
                                         ),
-                                      ),
-                                      Expanded(
-                                        child: _view == PlayerView.queue ? QueueView(tint: t) : LyricsView(tint: t),
-                                      ),
-                                    ],
+                                        Expanded(
+                                          child: _view == PlayerView.queue ? QueueView(tint: t) : LyricsView(tint: t),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                ],
+                              )
+                            : switch (_view) {
+                                PlayerView.nowPlaying => _NowPlaying(tint: t, onLyrics: () => setState(() => _view = PlayerView.lyrics), onQueue: () => setState(() => _view = PlayerView.queue)),
+                                PlayerView.lyrics => Column(
+                                  children: [
+                                    MiniNowPlayingHeader(tint: t),
+                                    Expanded(child: LyricsView(tint: t)),
+                                    _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
+                                  ],
                                 ),
-                              ],
-                            )
-                          : switch (_view) {
-                              PlayerView.nowPlaying => _NowPlaying(tint: t, onLyrics: () => setState(() => _view = PlayerView.lyrics), onQueue: () => setState(() => _view = PlayerView.queue)),
-                              PlayerView.lyrics => Column(
-                                children: [
-                                  MiniNowPlayingHeader(tint: t),
-                                  Expanded(child: LyricsView(tint: t)),
-                                  _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
-                                ],
-                              ),
-                              PlayerView.queue => Column(
-                                children: [
-                                  Expanded(child: QueueView(tint: t)),
-                                  _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
-                                ],
-                              ),
-                            },
-                    ),
-                  ],
+                                PlayerView.queue => Column(
+                                  children: [
+                                    Expanded(child: QueueView(tint: t)),
+                                    _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
+                                  ],
+                                ),
+                              },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -378,6 +385,7 @@ class _NowPlaying extends ConsumerWidget {
                               )
                             else
                               CreditLine(
+                                underlined: true,
                                 track: np.track!,
                                 style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
                                 linkColor: t.text1,
@@ -407,6 +415,7 @@ class _NowPlaying extends ConsumerWidget {
                 loopA: st?.loopA,
                 loopB: st?.loopB,
               ),
+              if (!remote && st?.error != null) PlayErrorBar(message: userMessage(st!.error!), color: t.text1, onRetry: controls.retry, onSkip: controls.next),
               const SizedBox(height: Space.s),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -717,6 +726,7 @@ class _PanelNowPlaying extends ConsumerWidget {
           )
         else
           CreditLine(
+            underlined: true,
             track: np.track!,
             maxLines: 2,
             style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
@@ -741,6 +751,7 @@ class _PanelNowPlaying extends ConsumerWidget {
                       style: TypeScale.bodyStrong.copyWith(color: tint.text1),
                     ),
                     CreditLine(
+                      underlined: true,
                       track: next,
                       style: TypeScale.subhead.copyWith(color: tint.text2),
                       linkColor: tint.text1,

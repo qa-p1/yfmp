@@ -53,7 +53,7 @@ class SnapPhysics extends ScrollPhysics {
 /// One big card on Home: a cover filling the card, a caption on a soft
 /// dark fade, and a white play button.
 class HeroEntry {
-  const HeroEntry({required this.kick, required this.title, required this.art, required this.onOpen, required this.onPlay, this.why, this.onMenu, this.onDismiss});
+  const HeroEntry({required this.kick, required this.title, required this.art, required this.onOpen, required this.onPlay, this.why, this.onMenu, this.onPrev, this.onNext, this.id});
   final String kick;
   final String title;
   final String? why;
@@ -61,7 +61,13 @@ class HeroEntry {
   final VoidCallback onOpen;
   final Future<void> Function() onPlay;
   final void Function(Offset? at)? onMenu;
-  final VoidCallback? onDismiss;
+
+  /// Arrows at the top of the card that flip between picks (Today's pick).
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+
+  /// Changes when the card shows something else, so it cross-fades.
+  final String? id;
 }
 
 /// Swipeable row of [HeroEntry] cards that snaps card by card.
@@ -85,14 +91,17 @@ class HeroCarousel extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: g),
         itemCount: entries.length,
         separatorBuilder: (_, _) => const SizedBox(width: gap),
-        itemBuilder: (_, i) => _HeroCardView(entry: entries[i], width: cardW, height: cardH),
+        itemBuilder: (ctx, i) => AnimatedSwitcher(
+          duration: ctx.reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
+          child: _HeroCardView(key: ValueKey(entries[i].id ?? entries[i].title), entry: entries[i], width: cardW, height: cardH),
+        ),
       ),
     );
   }
 }
 
 class _HeroCardView extends StatefulWidget {
-  const _HeroCardView({required this.entry, required this.width, required this.height});
+  const _HeroCardView({required this.entry, required this.width, required this.height, super.key});
   final HeroEntry entry;
   final double width;
   final double height;
@@ -216,34 +225,61 @@ class _HeroCardViewState extends State<_HeroCardView> {
                       ),
                     ),
                   ),
-                  if (e.onDismiss != null)
+                  if (e.onPrev != null || e.onNext != null)
                     Positioned(
-                      right: 4,
-                      top: 4,
-                      child: Semantics(
-                        button: true,
-                        label: 'Not today',
-                        child: Pressable(
-                          scale: PressScale.icon,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: e.onDismiss,
-                            child: SizedBox.square(
-                              dimension: Layout.minTap,
-                              child: Center(
-                                child: Container(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: BoxDecoration(color: const Color(0xFF000000).withValues(alpha: 0.35), shape: BoxShape.circle),
-                                  child: const Icon(YIcons.close, size: 16, color: white),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      right: 6,
+                      top: 6,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _HeroArrow(icon: YIcons.chevronLeft, label: 'Previous pick', onTap: e.onPrev),
+                          _HeroArrow(icon: YIcons.chevronRight, label: 'Next pick', onTap: e.onNext),
+                        ],
                       ),
                     ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small round arrow over a hero card's art; dimmed when there is
+/// nowhere to go.
+class _HeroArrow extends StatelessWidget {
+  const _HeroArrow({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Color(0xFFFFFFFF);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: Pressable(
+        scale: PressScale.icon,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap == null
+              ? null
+              : () {
+                  unawaited(HapticFeedback.selectionClick());
+                  onTap!();
+                },
+          child: SizedBox.square(
+            dimension: Layout.minTap,
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: const Color(0xFF000000).withValues(alpha: 0.38), shape: BoxShape.circle),
+                child: Icon(icon, size: 17, color: white.withValues(alpha: onTap == null ? 0.35 : 1)),
               ),
             ),
           ),

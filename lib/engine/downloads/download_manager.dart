@@ -10,6 +10,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/cache_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../artwork/artwork_store.dart';
 import '../lyrics/lyrics_service.dart';
 import '../models.dart';
 import '../youtube/parsing/nav.dart' show upscaleArtwork;
@@ -23,8 +24,21 @@ enum DownloadState { queued, running, paused, done, failed }
 /// chunks with resume from `.part`, a fresh URL from another client when
 /// YouTube rejects one, 3 retries (5 s / 30 s / 2 min).
 class DownloadManager {
-  DownloadManager({required this.db, required this.library, required this.settings, required this.resolver, required this.lyrics, required this.dir, this.cache, this.allowedNow, http.Client? client})
-    : _http = client ?? http.Client();
+  DownloadManager({
+    required this.db,
+    required this.library,
+    required this.settings,
+    required this.resolver,
+    required this.lyrics,
+    required this.dir,
+    this.cache,
+    this.allowedNow,
+    this.artwork,
+    http.Client? client,
+  }) : _http = client ?? http.Client();
+
+  /// Where a downloaded song's cover is kept, so it shows offline.
+  final ArtworkStore? artwork;
 
   /// The stream cache: a song that was already streamed in full is copied
   /// from there instead of being fetched again.
@@ -278,6 +292,7 @@ class DownloadManager {
       }
     }
     final cover = await _fetchCover(id, t.artworkUrl);
+    if (cover != null && artwork != null) await artwork!.keep(t.artworkUrl!, await cover.readAsBytes());
     try {
       final done = await finishDownload(path, tagsFor(t, lyrics: lyricsLrc, coverPath: cover?.path));
       if (done.path != path) {

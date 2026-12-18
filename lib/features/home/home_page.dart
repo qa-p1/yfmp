@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,19 +10,21 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
+import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
-import '../../engine/recommendations/home_feed.dart';
+import '../../engine/recommendations/home_order.dart';
 import '../../engine/recommendations/mixes.dart';
+import '../../engine/youtube/regions.dart';
 import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
-import '../common/toast.dart';
 import '../common/tiles.dart';
+import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/devices_sheet.dart';
 import 'home_cards.dart';
@@ -52,52 +55,117 @@ class HomePage extends ConsumerWidget {
       } on Object catch (e) {
         showToast(userMessage(e));
       }
-      ref.invalidate(todaysPickProvider);
+      ref.invalidate(todaysPicksProvider);
+      ref.invalidate(personalHomeProvider);
     }
 
     final f = feed.value;
     final noFeed = f == null ? feed.hasError : f.isEmpty;
-    final slivers = <Widget>[
-      const SliverToBoxAdapter(child: SetupCards()),
-      SliverToBoxAdapter(child: _Hero(mixes: showMixes)),
-      if (f != null) ...[
-        if (f.quickPicks.isNotEmpty) ...[
-          const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Quick picks')),
-          ),
-          SliverToBoxAdapter(
-            child: TrackColumns(
+    final personal = ref.watch(personalHomeProvider).value;
+    final usage = ref.watch(homeUsageProvider).value ?? const HomeUsage();
+    final allMixes = showMixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
+    final forgotten = allMixes.where((m) => m.id == 'forgotten').firstOrNull;
+    final recent = ref.watch(recentTracksProvider).value ?? const <Track>[];
+    final knowsYou =
+        recent.isNotEmpty ||
+        (ref.watch(likedIdsProvider).value?.isNotEmpty ?? false) ||
+        (ref.watch(followedIdsProvider).value?.isNotEmpty ?? false) ||
+        (personal?.newReleases.isNotEmpty ?? false) ||
+        (personal?.becauseTracks.isNotEmpty ?? false);
+    // Layout B: what you know first, then new music, each saying why.
+    final sections = <String, Widget>{
+      if (f != null && f.quickPicks.isNotEmpty)
+        'quick': Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Gutter(
+              child: SectionHeader(title: 'Quick picks', subtitle: 'Songs like what you play, ranked by your taste'),
+            ),
+            TrackColumns(
               tracks: f.quickPicks.take(12).toList(),
               context_: const QueueContext(type: 'mix', id: 'quick-picks', title: 'Quick picks'),
             ),
-          ),
-        ],
-      ],
-      const SliverToBoxAdapter(child: _Continue()),
-      if (f != null) ...[
-        if (showCharts && f.global.isNotEmpty) ..._ranked(context, ref, 'Trending globally', f.global, 'chart:global', eyebrow: 'Daily top music · Global'),
-        if (f.newReleases.isNotEmpty) ...[
-          const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Trending albums')),
-          ),
+          ],
+        ),
+      if (recent.isNotEmpty) 'jump': const _Continue(),
+      if (personal != null && personal.newReleases.isNotEmpty)
+        'new': Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Gutter(
+              child: SectionHeader(title: 'New from your artists', subtitle: 'Latest songs and albums from artists you follow or play'),
+            ),
+            MediaShelf(items: [for (final a in personal.newReleases) AlbumItem(a)], onOpen: context.openItem),
+          ],
+        ),
+      if (personal != null && personal.becauseArtist != null && personal.becauseTracks.length >= 4)
+        'because': Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Gutter(
+              child: SectionHeader(title: 'Because you play ${personal.becauseArtist}', subtitle: 'Songs like theirs you haven’t heard here'),
+            ),
+            TrackColumns(
+              tracks: personal.becauseTracks,
+              context_: QueueContext(type: 'mix', id: 'because', title: 'Because you play ${personal.becauseArtist}'),
+            ),
+          ],
+        ),
+      if (personal != null && personal.likeArtists.length >= 4)
+        'artists': Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Gutter(
+              child: SectionHeader(title: 'Artists you might like', subtitle: 'Fans of your artists also play these'),
+            ),
+            MediaShelf(items: [for (final a in personal.likeArtists) ArtistItem(a)], onOpen: context.openItem),
+          ],
+        ),
+      if (forgotten != null && forgotten.tracks.length >= 4)
+        'forgotten': Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Gutter(
+              child: SectionHeader(title: 'Forgotten favourites', subtitle: 'Songs you loved and haven’t played in a while'),
+            ),
+            TrackColumns(
+              tracks: forgotten.tracks.take(12).toList(),
+              context_: QueueContext(type: 'mix', id: forgotten.id, title: forgotten.title),
+            ),
+          ],
+        ),
+    };
+    final order = orderHomeSections(sections.keys.toList(), usage, nowMs: DateTime.now().millisecondsSinceEpoch);
+    final slivers = <Widget>[
+      const SliverToBoxAdapter(child: SetupCards()),
+      SliverToBoxAdapter(child: _Hero(mixes: showMixes)),
+      // Nothing to go on yet (no plays, likes or artists): a way in, and
+      // the only place charts still show on Home.
+      if (f != null && !knowsYou) ...[
+        if (f.popularArtists.isNotEmpty)
           SliverToBoxAdapter(
-            child: MediaShelf(items: [for (final a in f.newReleases) AlbumItem(a)], onOpen: context.openItem),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Gutter(
+                  child: SectionHeader(title: 'Start with artists you like', subtitle: 'Follow a few and Home fills with music picked for you'),
+                ),
+                MediaShelf(items: [for (final a in f.popularArtists.take(16)) ArtistItem(a)], onOpen: context.openItem),
+              ],
+            ),
           ),
-        ],
-        if (showCharts && f.regional.isNotEmpty) ..._ranked(context, ref, 'Top in ${f.regionTitle.isEmpty ? s.region : f.regionTitle}', f.regional, 'chart:region', eyebrow: 'Charts · This week'),
-        for (final shelf in f.shelves.where((x) => x.items.isNotEmpty).take(6)) ...[
-          SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: shelf.title)),
-          ),
-          SliverToBoxAdapter(child: _ShelfFor(shelf: shelf)),
-        ],
-        if (f.moods.isNotEmpty) ...[
-          const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Moods & genres')),
-          ),
-          SliverToBoxAdapter(child: MoodShelf(moods: f.moods)),
-        ],
+        if (showCharts && f.regional.isNotEmpty) ..._ranked(context, ref, 'Popular right now in ${chartRegions[s.region] ?? s.region}', f.regional, 'chart:region'),
       ],
+      for (final id in order.visible)
+        SliverToBoxAdapter(
+          child: _Tracked(id: id, child: sections[id]!),
+        ),
+      if (order.hidden.isNotEmpty)
+        SliverToBoxAdapter(
+          child: _MoreSections(
+            children: [for (final id in order.hidden) _Tracked(id: id, child: sections[id]!)],
+          ),
+        ),
       if (feed.isLoading && f == null) const SliverToBoxAdapter(child: Gutter(child: _HomeSkeleton())),
       if (noFeed)
         if (offline.isEmpty && feed.hasError)
@@ -234,20 +302,35 @@ class _HomeSkeleton extends StatelessWidget {
   );
 }
 
-/// The big swipeable cards at the top: Today's pick, then your mixes.
-class _Hero extends ConsumerWidget {
+/// The big swipeable cards at the top: Today's pick (flip through the
+/// day's picks with the arrows), your mixes, your liked songs and a radio
+/// of the artist you play most.
+class _Hero extends ConsumerStatefulWidget {
   const _Hero({required this.mixes});
   final bool mixes;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pick = ref.watch(todaysPickProvider).value;
-    final all = mixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
+  ConsumerState<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends ConsumerState<_Hero> {
+  int _pick = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final picks = ref.watch(todaysPicksProvider).value ?? const <TodaysPick>[];
+    final all = widget.mixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
+    final liked = ref.watch(likedTracksProvider).value ?? const <Track>[];
+    final recent = ref.watch(recentTracksProvider).value ?? const <Track>[];
     final s = ref.read(servicesProvider);
+    final i = picks.isEmpty ? 0 : _pick.clamp(0, picks.length - 1);
+    final pick = picks.isEmpty ? null : picks[i];
+    final top = topRecentArtist(recent);
     final entries = <HeroEntry>[
       if (pick != null)
         HeroEntry(
-          kick: "Today's pick",
+          id: 'pick:${pick.item.id}',
+          kick: picks.length > 1 ? "Today's pick · ${i + 1} of ${picks.length}" : "Today's pick",
           title: pick.item.title,
           why: pick.why,
           art: (size) => ArtworkImage(url: pick.item.artworkUrl, size: size, radius: 0),
@@ -255,12 +338,10 @@ class _Hero extends ConsumerWidget {
           onOpen: () => pick.item is TrackItem && (pick.item as TrackItem).track.albumId == null ? unawaited(playItem(ref, pick.item)) : context.openItem(pick.item),
           onPlay: () => playItem(ref, pick.item),
           onMenu: itemMenu(context, ref, pick.item),
-          onDismiss: () async {
-            await s.mixes.skipTodaysPick(pick.item.id);
-            ref.invalidate(todaysPickProvider);
-          },
+          onPrev: picks.length < 2 ? null : () => setState(() => _pick = (i - 1 + picks.length) % picks.length),
+          onNext: picks.length < 2 ? null : () => setState(() => _pick = (i + 1) % picks.length),
         ),
-      for (final m in all)
+      for (final m in all.where((m) => m.id != 'forgotten'))
         HeroEntry(
           kick: 'Made for you',
           title: m.title,
@@ -269,6 +350,24 @@ class _Hero extends ConsumerWidget {
           onOpen: () => context.openMix(m.id),
           onPlay: () => s.player.playContext(QueueContext(type: 'mix', id: m.id, title: m.title), m.tracks),
         ),
+      if (top != null)
+        HeroEntry(
+          kick: 'Radio',
+          title: '${top.artist.name} radio',
+          why: 'Songs like the ${top.artist.name} you play',
+          art: (size) => ArtworkImage(url: top.track.artworkUrl, size: size, radius: 0),
+          onOpen: () => top.artist.id == null ? unawaited(s.player.startRadio(top.track)) : context.openArtist(top.artist.id!),
+          onPlay: () => s.player.startRadio(top.track),
+        ),
+      if (liked.length >= 5)
+        HeroEntry(
+          kick: 'Your likes',
+          title: 'Liked songs',
+          why: 'Shuffle ${plural(liked.length, 'song')} you liked',
+          art: (size) => CoverCollage(urls: [for (final t in liked.take(8)) t.artworkUrl], size: size, radius: 0),
+          onOpen: () => context.openSmart('liked'),
+          onPlay: () => s.player.playContext(const QueueContext(type: 'liked', id: 'liked', title: 'Liked songs'), liked, shuffle: true),
+        ),
     ];
     if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -276,6 +375,22 @@ class _Hero extends ConsumerWidget {
       child: HeroCarousel(entries: entries),
     );
   }
+}
+
+/// The artist you've played most among recent songs (by plays in the list),
+/// with one of their songs to start a radio from; null with no history.
+({ArtistRef artist, Track track})? topRecentArtist(List<Track> recent) {
+  final count = <String, (int, ArtistRef, Track)>{};
+  for (final t in recent) {
+    final a = t.artists.firstOrNull;
+    if (a == null || t.videoId == null) continue;
+    final k = a.id ?? a.name.toLowerCase();
+    final prev = count[k];
+    count[k] = ((prev?.$1 ?? 0) + 1, a, prev?.$3 ?? t);
+  }
+  if (count.isEmpty) return null;
+  final best = count.values.reduce((x, y) => y.$1 > x.$1 ? y : x);
+  return best.$1 < 2 ? null : (artist: best.$2, track: best.$3);
 }
 
 /// Plays any media item from the start.
@@ -417,54 +532,6 @@ class MixTile extends ConsumerWidget {
   }
 }
 
-class _ShelfFor extends ConsumerWidget {
-  const _ShelfFor({required this.shelf});
-  final Shelf shelf;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.read(servicesProvider);
-    final tracks = [
-      for (final i in shelf.items)
-        if (i is TrackItem) i.track,
-    ];
-    return MediaShelf(
-      items: shelf.items,
-      onOpen: (i) {
-        if (i is TrackItem) {
-          unawaited(
-            s.player.playContext(
-              QueueContext(type: 'mix', id: shelf.key ?? shelf.title, title: shelf.title),
-              tracks,
-              startIndex: tracks.indexOf(i.track),
-            ),
-          );
-        } else {
-          context.openItem(i);
-        }
-      },
-    );
-  }
-}
-
-/// Coloured mood tiles; YouTube's colour darkened until text passes 4.5:1.
-class MoodShelf extends StatelessWidget {
-  const MoodShelf({required this.moods, super.key});
-  final List<MoodCategory> moods;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    return ShelfRow(
-      height: 64,
-      padding: EdgeInsets.symmetric(horizontal: g),
-      spacing: Space.s,
-      itemCount: moods.length,
-      itemBuilder: (_, i) => MoodTile(mood: moods[i]),
-    );
-  }
-}
-
 class MoodTile extends StatelessWidget {
   const MoodTile({required this.mood, this.width = 168, super.key});
   final MoodCategory mood;
@@ -524,13 +591,93 @@ class MoodTile extends StatelessWidget {
   }
 }
 
-/// Exposed for tests: the feed sections Home shows, in order.
-List<String> homeSectionOrder(HomeFeed f, {required bool hasPick, required bool hasHistory, required bool mixes, required bool charts}) => [
-  if (hasPick || mixes) 'For you',
-  if (f.quickPicks.isNotEmpty) 'Quick picks',
-  if (hasHistory) 'Jump back in',
-  if (charts && f.global.isNotEmpty) 'Trending globally',
-  if (f.newReleases.isNotEmpty) 'Trending albums',
-  if (charts && f.regional.isNotEmpty) 'Top in region',
-  if (f.moods.isNotEmpty) 'Moods & genres',
-];
+/// Counts a tap inside a Home section as using it, for the learned order,
+/// and notes when the section first showed up. Stored on this device only.
+class _Tracked extends ConsumerStatefulWidget {
+  const _Tracked({required this.id, required this.child});
+  final String id;
+  final Widget child;
+
+  @override
+  ConsumerState<_Tracked> createState() => _TrackedState();
+}
+
+class _TrackedState extends ConsumerState<_Tracked> {
+  Offset? _down;
+  DateTime? _at;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final u = ref.read(homeUsageProvider).value;
+      if (u != null && !u.firstSeen.containsKey(widget.id)) {
+        unawaited(_HomeUsageStore.update(ref, (x) => x.seen([widget.id], DateTime.now().millisecondsSinceEpoch)));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (e) {
+      _down = e.position;
+      _at = DateTime.now();
+    },
+    onPointerUp: (e) {
+      final d = _down;
+      final at = _at;
+      _down = null;
+      if (d == null || at == null) return;
+      // A tap, not a scroll or a long press.
+      if ((e.position - d).distance < 12 && DateTime.now().difference(at) < const Duration(milliseconds: 500)) {
+        unawaited(_HomeUsageStore.update(ref, (x) => x.recorded(widget.id, DateTime.now().millisecondsSinceEpoch)));
+      }
+    },
+    child: widget.child,
+  );
+}
+
+/// Keeps the latest usage in memory and writes it through. The order on
+/// screen only changes the next time Home is built, so nothing jumps while
+/// you're looking at it.
+abstract final class _HomeUsageStore {
+  static HomeUsage? _latest;
+
+  static Future<void> update(WidgetRef ref, HomeUsage Function(HomeUsage) change) async {
+    final s = ref.read(servicesProvider);
+    _latest = change(_latest ?? ref.read(homeUsageProvider).value ?? const HomeUsage());
+    await s.db.kvSet('home_usage_v1', jsonEncode(_latest!.toJson()));
+  }
+}
+
+/// Sections you haven't used in a while, behind one button at the end.
+class _MoreSections extends StatefulWidget {
+  const _MoreSections({required this.children});
+  final List<Widget> children;
+
+  @override
+  State<_MoreSections> createState() => _MoreSectionsState();
+}
+
+class _MoreSectionsState extends State<_MoreSections> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_open) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widget.children);
+    final n = widget.children.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.xl),
+      child: Center(
+        child: YButton(
+          label: 'Show $n more ${n == 1 ? 'section' : 'sections'}',
+          kind: YButtonKind.tertiary,
+          compact: true,
+          onPressed: () => setState(() => _open = true),
+        ),
+      ),
+    );
+  }
+}

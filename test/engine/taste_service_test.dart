@@ -42,4 +42,20 @@ void main() {
     now = now.add(const Duration(minutes: 11));
     expect((await svc.profile()).trackScore('yt:a'), 3);
   });
+
+  test('"Not interested" keeps a song, or every song by an artist, out of picks', () async {
+    final svc = TasteService(db: db, library: library, clock: () => now);
+    await svc.notInterested(a);
+    await svc.notInterestedInArtist('other');
+    const c = Track(id: 'yt:c', title: 'C', artists: [ArtistRef('Third')]);
+    const d = Track(id: 'yt:d', title: 'D', artists: [ArtistRef('Third'), ArtistRef('Other')]);
+    final p = await svc.profile();
+    expect(p.hides(a), isTrue);
+    expect(p.hides(b), isTrue, reason: 'artist names match whatever their case');
+    expect(p.hides(c), isFalse);
+    expect(p.hides(d), isTrue, reason: 'a featured artist counts too');
+    // It outlives the service: a fresh one reads it back.
+    final again = await TasteService(db: db, library: library, clock: () => now).profile();
+    expect(again.hides(a), isTrue);
+  });
 }

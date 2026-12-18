@@ -202,8 +202,11 @@ class PlayButton extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({required this.title, this.onSeeAll, this.top = Space.x3, this.trailing, this.eyebrow, this.icon, super.key});
+  const SectionHeader({required this.title, this.onSeeAll, this.top = Space.x3, this.trailing, this.eyebrow, this.icon, this.subtitle, super.key});
   final String title;
+
+  /// One line under the title saying why the section is there.
+  final String? subtitle;
   final VoidCallback? onSeeAll;
   final double top;
   final Widget? trailing;
@@ -240,7 +243,22 @@ class SectionHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: eyebrow == null
+              child: subtitle != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        titleText,
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.subhead.copyWith(color: c.text2),
+                        ),
+                      ],
+                    )
+                  : eyebrow == null
                   ? titleText
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,9 +1056,10 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
           );
     // The page's own Material: ink (cards, press highlights) paints inside the
     // page and hides with it. Without it, ink lands on the shell's Material
-    // and stays on screen when another page covers this one.
+    // and stays on screen when another page covers this one. It is opaque,
+    // so the page underneath never shows through while this one slides in.
     return Material(
-      type: MaterialType.transparency,
+      color: c.bg,
       child: Stack(
         children: [
           if (widget.background case final bg?)

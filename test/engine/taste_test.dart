@@ -136,4 +136,10 @@ void main() {
       }
     });
   });
+
+  test('rankTracks leaves out what you said you are not interested in', () {
+    final p = TasteProfile.empty.hiding(tracks: {'b'}, artists: {'gone'});
+    final cands = [_t('a', 'A'), _t('b', 'B'), _t('c', 'Gone')];
+    expect(rankTracks(cands, p).map((t) => t.id), ['a']);
+  });
 }

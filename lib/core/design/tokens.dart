@@ -37,6 +37,11 @@ abstract final class Layout {
   static const double tabBarHeight = 64;
   static const double miniPlayerHeight = 64;
 
+  /// Largest text scale inside the fixed-height bars (mini player, tab
+  /// bar). Bigger system text sizes still apply everywhere else; these bars
+  /// stop growing here so nothing overflows or gets cut off, as iOS does.
+  static const double barMaxTextScale = 1.3;
+
   /// Floating glass tab bar (compact): height and gap above the screen edge.
   static const double navHeight = 66;
   static const double navBottom = 22;

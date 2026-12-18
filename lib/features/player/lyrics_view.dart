@@ -20,7 +20,7 @@ import '../common/toast.dart';
 import 'controls.dart';
 
 /// Synced/plain lyrics (spec 03 §9.3): big bold lines, the current one
-/// filling with colour as it is sung and held near the top, the rest dimmed
+/// lit with a soft glow and held near the top, the rest dimmed
 /// by distance. Moving on to the next line springs the list with a small
 /// stagger. Tap a line to jump there; manual scrolling pauses follow for
 /// 4 s ("Back to now").
@@ -150,7 +150,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
           );
         }
         final pos = ref.watch(nowPositionProvider).value?.$1 ?? Duration.zero;
-        final now = ref.watch(nowPlayingProvider);
         final posMs = pos.inMilliseconds;
         final idx = activeLineIndex(l.lines, posMs);
         if (idx != _active) {
@@ -159,7 +158,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
           // Next line in order glides; a seek or a jump scrolls.
           WidgetsBinding.instance.addPostFrameCallback((_) => _follow(idx, glide: idx == prev + 1));
         }
-        final endOfSong = now.duration.inMilliseconds;
         return Stack(
           children: [
             Column(
@@ -184,9 +182,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                               active: active,
                               distance: idx < 0 ? i + 1 : (i - idx).abs(),
                               past: i < idx,
-                              progress: active ? lineProgress(l.lines, i, posMs, endOfSong) : (i < idx ? 1 : 0),
-                              msLeft: active ? lineMsLeft(l.lines, i, posMs, endOfSong) : 0,
-                              playing: now.playing,
                               shift: _shift,
                               shiftGen: _shiftGen,
                               delay: glideDelay(i, _shiftFrom),
@@ -228,28 +223,6 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
   }
 }
 
-/// When line [i] ends: the next line's start, or a few seconds after the
-/// last one (capped at the song's end when known).
-int lineEndMs(List<LyricLine> lines, int i, int songMs) {
-  if (i + 1 < lines.length) return lines[i + 1].startMs;
-  final guess = lines[i].startMs + 5000;
-  return songMs > lines[i].startMs ? (songMs < guess ? songMs : guess) : guess;
-}
-
-/// How far through line [i] the song is, 0 to 1 (pure, unit-tested).
-double lineProgress(List<LyricLine> lines, int i, int posMs, int songMs) {
-  final start = lines[i].startMs;
-  final span = lineEndMs(lines, i, songMs) - start;
-  if (span <= 0) return 1;
-  return ((posMs - start) / span).clamp(0.0, 1.0);
-}
-
-/// Time left on line [i] at [posMs].
-int lineMsLeft(List<LyricLine> lines, int i, int posMs, int songMs) {
-  final left = lineEndMs(lines, i, songMs) - posMs;
-  return left < 0 ? 0 : left;
-}
-
 /// How long line [i] waits before following a glide that started at line
 /// [from]: lines above move at once, the line before the new one first, and
 /// each line below 55 ms after the one above it (capped).
@@ -258,8 +231,7 @@ Duration glideDelay(int i, int from) {
   return Duration(milliseconds: steps * 55);
 }
 
-/// One lyric line. The current line fills with colour left to right as it
-/// is sung; the rest dim with distance. When the list moves on, each line
+/// One lyric line. The current line glows; the rest dim with distance. When the list moves on, each line
 /// springs from where it was, a beat after the one above.
 class _LyricLine extends StatefulWidget {
   const _LyricLine({
@@ -269,9 +241,6 @@ class _LyricLine extends StatefulWidget {
     required this.active,
     required this.distance,
     required this.past,
-    required this.progress,
-    required this.msLeft,
-    required this.playing,
     required this.shift,
     required this.shiftGen,
     required this.delay,
@@ -283,9 +252,6 @@ class _LyricLine extends StatefulWidget {
   final bool active;
   final int distance;
   final bool past;
-  final double progress;
-  final int msLeft;
-  final bool playing;
   final double shift;
   final int shiftGen;
   final Duration delay;
@@ -295,19 +261,12 @@ class _LyricLine extends StatefulWidget {
   State<_LyricLine> createState() => _LyricLineState();
 }
 
-class _LyricLineState extends State<_LyricLine> with TickerProviderStateMixin {
+class _LyricLineState extends State<_LyricLine> with SingleTickerProviderStateMixin {
   static const _glide = Duration(milliseconds: 680);
   bool _hover = false;
-  late final AnimationController _sweep = AnimationController(vsync: this, value: widget.progress);
   late final AnimationController _move = AnimationController(vsync: this, value: 1, duration: _glide);
   Curve _moveCurve = YCurves.spring;
   double _from = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncSweep(force: true);
-  }
 
   @override
   void didUpdateWidget(_LyricLine old) {
@@ -321,32 +280,10 @@ class _LyricLineState extends State<_LyricLine> with TickerProviderStateMixin {
         ..value = 0;
       _move.forward();
     }
-    _syncSweep(force: widget.active != old.active || widget.playing != old.playing);
-  }
-
-  void _syncSweep({bool force = false}) {
-    if (!widget.active) {
-      _sweep
-        ..stop()
-        ..value = widget.progress;
-      return;
-    }
-    final drift = (_sweep.value - widget.progress).abs();
-    if (!widget.playing) {
-      _sweep
-        ..stop()
-        ..value = widget.progress;
-      return;
-    }
-    if (force || drift > 0.04 || !_sweep.isAnimating) {
-      _sweep.value = widget.progress;
-      if (widget.msLeft > 0) _sweep.animateTo(1, duration: Duration(milliseconds: widget.msLeft));
-    }
   }
 
   @override
   void dispose() {
-    _sweep.dispose();
     _move.dispose();
     super.dispose();
   }
@@ -386,12 +323,11 @@ class _LyricLineState extends State<_LyricLine> with TickerProviderStateMixin {
                   duration: dur,
                   curve: Curves.easeOutCubic,
                   child: ExcludeSemantics(
-                    child: _SweepText(
+                    child: GlowLine(
                       text: instrumental ? '•  •  •' : widget.text,
                       style: widget.style,
                       color: t.text1,
-                      sweep: _sweep,
-                      active: active,
+                      glowing: active,
                     ),
                   ),
                 ),
@@ -404,102 +340,31 @@ class _LyricLineState extends State<_LyricLine> with TickerProviderStateMixin {
   }
 }
 
-/// Text painted twice: dim, then bright up to [sweep] of the way through
-/// its wrapped lines, so a long line fills row by row as it is sung.
-class _SweepText extends StatefulWidget {
-  const _SweepText({required this.text, required this.style, required this.color, required this.sweep, required this.active});
+/// A lyric line in full colour; the current one carries a soft glow that
+/// fades in as it becomes current and out as the song moves on.
+class GlowLine extends StatelessWidget {
+  const GlowLine({required this.text, required this.style, required this.color, required this.glowing, super.key});
   final String text;
   final TextStyle style;
   final Color color;
-  final Animation<double> sweep;
-  final bool active;
-
-  @override
-  State<_SweepText> createState() => _SweepTextState();
-}
-
-class _SweepTextState extends State<_SweepText> {
-  TextPainter? _dim;
-  TextPainter? _bright;
-  List<LineMetrics> _rows = const [];
-  Object? _key;
-
-  @override
-  void dispose() {
-    _dim?.dispose();
-    _bright?.dispose();
-    super.dispose();
-  }
-
-  TextPainter _painter(Color color, TextScaler scaler, double width) => TextPainter(
-    text: TextSpan(
-      text: widget.text,
-      style: widget.style.copyWith(color: color),
-    ),
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-  )..layout(maxWidth: width);
+  final bool glowing;
 
   @override
   Widget build(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (_, box) {
-        final key = (widget.text, widget.style, widget.color, scaler, box.maxWidth);
-        if (key != _key) {
-          _key = key;
-          _dim?.dispose();
-          _bright?.dispose();
-          _dim = _painter(widget.color.withValues(alpha: 0.42), scaler, box.maxWidth);
-          _bright = _painter(widget.color, scaler, box.maxWidth);
-          _rows = _bright!.computeLineMetrics();
-        }
-        final dim = _dim!;
-        return CustomPaint(
-          size: dim.size,
-          painter: _SweepPainter(dim: dim, bright: _bright!, rows: _rows, sweep: widget.sweep, active: widget.active),
-        );
-      },
+    final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: glowing ? 1 : 0),
+      duration: dur,
+      curve: Curves.easeOutCubic,
+      builder: (_, g, _) => Text(
+        text,
+        style: style.copyWith(
+          color: color,
+          shadows: [Shadow(color: color.withValues(alpha: 0.38 * g), blurRadius: 16)],
+        ),
+      ),
     );
   }
-}
-
-class _SweepPainter extends CustomPainter {
-  _SweepPainter({required this.dim, required this.bright, required this.rows, required this.sweep, required this.active}) : super(repaint: sweep);
-  final TextPainter dim;
-  final TextPainter bright;
-  final List<LineMetrics> rows;
-  final Animation<double> sweep;
-  final bool active;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Lines that aren't being sung are drawn whole; the row dims them.
-    if (!active) {
-      bright.paint(canvas, Offset.zero);
-      return;
-    }
-    dim.paint(canvas, Offset.zero);
-    final total = rows.fold<double>(0, (a, m) => a + m.width);
-    var left = sweep.value * total;
-    if (left <= 0) return;
-    final clip = Path();
-    for (final m in rows) {
-      if (left <= 0) break;
-      final w = left < m.width ? left : m.width;
-      final top = m.baseline - m.ascent;
-      clip.addRect(Rect.fromLTWH(m.left - 2, top - 2, w + 2, m.height + 4));
-      left -= m.width;
-    }
-    canvas
-      ..save()
-      ..clipPath(clip);
-    bright.paint(canvas, Offset.zero);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_SweepPainter old) => old.dim != dim || old.bright != bright || old.active != active || old.sweep != sweep;
 }
 
 class _LyricsActions extends ConsumerWidget {

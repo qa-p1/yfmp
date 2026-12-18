@@ -157,6 +157,12 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track t, {Offset
       if (!t.isLocal) MenuAction('Start radio', YIcons.radio, () => s.player.startRadio(t)),
       if (!t.isLocal) MenuAction('Share link', YIcons.share, () => copyShareLink(t.id)),
       MenuAction('Track info', YIcons.info, () => showTrackInfo(context, t)),
+      if (!t.isLocal)
+        MenuAction('Not interested', YIcons.notInterested, () async {
+          await s.taste.notInterested(t);
+          ref.invalidate(mixesProvider);
+          showToast("You'll see less of this");
+        }),
       if (onRemoveFromPlaylist != null) MenuAction('Remove from this playlist', YIcons.delete, onRemoveFromPlaylist, danger: true),
       if (t.isLocal) MenuAction('Remove from library', YIcons.delete, () => s.local.removeTrack(t), danger: true),
     ],
@@ -257,6 +263,11 @@ Future<void> showArtistMenu(BuildContext context, WidgetRef ref, ArtistSummary a
         if (page.topSongs.isNotEmpty) await s.player.startRadio(page.topSongs.first);
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(a.id)),
+      MenuAction('Not interested', YIcons.notInterested, () async {
+        await s.taste.notInterestedInArtist(a.name);
+        ref.invalidate(mixesProvider);
+        showToast("You'll see less of ${a.name}");
+      }),
     ],
   );
 }
@@ -319,7 +330,6 @@ Future<String?> promptText(BuildContext context, {required String title, String?
       title: title,
       content: TextField(
         controller: ctrl,
-        autofocus: true,
         maxLength: maxLength,
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.done,
@@ -349,7 +359,6 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
           ? null
           : TextField(
               controller: ctrl,
-              autofocus: true,
               decoration: InputDecoration(hintText: 'Type $typeToConfirm'),
             ),
       actions: [

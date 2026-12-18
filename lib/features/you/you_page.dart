@@ -52,7 +52,6 @@ class YouPage extends ConsumerWidget {
     return LargeTitlePage(
       background: const ArtGlow(),
       title: 'You',
-      actions: [YIconButton(icon: YIcons.settings, label: 'Settings', onPressed: () => context.openSettings())],
       slivers: [
         SliverToBoxAdapter(
           child: Gutter(

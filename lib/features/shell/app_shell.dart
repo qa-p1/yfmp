@@ -22,7 +22,6 @@ import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/full_player.dart';
 import '../player/mini_player.dart';
-import '../search/search_page.dart' show searchFocusRequests;
 import 'shortcuts.dart';
 
 const _labels = ['Home', 'Search', 'Library', 'You'];
@@ -56,11 +55,8 @@ class AppShell extends ConsumerWidget {
 
   void _go(int i) {
     shell.goBranch(i, initialLocation: i == shell.currentIndex);
-    if (i == 1) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => searchFocusRequests.value++);
-    } else {
-      appShortcutsFocus.requestFocus();
-    }
+    // The keyboard never opens by itself; the search field waits for a tap.
+    if (i != 1) appShortcutsFocus.requestFocus();
   }
 
   @override
@@ -217,68 +213,66 @@ class FloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final on = c.isDark ? const Color(0xFFFFFFFF) : c.text1;
-    return Glass(
-      radius: Layout.navHeight / 2,
-      child: SizedBox(
-        height: Layout.navHeight,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final cell = (box.maxWidth - 12) / 4;
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 550),
-                  curve: YCurves.spring,
-                  top: 6,
-                  bottom: 6,
-                  left: 6 + cell * index,
-                  width: cell,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
-                      borderRadius: BorderRadius.circular(27),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: Layout.barMaxTextScale,
+      child: Glass(
+        radius: Layout.navHeight / 2,
+        child: SizedBox(
+          height: Layout.navHeight,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final cell = (box.maxWidth - 12) / 4;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 550),
+                    curve: YCurves.spring,
+                    top: 6,
+                    bottom: 6,
+                    left: 6 + cell * index,
+                    width: cell,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
+                        borderRadius: BorderRadius.circular(27),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < 4; i++)
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: i == index,
-                            label: _labels[i],
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                if (i != index) unawaited(HapticFeedback.selectionClick());
-                                onSelect(i);
-                              },
-                              child: ExcludeSemantics(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(i == index ? _active[i] : _icons[i], size: 22, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _labels[i],
-                                      maxLines: 1,
-                                      style: TypeScale.micro.copyWith(fontWeight: FontWeight.w700, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                    ),
-                                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: i == index,
+                              label: _labels[i],
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  if (i != index) unawaited(HapticFeedback.selectionClick());
+                                  onSelect(i);
+                                },
+                                // Icons only; the name stays for screen
+                                // readers and shows on long press.
+                                child: Tooltip(
+                                  message: _labels[i],
+                                  excludeFromSemantics: true,
+                                  child: Center(
+                                    child: Icon(i == index ? _active[i] : _icons[i], size: 26, color: i == index ? on : on.withValues(alpha: 0.62)),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -521,7 +515,6 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFilter},
                     child: TextField(
                       controller: _filter,
-                      autofocus: true,
                       onChanged: (_) => setState(() {}),
                       style: TypeScale.callout.copyWith(color: c.text1),
                       decoration: InputDecoration(

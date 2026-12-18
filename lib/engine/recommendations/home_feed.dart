@@ -85,7 +85,7 @@ class HomeService {
 
   /// Fetches every section in parallel; a section that fails keeps its
   /// cached value so Home never empties on a partial failure.
-  Future<HomeFeed> refresh(String region, {List<Track> recent = const []}) async {
+  Future<HomeFeed> refresh(String region, {List<Track> recent = const [], List<String> seedArtistIds = const []}) async {
     final old = await cached() ?? const HomeFeed();
     Future<T> safe<T>(Future<T> f, T fallback) => f.catchError((Object e) {
       Log.i('home', 'section failed: $e');
@@ -101,7 +101,9 @@ class HomeService {
     final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
     final seeds = [...recent.where((t) => t.videoId != null)]..sort((x, y) => profile.scoreOf(y).compareTo(profile.scoreOf(x)));
     final seed = seeds.firstOrNull;
-    final quickF = seed == null ? Future.syncValue(<Track>[]) : safe(yt.related(seed.videoId!), old.quickPicks);
+    // Nothing played yet: start from the artists you follow or picked, a
+    // different three each day, so Quick picks isn't empty on day one.
+    final quickF = seed != null ? safe(yt.related(seed.videoId!), old.quickPicks) : _fromArtists(seedArtistIds, safe);
     final shelves = await homeF;
     final global = await globalF;
     final regional = await regionF;
@@ -145,6 +147,29 @@ class HomeService {
     );
     if (!feed.isEmpty) await cache.putPage(_key, jsonEncode(feed.toJson()), const Duration(minutes: 30));
     return feed;
+  }
+
+  Future<List<Track>> _fromArtists(List<String> ids, Future<T> Function<T>(Future<T>, T) safe) async {
+    if (ids.isEmpty) return const [];
+    final day = DateTime.now().day;
+    final pick = [for (var i = 0; i < ids.length && i < 3; i++) ids[(day * 3 + i) % ids.length]];
+    final pages = await Future.wait([
+      for (final id in pick) safe<ArtistPage?>(yt.artist(id.startsWith('yt:') ? id.substring(3) : id), null),
+    ]);
+    final tops = [
+      for (final p in pages)
+        if (p != null) ...p.topSongs.take(4),
+    ];
+    final first = tops.where((t) => t.videoId != null).firstOrNull;
+    if (first == null) return tops;
+    final related = await safe(yt.related(first.videoId!), const <Track>[]);
+    // Their own songs and songs like them, interleaved.
+    final out = <Track>[];
+    for (var i = 0; i < tops.length || i < related.length; i++) {
+      if (i < tops.length) out.add(tops[i]);
+      if (i < related.length) out.add(related[i]);
+    }
+    return out;
   }
 
   /// Distinct artists of chart songs, most frequent first (charts don't

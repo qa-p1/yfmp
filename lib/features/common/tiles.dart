@@ -436,8 +436,8 @@ class CollectionHeader extends ConsumerWidget {
     final wide = w >= Layout.compactMax;
     final g = Layout.gutter(w);
     ref.watch(settingsTickProvider);
-    final tintOn = ref.read(servicesProvider).settings.get(Settings.coverTint);
-    final palette = artUrl == null || !tintOn ? null : ref.watch(paletteProvider(artUrl!)).value;
+    final tintOn = artUrl != null && ref.read(servicesProvider).settings.get(Settings.coverTint);
+    final palette = tintOn ? ref.watch(paletteProvider(artUrl!)).value : null;
     final t = Tint.from(palette, c);
     final glow = glowColors ?? (artUrl == null ? null : ref.watch(coverGlowProvider(artUrl!)));
     final artSize = collectionArtSize(w);
@@ -506,26 +506,31 @@ class CollectionHeader extends ConsumerWidget {
         // The cover's own colours glow behind it (an image, not a gradient:
         // Impeller bands alpha fades).
         Positioned(left: 0, right: 0, top: 0, child: ArtGlow(height: 520, colors: glow)),
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(g, 60, g, Space.xl),
-            child: wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      artWidget,
-                      const SizedBox(width: Space.xxl),
-                      Expanded(child: text),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      artWidget,
-                      const SizedBox(height: Space.xl),
-                      text,
-                    ],
-                  ),
+        // Full width: a Stack gives its child loose constraints, and without
+        // this the column shrank to its widest child and sat left of centre.
+        SizedBox(
+          width: double.infinity,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(g, 60, g, Space.xl),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        artWidget,
+                        const SizedBox(width: Space.xxl),
+                        Expanded(child: text),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        artWidget,
+                        const SizedBox(height: Space.xl),
+                        text,
+                      ],
+                    ),
+            ),
           ),
         ),
       ],

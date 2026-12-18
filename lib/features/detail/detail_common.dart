@@ -460,7 +460,6 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
               bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeSearch},
               child: TextField(
                 controller: _query,
-                autofocus: true,
                 onChanged: (_) => setState(() {}),
                 style: TypeScale.callout.copyWith(color: c.text1),
                 decoration: InputDecoration(
