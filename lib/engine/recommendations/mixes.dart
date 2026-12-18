@@ -178,16 +178,23 @@ class MixesBuilder {
 
   /// Before 20 counted plays: "Picked for you" from onboarding artists.
   Future<void> _seeded(String day) async {
-    final seeds = await library.tasteSeeds();
-    final picked = <Track>[];
-    for (final s in seeds.take(6)) {
-      try {
-        final page = await yt.artist(s.artistId.substring(3));
-        picked.addAll(page.topSongs.take(6));
-      } on Object catch (e) {
-        Log.i('mixes', 'seed artist failed: $e');
-      }
-    }
+    // Every artist you picked gets a turn, not just the first six: up to 12
+    // a day (a different 12 each day when you picked more), fewer songs
+    // each the more artists there are.
+    final seeds = (await library.tasteSeeds()).toList()..shuffle(Random(day.hashCode));
+    final chosen = seeds.take(12).toList();
+    final each = chosen.isEmpty ? 0 : (36 / chosen.length).ceil().clamp(3, 8);
+    final pages = await Future.wait([
+      for (final s in chosen)
+        yt.artist(s.artistId.substring(3)).then<ArtistPage?>((p) => p).catchError((Object e) {
+          Log.i('mixes', 'seed artist failed: $e');
+          return null;
+        }),
+    ]);
+    final picked = <Track>[
+      for (final p in pages)
+        if (p != null) ...p.topSongs.take(each),
+    ];
     if (picked.isNotEmpty) {
       await _save('seeded', 'Picked for you', 'From artists you chose', (picked..shuffle(Random(day.hashCode))).take(50).toList(), day);
     }

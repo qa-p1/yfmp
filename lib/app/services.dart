@@ -32,6 +32,7 @@ import '../engine/platform/widgets/widget_writer.dart';
 import '../engine/recommendations/home_feed.dart';
 import '../engine/recommendations/mixes.dart';
 import '../engine/recommendations/palette.dart';
+import '../engine/recommendations/personal_home.dart';
 import '../engine/recommendations/taste_service.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/secure_store.dart';
@@ -82,6 +83,7 @@ class AppServices {
     required this.downloads,
     required this.local,
     required this.mixes,
+    required this.personal,
     required this.taste,
     required this.home,
     required this.palettes,
@@ -113,6 +115,7 @@ class AppServices {
   final DownloadManager downloads;
   final LocalLibrary local;
   final MixesBuilder mixes;
+  final PersonalHomeService personal;
   final TasteService taste;
   final HomeService home;
   final PaletteService palettes;
@@ -209,6 +212,7 @@ class AppServices {
       downloads: downloads,
       local: local,
       mixes: MixesBuilder(db: db, library: library, yt: yt),
+      personal: PersonalHomeService(db: db, library: library, yt: yt, taste: taste),
       taste: taste,
       home: HomeService(yt, cache, taste: taste),
       palettes: PaletteService(cache),

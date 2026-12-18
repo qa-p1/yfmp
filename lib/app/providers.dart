@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/src/providers/future_provider.dart';
@@ -12,7 +13,9 @@ import '../engine/audio/playback_state.dart';
 import '../engine/insights/insights.dart';
 import '../engine/models.dart';
 import '../engine/recommendations/home_feed.dart';
+import '../engine/recommendations/home_order.dart';
 import '../engine/recommendations/mixes.dart';
+import '../engine/recommendations/personal_home.dart';
 import '../engine/recommendations/palette.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/sync_engine.dart';
@@ -100,7 +103,10 @@ class HomeController extends AsyncNotifier<HomeFeed> {
   Future<HomeFeed> _fetch() async {
     final s = ref.read(servicesProvider);
     final recent = await s.library.watchRecentTracks(limit: 5).first;
-    return s.home.refresh(s.region, recent: recent);
+    final followed = await s.library.watchFollowedArtists().first;
+    final seeds = await s.library.tasteSeeds();
+    final artists = {for (final a in followed) a.id, for (final x in seeds) x.artistId}.toList();
+    return s.home.refresh(s.region, recent: recent, seedArtistIds: artists);
   }
 
   /// Refreshes in place; on failure the previous feed stays on screen.
@@ -124,6 +130,21 @@ final mixesProvider = FutureProvider<List<Mix>>((ref) async {
     for (final m in mixes)
       if (m.tracks.where((t) => !taste.hides(t)).toList() case final kept when kept.isNotEmpty) Mix(id: m.id, title: m.title, subtitle: m.subtitle, tracks: kept),
   ];
+});
+
+/// Home's personal sections: new from your artists, Because you play,
+/// Artists you might like. Built once a day.
+final personalHomeProvider = FutureProvider<PersonalHome>((ref) => ref.watch(servicesProvider).personal.load());
+
+/// How you use Home, for its learned order (this device only).
+final homeUsageProvider = FutureProvider<HomeUsage>((ref) async {
+  final raw = await ref.watch(servicesProvider).db.kvGet('home_usage_v1');
+  if (raw == null) return const HomeUsage();
+  try {
+    return HomeUsage.fromJson((jsonDecode(raw) as Map).cast()).pruned(DateTime.now().millisecondsSinceEpoch);
+  } on Object {
+    return const HomeUsage();
+  }
 });
 
 final todaysPicksProvider = FutureProvider<List<TodaysPick>>((ref) async {
