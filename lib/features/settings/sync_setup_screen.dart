@@ -617,7 +617,13 @@ class PairCodeCard extends ConsumerWidget {
       future: ref.read(servicesProvider).sync.pairCode(),
       builder: (context, snap) {
         final code = snap.data;
-        if (code == null) return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator()));
+        if (code == null)
+          return const SizedBox(
+            height: 240,
+            child: Center(
+              child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+            ),
+          );
         return Column(
           children: [
             Container(

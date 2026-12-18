@@ -12,6 +12,7 @@ import '../../core/errors/messages.dart';
 import '../../core/utils/links.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/pressable.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
@@ -221,20 +222,15 @@ class _Idle extends ConsumerWidget {
               child: SettingsGroup(
                 children: [
                   for (final h in history)
-                    ListTile(
-                      leading: Icon(switch (h.kind) {
+                    SettingsTile(
+                      icon: switch (h.kind) {
                         'album' => YIcons.library,
                         'artist' => YIcons.artist,
                         'playlist' => YIcons.addToPlaylist,
                         'track' => YIcons.note,
                         _ => YIcons.history,
-                      }, color: c.text2),
-                      title: Text(
-                        h.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TypeScale.body.copyWith(color: c.text1),
-                      ),
+                      },
+                      title: h.label,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -320,30 +316,20 @@ class _Typing extends ConsumerWidget {
       padding: EdgeInsets.symmetric(horizontal: g - Space.s),
       children: [
         if (link != null)
-          ListTile(
-            leading: Icon(YIcons.playCircle, color: c.accentText),
-            title: Text(switch (link) {
+          _SuggestionRow(
+            icon: YIcons.playCircle,
+            strong: true,
+            text: switch (link) {
               SongLink() => 'Play this song',
               AlbumLink() => 'Open album',
               ArtistLink() => 'Open artist',
               PlaylistLink() => 'Open playlist',
               PairLink() => 'Pair this device',
-            }, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-            subtitle: Text(
-              query,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TypeScale.subhead.copyWith(color: c.text2),
-            ),
+            },
+            detail: query,
             onTap: () => openLink(context, ref, link),
           ),
-        for (final q in suggestions.take(8))
-          ListTile(
-            leading: Icon(YIcons.search, color: c.text2),
-            title: Text(q, style: TypeScale.body.copyWith(color: c.text1)),
-            trailing: Icon(YIcons.chevronRight, color: c.text2, size: 18),
-            onTap: () => onQuery(q),
-          ),
+        for (final q in suggestions.take(8)) _SuggestionRow(text: q, onTap: () => onQuery(q)),
         if (mine.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.s, Space.l, Space.s, Space.xs),
@@ -523,7 +509,9 @@ class _ResultsState extends ConsumerState<_Results> {
           if (i >= items.length) {
             return const Padding(
               padding: EdgeInsets.all(Space.l),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+              ),
             );
           }
           return switch (items[i]) {
@@ -550,23 +538,46 @@ class _ItemRow extends ConsumerWidget {
       PlaylistItem(:final playlist) => (playlist.artworkUrl, playlist.subtitle ?? 'Playlist', false),
       TrackItem(:final track) => (track.artworkUrl, track.artistLine, false),
     };
-    return ListTile(
-      onTap: onTap,
-      onLongPress: () => showItemMenu(context, ref, item),
-      leading: ArtworkImage(url: art, size: Layout.rowArt, circle: circle),
-      title: Text(
-        item.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TypeScale.bodyStrong.copyWith(color: c.text1),
+    return Pressable(
+      scale: PressScale.card,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        onLongPress: () {
+          unawaited(HapticFeedback.lightImpact());
+          showItemMenu(context, ref, item);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s - 2),
+          child: Row(
+            children: [
+              ArtworkImage(url: art, size: Layout.rowArt, circle: circle),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.subhead.copyWith(color: c.text2),
+                    ),
+                  ],
+                ),
+              ),
+              YIconButton(icon: YIcons.more, label: 'More', size: 20, color: c.text2, onPressed: () => showItemMenu(context, ref, item)),
+            ],
+          ),
+        ),
       ),
-      subtitle: Text(
-        sub,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TypeScale.subhead.copyWith(color: c.text2),
-      ),
-      trailing: YIconButton(icon: YIcons.more, label: 'More', color: c.text2, onPressed: () => showItemMenu(context, ref, item)),
     );
   }
 }
@@ -620,6 +631,61 @@ class _TopResult extends ConsumerWidget {
               ),
               PlayButton(playing: false, size: 52, onPressed: () => playItem(ref, item)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of the type-ahead: a search suggestion or a pasted link.
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({required this.text, required this.onTap, this.icon = YIcons.search, this.detail, this.strong = false});
+  final String text;
+  final String? detail;
+  final IconData icon;
+  final bool strong;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      scale: PressScale.card,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.s),
+            child: Row(
+              children: [
+                SizedBox(width: 24, child: Icon(icon, size: 20, color: strong ? c.accentText : c.text2)),
+                const SizedBox(width: Space.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (strong ? TypeScale.bodyStrong : TypeScale.body).copyWith(color: c.text1),
+                      ),
+                      if (detail != null)
+                        Text(
+                          detail!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.subhead.copyWith(color: c.text2),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
