@@ -116,7 +116,15 @@ class HomeController extends AsyncNotifier<HomeFeed> {
 
 final homeProvider = AsyncNotifierProvider<HomeController, HomeFeed>(HomeController.new);
 
-final mixesProvider = FutureProvider<List<Mix>>((ref) => ref.watch(servicesProvider).mixes.load());
+final mixesProvider = FutureProvider<List<Mix>>((ref) async {
+  final s = ref.watch(servicesProvider);
+  final mixes = await s.mixes.load();
+  final taste = await s.taste.profile();
+  return [
+    for (final m in mixes)
+      if (m.tracks.where((t) => !taste.hides(t)).toList() case final kept when kept.isNotEmpty) Mix(id: m.id, title: m.title, subtitle: m.subtitle, tracks: kept),
+  ];
+});
 
 final todaysPickProvider = FutureProvider<TodaysPick?>((ref) async {
   final s = ref.watch(servicesProvider);

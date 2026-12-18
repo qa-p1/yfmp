@@ -15,7 +15,7 @@ class Listen {
 /// finishes, quick skips and likes. Every play fades with a 60-day
 /// half-life, so what you play now matters more than last year.
 class TasteProfile {
-  TasteProfile._(this._track, this._artist, this._lastPlayed, this._now);
+  TasteProfile._(this._track, this._artist, this._lastPlayed, this._now, [this._hiddenTracks = const {}, this._hiddenArtists = const {}]);
 
   static final empty = TasteProfile._(const {}, const {}, const {}, 0);
 
@@ -32,6 +32,15 @@ class TasteProfile {
   final Map<String, double> _artist;
   final Map<String, int> _lastPlayed;
   final int _now;
+  final Set<String> _hiddenTracks;
+  final Set<String> _hiddenArtists;
+
+  /// The same profile, also leaving out songs and artists marked "Not
+  /// interested" (artist names in any case).
+  TasteProfile hiding({Set<String> tracks = const {}, Set<String> artists = const {}}) => TasteProfile._(_track, _artist, _lastPlayed, _now, tracks, {for (final a in artists) a.trim().toLowerCase()});
+
+  /// True for a song, or a song by any artist, marked "Not interested".
+  bool hides(Track t) => _hiddenTracks.contains(t.id) || t.artists.any((a) => _hiddenArtists.contains(a.name.trim().toLowerCase()));
 
   factory TasteProfile.build({required Iterable<Listen> listens, required Set<String> liked, required Map<String, Track> tracks, required DateTime now}) {
     final nowMs = now.millisecondsSinceEpoch;
@@ -90,7 +99,7 @@ List<Track> rankTracks(List<Track> candidates, TasteProfile taste, {int spacing 
   final seen = <String>{};
   final scored = <(Track, double)>[];
   for (final (i, t) in candidates.indexed) {
-    if (!seen.add(t.id)) continue;
+    if (!seen.add(t.id) || taste.hides(t)) continue;
     if (skipPlayedWithin != null && taste.playedWithin(t.id, skipPlayedWithin)) continue;
     // Prior falls from 1 to about 0.2 down a list of 30; a liked song (3)
     // or a song skipped twice (-2) outweighs its position.
