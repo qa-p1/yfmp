@@ -53,6 +53,7 @@ extension NavX on BuildContext {
   void openMix(String id) => _push('mix/${Uri.encodeComponent(id)}');
   void openMood(MoodCategory m) => _r.push('/$_branch/mood', extra: m);
   void openSmart(String id) => _push('smart/$id');
+  void openChart(String id) => _push('chart/$id');
   void openSettings([String? section]) => _r.go(section == null ? '/you/settings' : '/you/settings/$section');
   void openPlayer() {
     if (!currentPath.startsWith('/player')) _r.push('/player');

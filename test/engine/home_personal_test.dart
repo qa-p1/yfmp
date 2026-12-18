@@ -46,10 +46,13 @@ void main() {
     });
 
     test('sections you play from move up, Quick picks stays first', () {
-      final usage = HomeUsage(uses: {
-        'forgotten': [now - day, now - 2 * day, now - 3 * day],
-        'new': [now - day],
-      }, firstSeen: {for (final s in all) s: now - 30 * day});
+      final usage = HomeUsage(
+        uses: {
+          'forgotten': [now - day, now - 2 * day, now - 3 * day],
+          'new': [now - day],
+        },
+        firstSeen: {for (final s in all) s: now - 30 * day},
+      );
       final o = orderHomeSections(all, usage, nowMs: now);
       expect(o.visible.first, 'quick');
       expect(o.visible.indexOf('forgotten'), 1);
@@ -57,7 +60,12 @@ void main() {
     });
 
     test('a section untouched for three weeks is tucked away, Quick picks and Jump back in never are', () {
-      final usage = HomeUsage(uses: {'new': [now - day]}, firstSeen: {for (final s in all) s: now - 30 * day});
+      final usage = HomeUsage(
+        uses: {
+          'new': [now - day],
+        },
+        firstSeen: {for (final s in all) s: now - 30 * day},
+      );
       final o = orderHomeSections(all, usage, nowMs: now);
       expect(o.hidden, containsAll(['because', 'artists', 'forgotten']));
       expect(o.visible, containsAll(['quick', 'jump', 'new']));
@@ -69,7 +77,12 @@ void main() {
     });
 
     test('usage survives a round trip and forgets taps older than 60 days', () {
-      final u = HomeUsage(uses: {'new': [now - 70 * day, now - day]}, firstSeen: {'new': now - 80 * day}).recorded('jump', now).seen(['new', 'jump'], now);
+      final u = HomeUsage(
+        uses: {
+          'new': [now - 70 * day, now - day],
+        },
+        firstSeen: {'new': now - 80 * day},
+      ).recorded('jump', now).seen(['new', 'jump'], now);
       final back = HomeUsage.fromJson(u.toJson()).pruned(now);
       expect(back.uses['new'], [now - day]);
       expect(back.uses['jump'], [now]);

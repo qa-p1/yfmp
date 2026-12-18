@@ -532,24 +532,6 @@ class MixTile extends ConsumerWidget {
   }
 }
 
-/// Coloured mood tiles; YouTube's colour darkened until text passes 4.5:1.
-class MoodShelf extends StatelessWidget {
-  const MoodShelf({required this.moods, super.key});
-  final List<MoodCategory> moods;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    return ShelfRow(
-      height: 64,
-      padding: EdgeInsets.symmetric(horizontal: g),
-      spacing: Space.s,
-      itemCount: moods.length,
-      itemBuilder: (_, i) => MoodTile(mood: moods[i]),
-    );
-  }
-}
-
 class MoodTile extends StatelessWidget {
   const MoodTile({required this.mood, this.width = 168, super.key});
   final MoodCategory mood;
