@@ -1,7 +1,7 @@
 name: LiveContainer source
 
 # Keeps apps.json on the `livecontainer` branch pointing at the newest
-# published iPhone build. Add this once in LiveContainer's Sources tab:
+# stable iPhone build (betas and drafts are skipped). Add this once in LiveContainer's Sources tab:
 # https://raw.githubusercontent.com/qa-p1/yfmp/livecontainer/apps.json
 on:
   release:
@@ -26,8 +26,8 @@ jobs:
         run: |
           mkdir -p work/ipa
           gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=30" > work/releases.json
-          url=$(jq -r '[.[] | select(.draft | not) | .assets[] | select(.name | endswith(".ipa"))][0].browser_download_url // empty' work/releases.json)
-          [ -n "$url" ] || { echo "No published iPhone build yet"; exit 0; }
+          url=$(jq -r '[.[] | select((.draft | not) and (.prerelease | not)) | .assets[] | select(.name | endswith(".ipa"))][0].browser_download_url // empty' work/releases.json)
+          [ -n "$url" ] || { echo "No stable iPhone build yet"; exit 0; }
           curl -fsSL "$url" -o work/app.ipa
           unzip -q -o work/app.ipa 'Payload/*.app/Info.plist' -d work/ipa
           python3 -I tool/livecontainer_source.py work/releases.json work/ipa/Payload/*.app/Info.plist work/apps.json
