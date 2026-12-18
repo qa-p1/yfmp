@@ -190,6 +190,7 @@ class MiniPlayer extends ConsumerWidget {
                         )
                       else if (np.remoteName == null && np.track != null)
                         CreditLine(
+                          underlined: true,
                           track: np.track!,
                           hideAlbum: true,
                           style: TypeScale.subhead.copyWith(color: c.text2),
@@ -303,6 +304,7 @@ class PlayerBar extends ConsumerWidget {
                                       ),
                                       if (np.remoteName == null && np.track != null)
                                         CreditLine(
+                                          underlined: true,
                                           track: np.track!,
                                           style: TypeScale.subhead.copyWith(color: c.text2),
                                           linkColor: c.text1,

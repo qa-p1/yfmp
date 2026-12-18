@@ -385,6 +385,7 @@ class _NowPlaying extends ConsumerWidget {
                               )
                             else
                               CreditLine(
+                                underlined: true,
                                 track: np.track!,
                                 style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
                                 linkColor: t.text1,
@@ -725,6 +726,7 @@ class _PanelNowPlaying extends ConsumerWidget {
           )
         else
           CreditLine(
+            underlined: true,
             track: np.track!,
             maxLines: 2,
             style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
@@ -749,6 +751,7 @@ class _PanelNowPlaying extends ConsumerWidget {
                       style: TypeScale.bodyStrong.copyWith(color: tint.text1),
                     ),
                     CreditLine(
+                      underlined: true,
                       track: next,
                       style: TypeScale.subhead.copyWith(color: tint.text2),
                       linkColor: tint.text1,

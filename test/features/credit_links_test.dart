@@ -15,7 +15,7 @@ List<TextSpan> _spans(WidgetTester t) {
 }
 
 void main() {
-  testWidgets('artist and album names are underlined so they read as links', (t) async {
+  testWidgets('in the players, artist and album names are underlined so they read as links', (t) async {
     const track = Track(
       id: 'yt:a',
       title: 'Song',
@@ -29,6 +29,7 @@ void main() {
           textDirection: TextDirection.ltr,
           child: CreditLine(
             track: track,
+            underlined: true,
             style: TextStyle(fontSize: 14, color: Color(0xFFAAAAAA)),
           ),
         ),
@@ -41,6 +42,21 @@ void main() {
     expect(underlined('Record'), isTrue);
     expect(underlined(', '), isFalse);
     expect(underlined(' · '), isFalse);
+  });
+
+  testWidgets('song rows keep names plain until a pointer is over them', (t) async {
+    await t.pumpWidget(
+      const ProviderScope(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: CreditLine(
+            track: Track(id: 'yt:a', title: 'Song', artists: [ArtistRef('Ana', 'yt:UC1')]),
+            style: TextStyle(fontSize: 14),
+          ),
+        ),
+      ),
+    );
+    expect(_spans(t).firstWhere((s) => s.text == 'Ana').style?.decoration, TextDecoration.none);
   });
 
   testWidgets('a tap beside the names belongs to the row, not the link', (t) async {

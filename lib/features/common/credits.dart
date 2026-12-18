@@ -37,7 +37,7 @@ Future<String?> resolveAlbumId(YouTubeMusic yt, String title, String? artist) as
 /// never a search screen. Taps on the names don't reach the row behind;
 /// only a tap on a name's own letters counts, anywhere else is the row's.
 class CreditLine extends ConsumerStatefulWidget {
-  const CreditLine({required this.track, required this.style, this.linkColor, this.hideAlbum = false, this.prefix, this.suffix, this.maxLines = 1, this.textAlign, super.key});
+  const CreditLine({required this.track, required this.style, this.linkColor, this.hideAlbum = false, this.prefix, this.suffix, this.maxLines = 1, this.textAlign, this.underlined = false, super.key});
 
   final Track track;
   final TextStyle style;
@@ -51,6 +51,10 @@ class CreditLine extends ConsumerStatefulWidget {
   final String? suffix;
   final int maxLines;
   final TextAlign? textAlign;
+
+  /// Always underline the names (the players), so they read as links.
+  /// Elsewhere, such as song rows, names underline only while hovered.
+  final bool underlined;
 
   @override
   ConsumerState<CreditLine> createState() => _CreditLineState();
@@ -106,8 +110,8 @@ class _CreditLineState extends ConsumerState<CreditLine> {
       _recognizers.add(r);
       final hovered = _hover == i;
       final color = hovered ? widget.linkColor ?? base.color : base.color;
-      // Always underlined, faintly, so a name reads as something to tap;
-      // the line firms up under a pointer.
+      // In the players, always underlined, faintly, so a name reads as
+      // something to tap; elsewhere only under a pointer.
       return TextSpan(
         text: label,
         recognizer: r,
@@ -116,7 +120,7 @@ class _CreditLineState extends ConsumerState<CreditLine> {
         onExit: (_) => setState(() => _hover = null),
         style: base.copyWith(
           color: color,
-          decoration: TextDecoration.underline,
+          decoration: widget.underlined || hovered ? TextDecoration.underline : TextDecoration.none,
           decorationColor: color?.withValues(alpha: hovered ? 1 : 0.45),
           decorationThickness: 1,
         ),
