@@ -3,6 +3,20 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.3.2-beta.1 - 2026-12-18
+
+- **A Home that's about you**: Your picks and mixes, Quick picks, Jump back in, New from your artists, Because you play an artist you like, Artists you might like and Forgotten favourites, each with a line saying why it's there. Trending albums, regional charts and YouTube's generic shelves are gone from Home.
+- **Home learns your order**: Sections you play from move up, Quick picks stays first, and sections you haven't touched in three weeks wait behind Show more.
+- **A good start before you've played anything**: Quick picks and Picked for you start from the artists you follow or picked, every one of them now, and with nothing to go on Home offers artists to start with.
+- **Today's picks you can flip through**: Today's pick card now has arrows to move between the day's picks instead of an X, and the top row adds a radio of the artist you play most and a Liked songs shuffle.
+- **A Search worth opening**: Recent searches show once each (no more Harvey and harvey), swipe to remove one, and the pin and X buttons are gone. Below them: your artists, chart cards and moods shown through real playlist covers instead of flat colour tiles.
+- **Playlist suggestions you can refresh**: Suggestions follow the playlist's newest songs, change as soon as you add one, and a refresh button brings new ones.
+- **Icons-only tab bar**: The floating tab bar shows just icons. Names stay for screen readers and show on long press.
+- **One way into Settings**: The gear on the You page is gone; the Settings row stays.
+- **No page showing through**: Opening Insights, Settings and other pages from You no longer shows the previous page behind the new one while it slides in.
+- **Centred playlist and album headers**: The cover, title and buttons on playlist, album and mix pages sit in the middle of the screen.
+- **Underlines only in the player**: Artist and album names are underlined in the mini and full player only, not in every song row.
+
 ## 0.3.0-beta.3 - 2026-12-18
 
 - **No white flash at launch**: The launch screen is the app's dark colour on Android and iPhone.
