@@ -18,6 +18,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/full_player.dart';
 import '../player/mini_player.dart';
@@ -280,6 +281,36 @@ class FloatingTabBar extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Puts the toast pill over the whole app, clear of the floating tab bar,
+/// the mini player (when a song is loaded) and the keyboard.
+class ToastHost extends ConsumerWidget {
+  const ToastHost({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mq = MediaQuery.of(context);
+    final w = mq.size.width;
+    final hasTrack = ref.watch(hasTrackProvider);
+    final double bottom;
+    if (mq.viewInsets.bottom > 0) {
+      bottom = mq.viewInsets.bottom + Space.l;
+    } else if (w < Layout.compactMax) {
+      bottom = floatingNavBottom(mq.viewPadding.bottom) + Layout.navHeight + Layout.floatGap + (hasTrack ? Layout.miniPlayerHeight + Layout.floatGap : 0) + Space.s;
+    } else if (w < Layout.expandedMin) {
+      bottom = mq.viewPadding.bottom + Space.l + (hasTrack ? Layout.miniPlayerHeight + Space.s : 0);
+    } else {
+      bottom = (hasTrack ? Layout.playerBarHeight : 0) + Space.x3;
+    }
+    return Stack(
+      children: [
+        child,
+        ToastLayer(bottom: bottom),
+      ],
     );
   }
 }
