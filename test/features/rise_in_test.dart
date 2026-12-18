@@ -12,7 +12,9 @@ void main() {
     home: MediaQuery(
       data: MediaQueryData(disableAnimations: reduce),
       child: RiseScope(
-        child: Column(children: [for (final (i, r) in rows.indexed) RiseIn(index: i, child: Text(r))]),
+        child: Column(
+          children: [for (final (i, r) in rows.indexed) RiseIn(index: i, child: Text(r))],
+        ),
       ),
     ),
   );
