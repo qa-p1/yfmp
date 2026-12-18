@@ -113,19 +113,19 @@ class TrackRow extends ConsumerWidget {
     final online = ref.watch(onlineProvider).value ?? true;
     final unavailable = dimmed || (!online && !track.isLocal && dl?.state != 'done');
     final wide = MediaQuery.sizeOf(context).width >= Layout.expandedMin;
-    final art = card ? 48.0 : (dense || wide ? Layout.rowArtDense : Layout.rowArt);
+    final art = card ? 52.0 : (dense || wide ? Layout.rowArtDense : Layout.rowArt);
 
     Widget leading;
     if (showArt) {
       leading = Stack(
         alignment: Alignment.center,
         children: [
-          ArtworkImage(url: track.artworkUrl, size: art),
+          ArtworkImage(url: track.artworkUrl, size: art, radius: 8),
           if (current)
             Container(
               width: art,
               height: art,
-              decoration: BoxDecoration(color: c.scrim, borderRadius: BorderRadius.circular(Radii.artSmall)),
+              decoration: BoxDecoration(color: c.scrim, borderRadius: BorderRadius.circular(8)),
             ),
           if (current) GrooveMarker(playing: playing),
         ],
@@ -159,7 +159,7 @@ class TrackRow extends ConsumerWidget {
               },
               onSecondaryTapDown: (d) => menu(d.globalPosition),
               child: Padding(
-                padding: card ? const EdgeInsets.fromLTRB(Space.m, Space.m, Space.xs, Space.m) : EdgeInsets.symmetric(vertical: dense ? Space.xs : Space.s - 2),
+                padding: card ? const EdgeInsets.fromLTRB(Space.xs, Space.s - 2, 0, Space.s - 2) : EdgeInsets.symmetric(vertical: dense ? Space.xs : Space.s - 2),
                 child: Row(
                   children: [
                     leading,
@@ -256,12 +256,11 @@ class TrackRow extends ConsumerWidget {
 
   Widget _cardFrame(YColors c, bool current, Widget child) {
     if (!card) return child;
+    // The new look has no boxed rows: just a rounded press highlight, and a
+    // faint fill on the song that's playing.
     return Material(
-      color: c.surface1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.card),
-        side: BorderSide(color: current ? c.accentText.withValues(alpha: 0.5) : c.line),
-      ),
+      color: current ? c.text1.withValues(alpha: 0.06) : Colors.transparent,
+      borderRadius: BorderRadius.circular(Radii.card),
       clipBehavior: Clip.antiAlias,
       child: child,
     );

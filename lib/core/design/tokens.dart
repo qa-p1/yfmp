@@ -48,7 +48,7 @@ abstract final class Layout {
   static const double rightPanelWidth = 340;
   static const double rowArt = 48;
   static const double rowArtDense = 40;
-  static const double tileCompact = 156;
+  static const double tileCompact = 148;
   static const double tileExpanded = 184;
   static const double heroArtCompact = 112;
   static const double heroArtExpanded = 160;

@@ -20,9 +20,9 @@ import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/tiles.dart';
-import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/devices_sheet.dart';
+import 'home_cards.dart';
 import 'setup_cards.dart';
 
 /// Home (spec 03 §5). Cached for instant paint; refreshes when older than
@@ -58,16 +58,22 @@ class HomePage extends ConsumerWidget {
     final noFeed = f == null ? feed.hasError : f.isEmpty;
     final slivers = <Widget>[
       const SliverToBoxAdapter(child: SetupCards()),
-      const SliverToBoxAdapter(child: Gutter(child: _TodaysPick())),
-      const SliverToBoxAdapter(child: _Continue()),
+      SliverToBoxAdapter(child: _Hero(mixes: showMixes)),
       if (f != null) ...[
         if (f.quickPicks.isNotEmpty) ...[
           const SliverToBoxAdapter(
             child: Gutter(child: SectionHeader(title: 'Quick picks')),
           ),
-          SliverToBoxAdapter(child: _QuickPicks(tracks: f.quickPicks)),
+          SliverToBoxAdapter(
+            child: TrackColumns(
+              tracks: f.quickPicks.take(12).toList(),
+              context_: const QueueContext(type: 'mix', id: 'quick-picks', title: 'Quick picks'),
+            ),
+          ),
         ],
-        if (showMixes) const SliverToBoxAdapter(child: _Mixes()),
+      ],
+      const SliverToBoxAdapter(child: _Continue()),
+      if (f != null) ...[
         if (showCharts && f.global.isNotEmpty) ..._ranked(context, ref, 'Trending globally', f.global, 'chart:global', eyebrow: 'Daily top music · Global'),
         if (f.newReleases.isNotEmpty) ...[
           const SliverToBoxAdapter(
@@ -210,49 +216,46 @@ class _HomeSkeleton extends StatelessWidget {
   );
 }
 
-class _TodaysPick extends ConsumerWidget {
-  const _TodaysPick();
+/// The big swipeable cards at the top: Today's pick, then your mixes.
+class _Hero extends ConsumerWidget {
+  const _Hero({required this.mixes});
+  final bool mixes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pick = ref.watch(todaysPickProvider).value;
-    if (pick == null) return const SizedBox.shrink();
+    final all = mixes ? ref.watch(mixesProvider).value ?? const <Mix>[] : const <Mix>[];
     final s = ref.read(servicesProvider);
-    final item = pick.item;
-    final saved = switch (item) {
-      AlbumItem(:final album) => ref.watch(savedAlbumIdsProvider).value?.contains(album.id) ?? false,
-      ArtistItem(:final artist) => ref.watch(followedIdsProvider).value?.contains(artist.id) ?? false,
-      TrackItem(:final track) => ref.watch(likedIdsProvider).value?.contains(track.id) ?? false,
-      PlaylistItem() => false,
-    };
+    final entries = <HeroEntry>[
+      if (pick != null)
+        HeroEntry(
+          kick: "Today's pick",
+          title: pick.item.title,
+          why: pick.why,
+          art: (size) => ArtworkImage(url: pick.item.artworkUrl, size: size, radius: 0),
+          // A song with no album page plays instead of doing nothing.
+          onOpen: () => pick.item is TrackItem && (pick.item as TrackItem).track.albumId == null ? unawaited(playItem(ref, pick.item)) : context.openItem(pick.item),
+          onPlay: () => playItem(ref, pick.item),
+          onMenu: itemMenu(context, ref, pick.item),
+          onDismiss: () async {
+            await s.mixes.skipTodaysPick(pick.item.id);
+            ref.invalidate(todaysPickProvider);
+          },
+        ),
+      for (final m in all)
+        HeroEntry(
+          kick: 'Made for you',
+          title: m.title,
+          why: m.subtitle,
+          art: (size) => CoverCollage(urls: [for (final t in m.tracks) t.artworkUrl], size: size, radius: 0),
+          onOpen: () => context.openMix(m.id),
+          onPlay: () => s.player.playContext(QueueContext(type: 'mix', id: m.id, title: m.title), m.tracks),
+        ),
+    ];
+    if (entries.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: Space.s),
-      child: HeroCard(
-        item: item,
-        why: pick.why,
-        saved: saved,
-        // A song with no album page plays instead of doing nothing.
-        onOpen: () => item is TrackItem && item.track.albumId == null ? playItem(ref, item) : context.openItem(item),
-        onPlay: () => playItem(ref, item),
-        onQueue: item is TrackItem
-            ? () {
-                s.player.addToQueue([item.track]);
-                showToast('Added to queue');
-              }
-            : null,
-        onSave: item is PlaylistItem
-            ? null
-            : () => switch (item) {
-                AlbumItem(:final album) => s.library.setAlbumSaved(album, !saved),
-                ArtistItem(:final artist) => s.library.setArtistFollowed(artist, !saved),
-                TrackItem(:final track) => s.library.setLiked(track, !saved),
-                PlaylistItem() => null,
-              },
-        onDismiss: () async {
-          await s.mixes.skipTodaysPick(item.id);
-          ref.invalidate(todaysPickProvider);
-        },
-      ),
+      child: HeroCarousel(entries: entries),
     );
   }
 }
@@ -287,7 +290,7 @@ Future<void> playItem(WidgetRef ref, MediaItem item, {bool shuffle = false}) asy
   }
 }
 
-/// Continue: last played collections and songs (2×3 / 2×4).
+/// Jump back in: recent albums and songs as a sideways row of tiles.
 class _Continue extends ConsumerWidget {
   const _Continue();
 
@@ -295,50 +298,56 @@ class _Continue extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = ref.watch(recentTracksProvider).value ?? const <Track>[];
     if (recent.isEmpty) return const SizedBox.shrink();
-    final wide = MediaQuery.sizeOf(context).width >= Layout.expandedMin;
     final s = ref.read(servicesProvider);
+    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     final seenAlbums = <String>{};
     final items = <Widget>[];
     for (final t in recent) {
-      if (items.length >= (wide ? 8 : 6)) break;
+      if (items.length >= 10) break;
       // Several recent songs from one album collapse into the album tile;
       // a lone song stays a song. (Marking the album seen before checking
-      // the count used to drop lone songs and left Continue empty.)
+      // the count used to drop lone songs and left the row empty.)
       if (t.albumId != null && !t.isLocal && !seenAlbums.contains(t.albumId) && recent.where((x) => x.albumId == t.albumId).length > 1) {
         seenAlbums.add(t.albumId!);
+        final album = AlbumItem(AlbumRef(id: t.albumId!, title: t.albumTitle ?? t.title, artworkUrl: t.artworkUrl));
         items.add(
-          QuickTile(
+          JumpTile(
             title: t.albumTitle ?? t.title,
+            subtitle: 'Album · ${t.artistLine}',
             art: t.artworkUrl,
             onTap: () => context.openAlbum(t.albumId!),
-            onPlay: () => playItem(ref, AlbumItem(AlbumRef(id: t.albumId!, title: t.albumTitle ?? t.title))),
+            onMenu: itemMenu(context, ref, album),
           ),
         );
       } else if (t.albumId == null || !seenAlbums.contains(t.albumId)) {
         items.add(
-          QuickTile(
+          JumpTile(
             title: t.title,
+            subtitle: t.artistLine,
             art: t.artworkUrl,
             onTap: () => s.player.playTrack(
               t,
               context: const QueueContext(type: 'history', id: 'recent', title: 'Recently played'),
               around: recent,
             ),
-            onPlay: () => s.player.playTrack(t),
             onMenu: (at) => showTrackMenu(context, ref, t, at: at),
           ),
         );
       }
     }
     if (items.isEmpty) return const SizedBox.shrink();
-    return Gutter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionHeader(title: 'Continue'),
-          QuickGrid(columns: wide ? 4 : 2, children: items),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Gutter(child: SectionHeader(title: 'Jump back in')),
+        ShelfRow(
+          height: JumpTile.size + Space.s + 40,
+          padding: EdgeInsets.symmetric(horizontal: g),
+          spacing: 14,
+          itemCount: items.length,
+          itemBuilder: (_, i) => items[i],
+        ),
+      ],
     );
   }
 }
@@ -372,29 +381,6 @@ class _QuickPicks extends ConsumerWidget {
   }
 }
 
-class _Mixes extends ConsumerWidget {
-  const _Mixes();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mixes = ref.watch(mixesProvider).value ?? const <Mix>[];
-    if (mixes.isEmpty) return const SizedBox.shrink();
-    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Gutter(child: SectionHeader(title: 'Your mixes')),
-        ShelfRow(
-          height: shelfHeight(context),
-          padding: EdgeInsets.symmetric(horizontal: g),
-          itemCount: mixes.length,
-          itemBuilder: (_, i) => MixTile(mix: mixes[i]),
-        ),
-      ],
-    );
-  }
-}
-
 /// 2×2 collage with the mix name on a tinted band (spec 03 §5.6).
 class MixTile extends ConsumerWidget {
   const MixTile({required this.mix, super.key});
@@ -408,7 +394,7 @@ class MixTile extends ConsumerWidget {
       size: size,
       item: PlaylistItem(PlaylistRef(id: mix.id, title: mix.title, subtitle: mix.subtitle, artworkUrl: covers.firstOrNull)),
       onTap: () => context.openMix(mix.id),
-      artOverride: CoverCollage(urls: covers, size: size),
+      artOverride: CoverCollage(urls: covers, size: size, radius: Radii.artLarge),
     );
   }
 }
@@ -528,10 +514,9 @@ class MoodTile extends StatelessWidget {
 
 /// Exposed for tests: the feed sections Home shows, in order.
 List<String> homeSectionOrder(HomeFeed f, {required bool hasPick, required bool hasHistory, required bool mixes, required bool charts}) => [
-  if (hasPick) "Today's pick",
-  if (hasHistory) 'Continue',
+  if (hasPick || mixes) 'For you',
   if (f.quickPicks.isNotEmpty) 'Quick picks',
-  if (mixes) 'Your mixes',
+  if (hasHistory) 'Jump back in',
   if (charts && f.global.isNotEmpty) 'Trending globally',
   if (f.newReleases.isNotEmpty) 'Trending albums',
   if (charts && f.regional.isNotEmpty) 'Top in region',

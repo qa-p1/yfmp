@@ -35,7 +35,7 @@ class MediaTile extends ConsumerWidget {
         button: true,
         label: '${item.title}${item.subtitle == null ? '' : ', ${item.subtitle}'}',
         child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.art),
+          borderRadius: BorderRadius.circular(Radii.artLarge),
           onTap: onTap,
           onLongPress: () {
             HapticFeedback.lightImpact();
@@ -45,7 +45,7 @@ class MediaTile extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: circle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              artOverride ?? ArtworkImage(url: item.artworkUrl, size: s, radius: Radii.art, circle: circle),
+              artOverride ?? ArtworkImage(url: item.artworkUrl, size: s, radius: Radii.artLarge, circle: circle),
               const SizedBox(height: Space.s),
               Text(
                 item.title,

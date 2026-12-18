@@ -286,7 +286,7 @@ class _ArtistChoice extends StatelessWidget {
         child: ExcludeSemantics(
           child: LayoutBuilder(
             builder: (_, box) {
-              final size = box.maxWidth.clamp(0.0, box.maxHeight - 52).toDouble();
+              final size = box.maxWidth.clamp(0.0, box.maxHeight - 52);
               return Column(
                 children: [
                   AnimatedScale(
