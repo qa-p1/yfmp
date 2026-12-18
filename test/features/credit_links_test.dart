@@ -75,7 +75,7 @@ void main() {
     );
     final line = t.getRect(find.byType(RichText).first);
     await t.tapAt(Offset(line.right - 10, line.center.dy));
-    expect(rowTaps, 1, reason: "beside the names");
+    expect(rowTaps, 1, reason: 'beside the names');
     await t.tapAt(const Offset(20, 6));
     expect(rowTaps, 2);
   });
