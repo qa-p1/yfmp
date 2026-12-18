@@ -205,5 +205,10 @@ final updateProvider = FutureProvider<AvailableUpdate?>((ref) async {
 
 final FutureProvider<Map<String, int>> storageUsageProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
   final s = ref.watch(servicesProvider);
-  return {'Downloads': await s.downloads.totalBytes(), 'Stream cache': await s.cache.cacheBytes(), 'Artwork': await dirSize(s.dirs.art.path), 'Logs': await dirSize(s.dirs.logs.path)};
+  return {
+    'Downloads': await s.downloads.totalBytes(),
+    'Stream cache': await s.cache.cacheBytes(),
+    'Artwork': await dirSize(s.dirs.art.path) + await dirSize(s.dirs.artCache.path) + await dirSize(s.dirs.artKept.path),
+    'Logs': await dirSize(s.dirs.logs.path),
+  };
 });

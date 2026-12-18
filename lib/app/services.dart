@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:http/http.dart' as http;
 
 import '../core/logging/log.dart';
 import '../data/db/database.dart';
@@ -18,6 +19,7 @@ import '../data/repositories/sync_writer.dart';
 import '../engine/audio/playback_controller.dart';
 import '../engine/audio/stream_service.dart';
 import '../engine/backup/backup_service.dart';
+import '../engine/artwork/artwork_store.dart';
 import '../engine/downloads/download_manager.dart';
 import '../engine/insights/insights.dart';
 import '../engine/local_files/local_library.dart';
@@ -175,7 +177,8 @@ class AppServices {
       yt: yt,
     );
     final downloadsDir = settings.get(Settings.downloadFolder).isNotEmpty ? Directory(settings.get(Settings.downloadFolder)) : dirs.downloads;
-    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir, cache: cache);
+    final artwork = ArtworkStore.shared = ArtworkStore(cacheDir: dirs.artCache, keepDir: dirs.artKept, fetch: ArtworkStore.httpFetcher(http.Client()));
+    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir, cache: cache, artwork: artwork);
     final local = LocalLibrary(db: db, library: library, musicDir: dirs.music, artDir: dirs.art, deviceId: deviceId, copyOnImport: Platform.isAndroid || Platform.isIOS);
     final secure = SecureStore(dirs.support);
     final sync = SyncEngine(
@@ -271,6 +274,7 @@ class AppServices {
     await db.delete(db.lyricsCache).go();
     await db.delete(db.artworkPalettes).go();
     yt.clearCaches();
+    await ArtworkStore.shared?.clearCache();
     if (dirs.art.existsSync()) await dirs.art.delete(recursive: true);
     await dirs.art.create(recursive: true);
   }
@@ -302,6 +306,7 @@ class AppServices {
     for (final d in [dirs.downloads, dirs.music, dirs.art, dirs.covers, dirs.streamCache]) {
       if (d.existsSync()) await d.delete(recursive: true);
     }
+    await ArtworkStore.shared?.clearAll();
   }
 
   /// Work that waits for the first frame (spec 05 §5 step 5).
@@ -309,6 +314,7 @@ class AppServices {
     unawaited(connectivity.start());
     unawaited(remoteConfig.refresh());
     unawaited(downloads.init());
+    unawaited(ArtworkStore.shared?.prune());
     unawaited(local.init());
     unawaited(() async {
       await sync.start();
@@ -360,6 +366,8 @@ class AppDirs {
   Directory get art => Directory('${support.path}/art');
   Directory get covers => Directory('${support.path}/covers');
   Directory get streamCache => Directory('${cacheRoot.path}/stream');
+  Directory get artCache => Directory('${cacheRoot.path}/artwork');
+  Directory get artKept => Directory('${support.path}/artwork');
 
   static Future<AppDirs> resolve() async {
     final d = AppDirs(await getApplicationSupportDirectory(), await getApplicationCacheDirectory());
