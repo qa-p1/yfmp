@@ -465,43 +465,37 @@ class MoodTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // A dark bordered card with the mood's colour as a stripe and a soft
-    // corner, instead of a full saturated block (ANM style).
-    final hue = mood.colorArgb == null ? c.accent : Color(mood.colorArgb!);
+    // A block of the mood's own colour (darkened until white text reads),
+    // with a soft light disc in the corner and the name set bold.
+    final fill = tileColor(mood, c.accent);
     return SizedBox(
       width: width,
       child: Material(
-        color: c.surface1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: BorderSide(color: c.line),
-        ),
+        color: fill,
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.openMood(mood),
-          child: Row(
+          child: Stack(
             children: [
-              Container(width: 5, color: hue),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      mood.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1),
-                    ),
-                  ),
+              Positioned(
+                right: -22,
+                bottom: -30,
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), shape: BoxShape.circle),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: Space.l),
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(color: hue, shape: BoxShape.circle),
+              Positioned(
+                left: Space.l,
+                right: Space.xl,
+                bottom: Space.m,
+                child: Text(
+                  mood.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TypeScale.headline.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15),
                 ),
               ),
             ],

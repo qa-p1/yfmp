@@ -16,6 +16,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../../engine/youtube/youtube_music.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/open_link.dart';
@@ -121,43 +122,55 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     };
     return Scaffold(
       backgroundColor: c.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(g, Space.m, g, Space.s),
-              child: Shortcuts(
-                shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
-                child: Actions(
-                  actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _text.clear())},
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    // Clicking elsewhere hands keys back to the app shortcuts.
-                    onTapOutside: (_) => appShortcutsFocus.requestFocus(),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _submit,
-                    style: TypeScale.body.copyWith(color: c.text1),
-                    decoration: InputDecoration(
-                      hintText: 'Songs, albums, artists, or a link',
-                      prefixIcon: Icon(YIcons.search, color: c.text2),
-                      suffixIcon: _typed.isEmpty ? null : YIconButton(icon: YIcons.close, label: 'Clear', size: 18, color: c.text2, onPressed: _text.clear),
+      body: Stack(
+        children: [
+          const Positioned(left: 0, right: 0, top: 0, child: ArtGlow(height: 420)),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(g, Space.l, g, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Search', style: TypeScale.largeTitle.copyWith(color: c.text1)),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(g, Space.m, g, Space.s),
+                  child: Shortcuts(
+                    shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
+                    child: Actions(
+                      actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _text.clear())},
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        // Clicking elsewhere hands keys back to the app shortcuts.
+                        onTapOutside: (_) => appShortcutsFocus.requestFocus(),
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submit,
+                        style: TypeScale.body.copyWith(color: c.text1),
+                        decoration: InputDecoration(
+                          hintText: 'Songs, albums, artists, or a link',
+                          prefixIcon: Icon(YIcons.search, color: c.text2),
+                          suffixIcon: _typed.isEmpty ? null : YIconButton(icon: YIcons.close, label: 'Clear', size: 18, color: c.text2, onPressed: _text.clear),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                if (_submitted != null)
+                  ChipBar(
+                    labels: [for (final f in _filters) f.$1],
+                    selected: _filter,
+                    onSelect: (i) => setState(() => _filter = i ?? 0),
+                    padding: EdgeInsets.symmetric(horizontal: g),
+                  ),
+                Expanded(child: body),
+              ],
             ),
-            if (_submitted != null)
-              ChipBar(
-                labels: [for (final f in _filters) f.$1],
-                selected: _filter,
-                onSelect: (i) => setState(() => _filter = i ?? 0),
-                padding: EdgeInsets.symmetric(horizontal: g),
-              ),
-            Expanded(child: body),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -202,76 +215,77 @@ class _Idle extends ConsumerWidget {
               ),
             ),
           ),
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: g - Space.s),
-            sliver: SliverList.builder(
-              itemCount: history.length,
-              itemBuilder: (_, i) {
-                final h = history[i];
-                return ListTile(
-                  leading: Icon(switch (h.kind) {
-                    'album' => YIcons.library,
-                    'artist' => YIcons.artist,
-                    'playlist' => YIcons.addToPlaylist,
-                    'track' => YIcons.note,
-                    _ => YIcons.history,
-                  }, color: c.text2),
-                  title: Text(
-                    h.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TypeScale.body.copyWith(color: c.text1),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      YIconButton(
-                        icon: pins.contains(h.id) ? YIcons.pinned : YIcons.pin,
-                        label: pins.contains(h.id) ? 'Unpin' : 'Pin',
-                        size: 18,
-                        color: pins.contains(h.id) ? c.accentText : c.text2,
-                        onPressed: () => togglePin(h.id),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: g - Space.m),
+              child: SettingsGroup(
+                children: [
+                  for (final h in history)
+                    ListTile(
+                      leading: Icon(switch (h.kind) {
+                        'album' => YIcons.library,
+                        'artist' => YIcons.artist,
+                        'playlist' => YIcons.addToPlaylist,
+                        'track' => YIcons.note,
+                        _ => YIcons.history,
+                      }, color: c.text2),
+                      title: Text(
+                        h.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TypeScale.body.copyWith(color: c.text1),
                       ),
-                      YIconButton(
-                        icon: YIcons.close,
-                        label: 'Remove',
-                        size: 18,
-                        color: c.text2,
-                        onPressed: () {
-                          if (pins.contains(h.id)) togglePin(h.id);
-                          s.library.removeSearch(h);
-                        },
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          YIconButton(
+                            icon: pins.contains(h.id) ? YIcons.pinned : YIcons.pin,
+                            label: pins.contains(h.id) ? 'Unpin' : 'Pin',
+                            size: 18,
+                            color: pins.contains(h.id) ? c.accentText : c.text2,
+                            onPressed: () => togglePin(h.id),
+                          ),
+                          YIconButton(
+                            icon: YIcons.close,
+                            label: 'Remove',
+                            size: 18,
+                            color: c.text2,
+                            onPressed: () {
+                              if (pins.contains(h.id)) togglePin(h.id);
+                              s.library.removeSearch(h);
+                            },
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  onTap: () async {
-                    switch (h.kind) {
-                      case 'album':
-                        context.openAlbum(h.value);
-                      case 'artist':
-                        context.openArtist(h.value);
-                      case 'playlist':
-                        context.openRemotePlaylist(h.value);
-                      case 'track':
-                        final t = await s.library.trackById(h.value);
-                        if (t != null) await s.player.startRadio(t);
-                      default:
-                        onQuery(h.value);
-                    }
-                  },
-                );
-              },
+                      onTap: () async {
+                        switch (h.kind) {
+                          case 'album':
+                            context.openAlbum(h.value);
+                          case 'artist':
+                            context.openArtist(h.value);
+                          case 'playlist':
+                            context.openRemotePlaylist(h.value);
+                          case 'track':
+                            final t = await s.library.trackById(h.value);
+                            if (t != null) await s.player.startRadio(t);
+                          default:
+                            onQuery(h.value);
+                        }
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
         ],
         if (moods.isNotEmpty) ...[
           const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Browse moods & genres')),
+            child: Gutter(child: SectionHeader(title: 'Browse all')),
           ),
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: g),
             sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: 72, mainAxisSpacing: Space.s, crossAxisSpacing: Space.s),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: 96, mainAxisSpacing: Space.s, crossAxisSpacing: Space.s),
               itemCount: moods.length,
               itemBuilder: (_, i) => MoodTile(mood: moods[i], width: double.infinity),
             ),
@@ -572,8 +586,8 @@ class _TopResult extends ConsumerWidget {
       TrackItem(:final track) => (track.artworkUrl, 'Song · ${track.artistLine}', false),
     };
     return Material(
-      color: c.surface1,
-      borderRadius: BorderRadius.circular(Radii.card),
+      color: c.text1.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -582,7 +596,7 @@ class _TopResult extends ConsumerWidget {
           padding: const EdgeInsets.all(Space.l),
           child: Row(
             children: [
-              ArtworkImage(url: art, size: 96, circle: circle, radius: Radii.art),
+              ArtworkImage(url: art, size: 100, circle: circle, radius: Radii.artLarge),
               const SizedBox(width: Space.l),
               Expanded(
                 child: Column(
@@ -592,7 +606,7 @@ class _TopResult extends ConsumerWidget {
                       item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.title2.copyWith(color: c.text1),
+                      style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: Space.xs),
                     Text(
@@ -604,7 +618,7 @@ class _TopResult extends ConsumerWidget {
                   ],
                 ),
               ),
-              PlayButton(playing: false, size: 48, onPressed: () => playItem(ref, item)),
+              PlayButton(playing: false, size: 52, onPressed: () => playItem(ref, item)),
             ],
           ),
         ),

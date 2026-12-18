@@ -122,6 +122,9 @@ class PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Dark mode: white circle, dark glyph (the new look); light keeps accent.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (bg, fg) = dark ? (c.text1, c.bg) : (c.accent, c.onAccent);
     return Semantics(
       button: true,
       label: playing ? 'Pause' : 'Play',
@@ -131,14 +134,14 @@ class PlayButton extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             Material(
-              color: c.accent,
+              color: bg,
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onPressed,
                 child: SizedBox.square(
                   dimension: size,
-                  child: Icon(playing ? YIcons.pause : YIcons.play, color: c.onAccent, size: size * 0.46),
+                  child: Icon(playing ? YIcons.pause : YIcons.play, color: fg, size: size * 0.46),
                 ),
               ),
             ),
@@ -146,7 +149,7 @@ class PlayButton extends StatelessWidget {
               IgnorePointer(
                 child: SizedBox.square(
                   dimension: size - 4,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent.withValues(alpha: 0.6)),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: fg.withValues(alpha: 0.6)),
                 ),
               ),
           ],

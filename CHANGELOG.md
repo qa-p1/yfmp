@@ -14,6 +14,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Lyrics that move with the song**: The current line fills with colour as it is sung, and the next lines spring into place one after another.
 - **Full player**: A big white play button, the cover eases back when paused, and a lyrics card shows the line being sung.
 - **Settings in rounded groups**: Settings rows sit in rounded boxes with new toggles.
+- **Search, Library and You redesigned**: Search has colour mood cards and a big top result, Library opens with your most-used lists as quick tiles above bigger rows, and You shows this week's listening in large type over rounded cards.
 
 ## 0.2.0-beta.2 - 2026-12-18
 

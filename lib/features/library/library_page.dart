@@ -100,11 +100,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       case _View.all:
         final pinned = playlists.where((p) => p.row.pinnedAt != null).toList();
         final rest = playlists.where((p) => p.row.pinnedAt == null).toList();
-        final rows = <Widget>[
+        final smart = <Widget>[
           _SmartRow(kind: SmartList.liked, count: liked.length),
           if (downloaded.isNotEmpty) _SmartRow(kind: SmartList.downloaded, count: downloaded.length),
           if (local.isNotEmpty) _SmartRow(kind: SmartList.local, count: local.length),
           for (final p in pinned) _PlaylistRow(p: p),
+        ];
+        final rows = <Widget>[
+          if (_grid) ...smart,
           for (final p in rest) _PlaylistRow(p: p),
           for (final a in albums) _AlbumRow(a: a),
           for (final a in artists) _ArtistRow(a: a),
@@ -117,7 +120,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ),
           ];
         }
-        return [if (_grid) _gridOf(rows) else _listOf(rows)];
+        return [
+          if (_grid) _gridOf(rows) else ...[_quickOf(smart), _listOf(rows)],
+        ];
       case _View.playlists:
         return [
           if (playlists.isEmpty)
@@ -253,6 +258,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ];
   }
 
+  /// The lists you open most, as two columns of pills above everything else.
+  Widget _quickOf(List<Widget> rows) {
+    final w = MediaQuery.sizeOf(context).width;
+    final g = Layout.gutter(w);
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(g, Space.xs, g, Space.m),
+      sliver: SliverGrid.builder(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: w >= Layout.expandedMin ? 4 : 2,
+          mainAxisExtent: LibraryLook.quickArt,
+          crossAxisSpacing: Space.s,
+          mainAxisSpacing: Space.s,
+        ),
+        itemCount: rows.length,
+        itemBuilder: (_, i) => _LibraryTileScope(quick: true, child: rows[i]),
+      ),
+    );
+  }
+
   Widget _listOf(List<Widget> rows) {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return SliverPadding(
@@ -278,13 +302,16 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
 /// Lets the same row widgets render as a list row or a grid tile.
 class _LibraryTileScope extends InheritedWidget {
-  const _LibraryTileScope({required this.grid, required super.child});
+  const _LibraryTileScope({required super.child, this.grid = false, this.quick = false});
   final bool grid;
+  final bool quick;
 
-  static bool of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<_LibraryTileScope>()?.grid ?? false;
+  static _LibraryTileScope? _of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<_LibraryTileScope>();
+  static bool of(BuildContext c) => _of(c)?.grid ?? false;
+  static bool quickOf(BuildContext c) => _of(c)?.quick ?? false;
 
   @override
-  bool updateShouldNotify(_LibraryTileScope old) => old.grid != grid;
+  bool updateShouldNotify(_LibraryTileScope old) => old.grid != grid || old.quick != quick;
 }
 
 class _Entry extends StatelessWidget {
@@ -299,13 +326,16 @@ class _Entry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (_LibraryTileScope.quickOf(context)) {
+      return QuickTile(art: art(LibraryLook.quickArt), title: title, onTap: onTap, onLongPress: onMenu == null ? null : () => onMenu!(Offset.zero));
+    }
     if (_LibraryTileScope.of(context)) {
       return LayoutBuilder(
         builder: (_, box) => InkWell(
           onTap: onTap,
           onSecondaryTapUp: onMenu == null ? null : (d) => onMenu!(d.globalPosition),
           onLongPress: onMenu == null ? null : () => onMenu!(Offset.zero),
-          borderRadius: BorderRadius.circular(Radii.art),
+          borderRadius: BorderRadius.circular(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -315,7 +345,7 @@ class _Entry extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TypeScale.bodyStrong.copyWith(color: c.text1),
+                style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
               ),
               Text(
                 subtitle,
@@ -330,24 +360,91 @@ class _Entry extends StatelessWidget {
     }
     return GestureDetector(
       onSecondaryTapUp: onMenu == null ? null : (d) => onMenu!(d.globalPosition),
-      child: ListTile(
+      child: InkWell(
         onTap: onTap,
         onLongPress: onMenu == null ? null : () => onMenu!(Offset.zero),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
-        leading: art(Layout.rowArt + 8),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TypeScale.bodyStrong.copyWith(color: c.text1),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: 6),
+          child: Row(
+            children: [
+              art(LibraryLook.rowArt),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.subhead.copyWith(color: c.text2),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: Space.s), trailing!],
+            ],
+          ),
         ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TypeScale.subhead.copyWith(color: c.text2),
+      ),
+    );
+  }
+}
+
+/// Sizes for the library in the new look.
+abstract final class LibraryLook {
+  /// Art in a list row.
+  static const double rowArt = 60;
+
+  /// Art in a quick tile at the top of the library.
+  static const double quickArt = 52;
+
+  /// Corner radius for art: rounder as it grows.
+  static double radius(double size) => size >= 120 ? 18 : (size >= 56 ? 12 : 8);
+}
+
+/// A pill at the top of the library for the lists you open most.
+class QuickTile extends StatelessWidget {
+  const QuickTile({required this.art, required this.title, required this.onTap, this.onLongPress, super.key});
+  final Widget art;
+  final String title;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: c.text1.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Row(
+          children: [
+            art,
+            const SizedBox(width: Space.m),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TypeScale.subhead.copyWith(color: c.text1, fontWeight: FontWeight.w700, height: 1.2),
+              ),
+            ),
+            const SizedBox(width: Space.s),
+          ],
         ),
-        trailing: trailing,
       ),
     );
   }
@@ -366,7 +463,7 @@ class _SmartRow extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size > 80 ? Radii.art : Radii.artSmall),
+          borderRadius: BorderRadius.circular(LibraryLook.radius(size)),
           color: c.accent,
         ),
         child: Icon(kind.icon, color: c.onAccent, size: size * 0.42),
@@ -392,10 +489,10 @@ class _PlaylistRow extends ConsumerWidget {
           ? Container(
               width: size,
               height: size,
-              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(Radii.artSmall)),
+              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(LibraryLook.radius(size))),
               child: Icon(YIcons.note, color: c.text2, size: size * 0.4),
             )
-          : CoverCollage(urls: p.covers, size: size, radius: size > 80 ? Radii.art : Radii.artSmall),
+          : CoverCollage(urls: p.covers, size: size, radius: LibraryLook.radius(size)),
       title: p.row.name,
       subtitle: 'Playlist · ${plural(p.count, 'song')}',
       onTap: () => context.openPlaylist(p.row.id),
@@ -426,7 +523,7 @@ class _AlbumRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => _Entry(
-    art: (size) => ArtworkImage(url: a.artworkUrl, size: size, radius: size > 80 ? Radii.art : Radii.artSmall),
+    art: (size) => ArtworkImage(url: a.artworkUrl, size: size, radius: LibraryLook.radius(size)),
     title: a.title,
     subtitle: '${a.kind.label} · ${a.artistLine}',
     onTap: () => context.openAlbum(a.id),
