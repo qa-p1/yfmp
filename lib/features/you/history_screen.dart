@@ -9,6 +9,7 @@ import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/toast.dart';
 import '../common/track_row.dart';
@@ -37,6 +38,7 @@ class HistoryScreen extends ConsumerWidget {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     final now = DateTime.now();
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'History',
       onRefresh: () async => ref.invalidate(historyProvider),
       actions: [
@@ -102,7 +104,7 @@ class HistoryScreen extends ConsumerWidget {
           AsyncError(:final error) => [SliverFillRemaining(hasScrollBody: false, child: ErrorState(message: userMessage(error)))],
           _ => [const SliverToBoxAdapter(child: Gutter(child: SkeletonRows()))],
         },
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }

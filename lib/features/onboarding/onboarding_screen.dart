@@ -1,21 +1,57 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/design/colors.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/widgets/artwork.dart';
-import '../../core/widgets/basics.dart';
 import '../../engine/models.dart';
 import '../../engine/youtube/youtube_music.dart';
+import '../common/art_glow.dart';
 
-/// First run (spec 03 §4): welcome, pick artists (skippable), you're in.
-/// No permissions are asked here.
+/// What the first-run picker needs from the app, so it can be tested
+/// without the whole service graph.
+abstract interface class OnboardingActions {
+  Future<List<ArtistSummary>> searchArtists(String query);
+
+  /// Saves [picks] (possibly none) as taste seeds and follows, and marks
+  /// first run done.
+  Future<void> finish(List<ArtistSummary> picks);
+}
+
+class _ServiceOnboarding implements OnboardingActions {
+  _ServiceOnboarding(this.ref);
+  final Ref ref;
+
+  @override
+  Future<List<ArtistSummary>> searchArtists(String query) async => (await ref.read(servicesProvider).yt.search(query, filter: SearchFilter.artists)).artists;
+
+  @override
+  Future<void> finish(List<ArtistSummary> picks) async {
+    final s = ref.read(servicesProvider);
+    await s.library.setTasteSeeds(picks);
+    for (final a in picks) {
+      await s.library.setArtistFollowed(a, true);
+    }
+    // The rebuild outlives the screen; this provider's ref lives on.
+    if (picks.isNotEmpty) unawaited(s.mixes.rebuild().then((_) => ref.invalidate(mixesProvider)));
+    await s.db.kvSet('onboarded', '1');
+  }
+}
+
+final onboardingActionsProvider = Provider<OnboardingActions>(_ServiceOnboarding.new);
+
+/// Artists to suggest before the person searches: Home's popular artists.
+final onboardingArtistsProvider = Provider<AsyncValue<List<ArtistSummary>>>((ref) => ref.watch(homeProvider).whenData((h) => h.popularArtists));
+
+/// First run (spec 03 §4): straight onto picking artists, with Skip always
+/// in reach. No welcome or summary screens, and no permissions asked.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -24,12 +60,12 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  int _step = 0;
   final _picked = <String, ArtistSummary>{};
   final _query = TextEditingController();
   Timer? _debounce;
   List<ArtistSummary>? _results;
   bool _searching = false;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -47,8 +83,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _debounce = Timer(const Duration(milliseconds: 350), () async {
       setState(() => _searching = true);
       try {
-        final r = await ref.read(servicesProvider).yt.search(q.trim(), filter: SearchFilter.artists);
-        if (mounted && _query.text.trim() == q.trim()) setState(() => _results = r.artists);
+        final r = await ref.read(onboardingActionsProvider).searchArtists(q.trim());
+        if (mounted && _query.text.trim() == q.trim()) setState(() => _results = r);
       } on Object {
         if (mounted) setState(() => _results = const []);
       } finally {
@@ -57,226 +93,305 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
   }
 
-  Future<void> _finish() async {
-    final s = ref.read(servicesProvider);
-    await s.db.kvSet('onboarded', '1');
-    if (mounted) context.go('/home');
+  void _toggle(ArtistSummary a) {
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _picked.containsKey(a.id) ? _picked.remove(a.id) : _picked[a.id] = a);
+  }
+
+  Future<void> _finish({required bool skip}) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(onboardingActionsProvider).finish(skip ? const [] : _picked.values.toList());
+      if (mounted) context.go('/home');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final popular = ref.watch(onboardingArtistsProvider);
+    final list = _results ?? popular.value ?? const <ArtistSummary>[];
+    // On first run Home is still loading here; say so instead of looking empty.
+    final loading = _results == null && list.isEmpty && popular.isLoading;
+    final w = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0);
+    final g = Layout.gutter(w);
+    final cols = (w / 124).floor().clamp(3, 6);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: c.bg,
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: context.reduceMotion ? Duration.zero : Motion.standard,
-          child: switch (_step) {
-            0 => _welcome(c),
-            1 => _artists(c),
-            _ => _done(c),
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _centered(List<Widget> children) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 520),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xxl),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-      ),
-    ),
-  );
-
-  Widget _welcome(YColors c) => KeyedSubtree(
-    key: const ValueKey(0),
-    child: _centered([
-      Icon(YIcons.waveform, size: 56, color: c.accentText),
-      const SizedBox(height: Space.l),
-      Text(
-        'YFMP',
-        textAlign: TextAlign.center,
-        style: TypeScale.display.copyWith(color: c.text1),
-      ),
-      const SizedBox(height: Space.s),
-      Text(
-        'Your music, everywhere you are.',
-        textAlign: TextAlign.center,
-        style: TypeScale.headline.copyWith(color: c.text2),
-      ),
-      const SizedBox(height: Space.x4),
-      YButton(label: 'Get started', onPressed: () => setState(() => _step = 1)),
-    ]),
-  );
-
-  Widget _artists(YColors c) {
-    final home = ref.watch(homeProvider);
-    final popular = home.value?.popularArtists ?? const <ArtistSummary>[];
-    final list = _results ?? popular;
-    // On first run Home is still loading here; say so instead of looking empty.
-    final loading = _results == null && popular.isEmpty && home.isLoading;
-    final w = MediaQuery.sizeOf(context).width;
-    final cols = (w.clamp(0, 960) / 132).floor().clamp(3, 8);
-    final tile = (w.clamp(0, 960) - Space.xl * 2 - Space.l * (cols - 1)) / cols;
-    return KeyedSubtree(
-      key: const ValueKey(1),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.s),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Pick artists you like', style: TypeScale.title1.copyWith(color: c.text1)),
-                    const SizedBox(height: Space.xs),
-                    Text('We’ll use them to fill Home until you’ve played a few songs.', style: TypeScale.body.copyWith(color: c.text2)),
-                    const SizedBox(height: Space.l),
-                    TextField(
-                      controller: _query,
-                      onChanged: _onQuery,
-                      decoration: InputDecoration(
-                        hintText: 'Search artists',
-                        prefixIcon: Icon(YIcons.search, color: c.text2),
-                        suffixIcon: _searching
-                            ? const Padding(
-                                padding: EdgeInsets.all(14),
-                                child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                              )
-                            : null,
-                        filled: true,
-                        fillColor: c.surface2,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: loading
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+      body: Stack(
+        children: [
+          Positioned(left: 0, right: 0, top: 0, child: ArtGlow(colors: [c.accent, Color.lerp(c.accent, const Color(0xFF6C4BFF), 0.7)!])),
+          SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: CustomScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(g, Space.s, g - Space.s, 0),
+                        child: Row(
                           children: [
-                            const SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
-                            const SizedBox(height: Space.l),
-                            Text('Finding popular artists…', style: TypeScale.body.copyWith(color: c.text2)),
+                            Icon(YIcons.waveform, size: 22, color: c.text1),
+                            const Spacer(),
+                            TextButton(
+                              key: const ValueKey('onboarding-skip'),
+                              onPressed: _saving ? null : () => _finish(skip: true),
+                              style: TextButton.styleFrom(foregroundColor: c.text1, minimumSize: const Size(64, Layout.minTap)),
+                              child: Text('Skip', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
+                            ),
                           ],
                         ),
-                      )
-                    : list.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(Space.xl),
-                          child: Text(
-                            _results != null ? 'No artists found.' : 'Search for an artist, or skip this step.',
-                            textAlign: TextAlign.center,
-                            style: TypeScale.body.copyWith(color: c.text2),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(g, Space.xl, g, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text('Pick a few artists', style: TypeScale.largeTitle.copyWith(color: c.text1)),
+                            ),
+                            const SizedBox(height: Space.s),
+                            Text('Home starts from them until you’ve played a few songs. You can skip this.', style: TypeScale.body.copyWith(color: c.text2)),
+                            const SizedBox(height: Space.xl),
+                            _SearchField(controller: _query, onChanged: _onQuery, searching: _searching),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (loading)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: c.text1)),
+                              const SizedBox(height: Space.l),
+                              Text('Finding popular artists…', style: TypeScale.body.copyWith(color: c.text2)),
+                            ],
                           ),
                         ),
                       )
-                    : GridView.builder(
-                        padding: const EdgeInsets.all(Space.xl),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Space.l, crossAxisSpacing: Space.l, mainAxisExtent: tile + Space.s + 44),
-                        itemCount: list.length,
-                        itemBuilder: (_, i) {
-                          final a = list[i];
-                          final on = _picked.containsKey(a.id);
-                          return Semantics(
-                            button: true,
-                            selected: on,
-                            label: a.name,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(Radii.card),
-                              onTap: () => setState(() => on ? _picked.remove(a.id) : _picked[a.id] = a),
-                              child: LayoutBuilder(
-                                builder: (_, box) => Column(
-                                  children: [
-                                    Stack(
-                                      children: [
-                                        _ArtistPhoto(artist: a, size: box.maxWidth),
-                                        if (on)
-                                          Positioned.fill(
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent.withValues(alpha: 0.55)),
-                                              child: Icon(YIcons.check, color: c.onAccent, size: 36),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: Space.s),
-                                    Text(
-                                      a.name,
-                                      maxLines: 2,
-                                      textAlign: TextAlign.center,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TypeScale.callout.copyWith(color: c.text1),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                    else if (list.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(Space.xl),
+                            child: Text(
+                              _results != null ? 'No artists found. Try another name.' : 'Search for an artist, or skip this step.',
+                              textAlign: TextAlign.center,
+                              style: TypeScale.body.copyWith(color: c.text2),
                             ),
-                          );
-                        },
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(g, Space.xxl, g, 0),
+                        sliver: SliverGrid(
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Space.xl, crossAxisSpacing: Space.l, childAspectRatio: 0.7),
+                          delegate: SliverChildBuilderDelegate(
+                            (_, i) => _ArtistChoice(artist: list[i], picked: _picked.containsKey(list[i].id), onTap: () => _toggle(list[i])),
+                            childCount: list.length,
+                          ),
+                        ),
                       ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(Space.xl),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: YButton(
-                    label: _picked.isEmpty ? 'Skip' : 'Continue with ${_picked.length}',
-                    kind: _picked.isEmpty ? YButtonKind.secondary : YButtonKind.primary,
-                    onPressed: () async {
-                      final s = ref.read(servicesProvider);
-                      // The mixes rebuild outlives this screen: invalidate through the container, not ref.
-                      final container = ProviderScope.containerOf(context, listen: false);
-                      await s.library.setTasteSeeds(_picked.values.toList());
-                      for (final a in _picked.values) {
-                        await s.library.setArtistFollowed(a, true);
-                      }
-                      if (_picked.isNotEmpty) unawaited(s.mixes.rebuild().then((_) => container.invalidate(mixesProvider)));
-                      if (mounted) setState(() => _step = 2);
-                    },
-                  ),
+                    SliverToBoxAdapter(child: SizedBox(height: 120 + bottomInset)),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _done(YColors c) {
-    Widget line(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(bottom: Space.l),
-      child: Row(
-        children: [
-          Icon(icon, color: c.accentText),
-          const SizedBox(width: Space.l),
-          Expanded(
-            child: Text(text, style: TypeScale.body.copyWith(color: c.text1)),
+          Positioned(
+            left: g,
+            right: g,
+            bottom: bottomInset + Space.l,
+            child: _ContinueBar(count: _picked.length, saving: _saving, onContinue: () => _finish(skip: false)),
           ),
         ],
       ),
     );
-    return KeyedSubtree(
-      key: const ValueKey(2),
-      child: _centered([
-        Text('You’re in', style: TypeScale.title1.copyWith(color: c.text1)),
-        const SizedBox(height: Space.xl),
-        line(YIcons.download, 'Download songs to play them without internet.'),
-        line(YIcons.lyrics, 'Follow along with synced lyrics.'),
-        line(YIcons.devices, 'Turn on sync later to use YFMP on all your devices.'),
-        const SizedBox(height: Space.l),
-        YButton(label: 'Start listening', onPressed: _finish),
-      ]),
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged, required this.searching});
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final bool searching;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final r = BorderRadius.circular(Radii.card);
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      style: TypeScale.body.copyWith(color: c.text1),
+      decoration: InputDecoration(
+        hintText: 'Search artists',
+        prefixIcon: Icon(YIcons.search, color: c.text2, size: 20),
+        suffixIcon: searching
+            ? Padding(
+                padding: const EdgeInsets.all(14),
+                child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.text2)),
+              )
+            : null,
+        filled: true,
+        fillColor: c.text1.withValues(alpha: 0.08),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        border: OutlineInputBorder(borderRadius: r, borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: r, borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: r,
+          borderSide: BorderSide(color: c.text1.withValues(alpha: 0.4)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round artist photo that, when picked, gains a white ring and a check
+/// badge that pops in with a little overshoot.
+class _ArtistChoice extends StatelessWidget {
+  const _ArtistChoice({required this.artist, required this.picked, required this.onTap});
+  final ArtistSummary artist;
+  final bool picked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420);
+    return Semantics(
+      button: true,
+      selected: picked,
+      label: artist.name,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: LayoutBuilder(
+            builder: (_, box) {
+              final size = box.maxWidth.clamp(0.0, box.maxHeight - 52);
+              return Column(
+                children: [
+                  AnimatedScale(
+                    scale: picked ? 0.92 : 1,
+                    duration: d,
+                    curve: YCurves.spring,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        _ArtistPhoto(artist: artist, size: size),
+                        Positioned.fill(
+                          child: AnimatedContainer(
+                            duration: d,
+                            curve: YCurves.glide,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: picked ? c.text1 : c.text1.withValues(alpha: 0), width: 3),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 2,
+                          bottom: 2,
+                          child: AnimatedScale(
+                            scale: picked ? 1 : 0,
+                            duration: d,
+                            curve: YCurves.spring,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: c.text1,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: c.bg, width: 3),
+                              ),
+                              child: Icon(YIcons.check, size: 15, color: c.bg),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Space.s),
+                  Text(
+                    artist.name,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TypeScale.callout.copyWith(color: picked ? c.text1 : c.text2, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White pill that slides up once something is picked. With nothing
+/// picked, the Skip at the top is the way on.
+class _ContinueBar extends StatelessWidget {
+  const _ContinueBar({required this.count, required this.saving, required this.onContinue});
+  final int count;
+  final bool saving;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final shown = count > 0;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 500);
+    return IgnorePointer(
+      ignoring: !shown,
+      child: AnimatedSlide(
+        offset: shown ? Offset.zero : const Offset(0, 1.6),
+        duration: d,
+        curve: YCurves.spring,
+        child: AnimatedOpacity(
+          opacity: shown ? 1 : 0,
+          duration: d * 0.6,
+          child: SizedBox(
+            height: 56,
+            child: Material(
+              color: c.text1,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: saving ? null : onContinue,
+                child: Center(
+                  child: saving
+                      ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: c.bg))
+                      : (shown
+                            ? Text(
+                                'Continue with $count',
+                                style: TypeScale.headline.copyWith(color: c.bg, fontWeight: FontWeight.w800),
+                              )
+                            : null),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

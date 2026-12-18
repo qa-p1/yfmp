@@ -37,7 +37,7 @@ ThemeData buildTheme(YColors c) {
     labelLarge: TypeScale.callout,
     labelMedium: TypeScale.subhead,
     labelSmall: TypeScale.micro,
-  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Inter');
+  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Manrope');
 
   final scheme = ColorScheme(
     brightness: c.brightness,
@@ -67,7 +67,7 @@ ThemeData buildTheme(YColors c) {
     colorScheme: scheme,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    fontFamily: 'Inter',
+    fontFamily: 'Manrope',
     textTheme: text,
     extensions: [YColorsExt(c)],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
@@ -139,13 +139,13 @@ ThemeData buildTheme(YColors c) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.surface2,
+      fillColor: c.text1.withValues(alpha: 0.08),
       hintStyle: TypeScale.body.copyWith(color: c.text2),
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-        borderSide: BorderSide(color: c.accentText, width: 2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c.text1.withValues(alpha: 0.35), width: 1.5),
       ),
     ),
     switchTheme: SwitchThemeData(

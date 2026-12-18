@@ -234,7 +234,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
           if (ctx.isNotEmpty) ...[header('Playing from ${q.context?.title ?? 'your music'}'), section(ctx, UpcomingSection.context)],
           header(
             'Autoplay',
-            trailing: Switch(value: autoplayOn, onChanged: (v) => s.settings.set(Settings.autoplay, v)),
+            trailing: YSwitch(value: autoplayOn, onChanged: (v) => s.settings.set(Settings.autoplay, v)),
           ),
           if (auto.isEmpty)
             Padding(

@@ -18,7 +18,7 @@ void showToast(String message, {VoidCallback? onUndo, String undoLabel = 'Undo',
   // and safe area; only the floating mini player needs clearing.
   final phone = w < Layout.compactMax;
   final side = phone ? 16.0 : ((w - 440) / 2).clamp(16.0, double.infinity);
-  final bottom = phone ? Layout.miniPlayerHeight + Space.l : (w >= Layout.expandedMin ? Layout.playerBarHeight + 16 : Layout.miniPlayerHeight + 24);
+  final bottom = phone ? Layout.scrollEnd - Space.x3 + Space.s : (w >= Layout.expandedMin ? Layout.playerBarHeight + 16 : Layout.miniPlayerHeight + 24);
   m
     ..hideCurrentSnackBar()
     ..showSnackBar(

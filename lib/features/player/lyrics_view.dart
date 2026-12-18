@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tint.dart';
 import '../../core/design/tokens.dart';
@@ -17,10 +19,11 @@ import '../../engine/models.dart';
 import '../common/toast.dart';
 import 'controls.dart';
 
-/// Synced/plain lyrics (spec 03 §9.3), Apple Music style: big bold lines,
-/// the current one bright and held near the top, the rest
-/// dimmed by distance. Tap a line to jump there; manual
-/// scrolling pauses follow for 4 s ("Back to now").
+/// Synced/plain lyrics (spec 03 §9.3): big bold lines, the current one
+/// filling with colour as it is sung and held near the top, the rest dimmed
+/// by distance. Moving on to the next line springs the list with a small
+/// stagger. Tap a line to jump there; manual scrolling pauses follow for
+/// 4 s ("Back to now").
 class LyricsView extends ConsumerStatefulWidget {
   const LyricsView({required this.tint, this.compactHeader = false, super.key});
   final Tint tint;
@@ -38,6 +41,12 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
   Timer? _resume;
   bool _programmatic = false;
 
+  /// The last glide: how far the list jumped and from which line, so each
+  /// line can start where it was and catch up a beat after the one above.
+  double _shift = 0;
+  int _shiftGen = 0;
+  int _shiftFrom = 0;
+
   @override
   void dispose() {
     _resume?.cancel();
@@ -45,28 +54,45 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
     super.dispose();
   }
 
-  void _follow(int i) {
-    if (_userScrolledAt != null) return;
+  void _follow(int i, {bool glide = true}) {
+    if (_userScrolledAt != null || !_scroll.hasClients) return;
     final ctx = _keys[i]?.currentContext;
-    if (ctx == null) return;
+    final box = ctx?.findRenderObject();
+    if (box == null) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return;
+    final pos = _scroll.position;
+    final target = viewport.getOffsetToReveal(box, 0.22).offset.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+    final before = pos.pixels;
+    final d = target - before;
+    if (d.abs() < 1) return;
+    if (context.reduceMotion) {
+      _scroll.jumpTo(target);
+      return;
+    }
     _programmatic = true;
-    unawaited(
-      Scrollable.ensureVisible(
-        ctx,
-        alignment: 0.22,
-        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 750),
-        curve: Curves.easeOutCubic,
-      ).whenComplete(() => _programmatic = false),
-    );
+    if (glide && d.abs() < pos.viewportDimension * 0.7) {
+      // Jump the list, then let every line spring from where it was, each a
+      // beat after the line above (the stagger is what makes it feel alive).
+      _scroll.jumpTo(target);
+      setState(() {
+        _shift = d;
+        _shiftGen++;
+        _shiftFrom = i;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _programmatic = false);
+      return;
+    }
+    unawaited(_scroll.animateTo(target, duration: const Duration(milliseconds: 750), curve: Curves.easeOutCubic).whenComplete(() => _programmatic = false));
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n is UserScrollNotification && !_programmatic) {
+    if (n is UserScrollNotification && !_programmatic && n.direction != ScrollDirection.idle) {
       setState(() => _userScrolledAt = DateTime.now());
       _resume?.cancel();
       _resume = Timer(const Duration(seconds: 4), () {
         if (mounted) setState(() => _userScrolledAt = null);
-        _follow(_active);
+        _follow(_active, glide: false);
       });
     }
     return false;
@@ -92,7 +118,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       'l' => 1.2,
       _ => 1.0,
     };
-    final style = base.copyWith(fontSize: base.fontSize! * scale, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.22);
+    final style = base.copyWith(fontSize: base.fontSize! * scale * 1.07, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.2);
 
     return lyrics.when(
       loading: () => const Padding(padding: EdgeInsets.all(Space.xl), child: SkeletonRows(count: 6)),
@@ -124,11 +150,16 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
           );
         }
         final pos = ref.watch(nowPositionProvider).value?.$1 ?? Duration.zero;
-        final idx = activeLineIndex(l.lines, pos.inMilliseconds);
+        final now = ref.watch(nowPlayingProvider);
+        final posMs = pos.inMilliseconds;
+        final idx = activeLineIndex(l.lines, posMs);
         if (idx != _active) {
+          final prev = _active;
           _active = idx;
-          WidgetsBinding.instance.addPostFrameCallback((_) => _follow(idx));
+          // Next line in order glides; a seek or a jump scrolls.
+          WidgetsBinding.instance.addPostFrameCallback((_) => _follow(idx, glide: idx == prev + 1));
         }
+        final endOfSong = now.duration.inMilliseconds;
         return Stack(
           children: [
             Column(
@@ -142,23 +173,32 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                         controller: _scroll,
                         padding: EdgeInsets.fromLTRB(Space.l, MediaQuery.sizeOf(context).height * 0.12, Space.l, MediaQuery.sizeOf(context).height * 0.6),
                         itemCount: l.lines.length,
-                        itemBuilder: (context, i) => KeyedSubtree(
-                          key: _keys.putIfAbsent(i, GlobalKey.new),
-                          child: _LyricLine(
-                            text: l.lines[i].text,
-                            style: style,
-                            tint: t,
-                            active: i == idx,
-                            distance: idx < 0 ? i : (i - idx).abs(),
-                            past: i < idx,
-                            onTap: () {
-                              PlayerControls(ref).seek(Duration(milliseconds: l.lines[i].startMs));
-                              _resume?.cancel();
-                              setState(() => _userScrolledAt = null);
-                              WidgetsBinding.instance.addPostFrameCallback((_) => _follow(i));
-                            },
-                          ),
-                        ),
+                        itemBuilder: (context, i) {
+                          final active = i == idx;
+                          return KeyedSubtree(
+                            key: _keys.putIfAbsent(i, GlobalKey.new),
+                            child: _LyricLine(
+                              text: l.lines[i].text,
+                              style: style,
+                              tint: t,
+                              active: active,
+                              distance: idx < 0 ? i + 1 : (i - idx).abs(),
+                              past: i < idx,
+                              progress: active ? lineProgress(l.lines, i, posMs, endOfSong) : (i < idx ? 1 : 0),
+                              msLeft: active ? lineMsLeft(l.lines, i, posMs, endOfSong) : 0,
+                              playing: now.playing,
+                              shift: _shift,
+                              shiftGen: _shiftGen,
+                              delay: glideDelay(i, _shiftFrom),
+                              onTap: () {
+                                PlayerControls(ref).seek(Duration(milliseconds: l.lines[i].startMs));
+                                _resume?.cancel();
+                                setState(() => _userScrolledAt = null);
+                                WidgetsBinding.instance.addPostFrameCallback((_) => _follow(i, glide: false));
+                              },
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -176,7 +216,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                     compact: true,
                     onPressed: () {
                       setState(() => _userScrolledAt = null);
-                      _follow(_active);
+                      _follow(_active, glide: false);
                     },
                   ),
                 ),
@@ -188,33 +228,137 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
   }
 }
 
-/// One lyric line. Distance from the current line sets its dimming and
-/// size; changes animate together so the focus glides down the song.
+/// When line [i] ends: the next line's start, or a few seconds after the
+/// last one (capped at the song's end when known).
+int lineEndMs(List<LyricLine> lines, int i, int songMs) {
+  if (i + 1 < lines.length) return lines[i + 1].startMs;
+  final guess = lines[i].startMs + 5000;
+  return songMs > lines[i].startMs ? (songMs < guess ? songMs : guess) : guess;
+}
+
+/// How far through line [i] the song is, 0 to 1 (pure, unit-tested).
+double lineProgress(List<LyricLine> lines, int i, int posMs, int songMs) {
+  final start = lines[i].startMs;
+  final span = lineEndMs(lines, i, songMs) - start;
+  if (span <= 0) return 1;
+  return ((posMs - start) / span).clamp(0.0, 1.0);
+}
+
+/// Time left on line [i] at [posMs].
+int lineMsLeft(List<LyricLine> lines, int i, int posMs, int songMs) {
+  final left = lineEndMs(lines, i, songMs) - posMs;
+  return left < 0 ? 0 : left;
+}
+
+/// How long line [i] waits before following a glide that started at line
+/// [from]: lines above move at once, the line before the new one first, and
+/// each line below 55 ms after the one above it (capped).
+Duration glideDelay(int i, int from) {
+  final steps = (i - (from - 1)).clamp(0, 8);
+  return Duration(milliseconds: steps * 55);
+}
+
+/// One lyric line. The current line fills with colour left to right as it
+/// is sung; the rest dim with distance. When the list moves on, each line
+/// springs from where it was, a beat after the one above.
 class _LyricLine extends StatefulWidget {
-  const _LyricLine({required this.text, required this.style, required this.tint, required this.active, required this.distance, required this.past, required this.onTap});
+  const _LyricLine({
+    required this.text,
+    required this.style,
+    required this.tint,
+    required this.active,
+    required this.distance,
+    required this.past,
+    required this.progress,
+    required this.msLeft,
+    required this.playing,
+    required this.shift,
+    required this.shiftGen,
+    required this.delay,
+    required this.onTap,
+  });
   final String text;
   final TextStyle style;
   final Tint tint;
   final bool active;
   final int distance;
   final bool past;
-
+  final double progress;
+  final int msLeft;
+  final bool playing;
+  final double shift;
+  final int shiftGen;
+  final Duration delay;
   final VoidCallback onTap;
 
   @override
   State<_LyricLine> createState() => _LyricLineState();
 }
 
-class _LyricLineState extends State<_LyricLine> {
+class _LyricLineState extends State<_LyricLine> with TickerProviderStateMixin {
+  static const _glide = Duration(milliseconds: 680);
   bool _hover = false;
+  late final AnimationController _sweep = AnimationController(vsync: this, value: widget.progress);
+  late final AnimationController _move = AnimationController(vsync: this, value: 1, duration: _glide);
+  Curve _moveCurve = YCurves.spring;
+  double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSweep(force: true);
+  }
+
+  @override
+  void didUpdateWidget(_LyricLine old) {
+    super.didUpdateWidget(old);
+    if (widget.shiftGen != old.shiftGen && !context.reduceMotion) {
+      final total = _glide + widget.delay;
+      _from = widget.shift;
+      _moveCurve = Interval(widget.delay.inMilliseconds / total.inMilliseconds, 1, curve: YCurves.spring);
+      _move
+        ..duration = total
+        ..value = 0;
+      _move.forward();
+    }
+    _syncSweep(force: widget.active != old.active || widget.playing != old.playing);
+  }
+
+  void _syncSweep({bool force = false}) {
+    if (!widget.active) {
+      _sweep
+        ..stop()
+        ..value = widget.progress;
+      return;
+    }
+    final drift = (_sweep.value - widget.progress).abs();
+    if (!widget.playing) {
+      _sweep
+        ..stop()
+        ..value = widget.progress;
+      return;
+    }
+    if (force || drift > 0.04 || !_sweep.isAnimating) {
+      _sweep.value = widget.progress;
+      if (widget.msLeft > 0) _sweep.animateTo(1, duration: Duration(milliseconds: widget.msLeft));
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    _move.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final active = widget.active;
     final t = widget.tint;
-    final opacity = active ? 1.0 : (_hover ? 0.75 : (widget.distance == 0 ? 0.6 : (widget.past ? 0.28 : 0.36)));
+    final d = widget.distance;
+    final opacity = active ? 1.0 : (_hover ? 0.8 : (widget.past ? 0.32 : (d == 1 ? 0.6 : 0.42)));
     final instrumental = widget.text.trim().isEmpty;
-    final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 520);
+    final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 560);
     return Semantics(
       button: true,
       label: instrumental ? 'Instrumental' : widget.text,
@@ -225,29 +369,31 @@ class _LyricLineState extends State<_LyricLine> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s + 2),
-            decoration: BoxDecoration(
-              color: _hover && !active ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
-              borderRadius: BorderRadius.circular(Radii.card),
-            ),
-            // No per-line blur or glow: each is a blur pass Impeller redoes
-            // every frame, and a page of them made the lyrics stutter.
-            child: AnimatedScale(
-              scale: active ? 1 : 0.965,
-              alignment: Alignment.centerLeft,
-              duration: dur,
-              curve: Curves.easeOutCubic,
-              child: AnimatedOpacity(
-                opacity: opacity,
+          child: AnimatedBuilder(
+            animation: _move,
+            builder: (_, child) => Transform.translate(offset: Offset(0, _from * (1 - _moveCurve.transform(_move.value))), child: child),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s + 2),
+              // No per-line blur: each is a blur pass Impeller redoes every
+              // frame, and a page of them made the lyrics stutter.
+              child: AnimatedScale(
+                scale: active ? 1 : 0.965,
+                alignment: Alignment.centerLeft,
                 duration: dur,
-                curve: Curves.easeOutCubic,
-                child: AnimatedDefaultTextStyle(
+                curve: YCurves.spring,
+                child: AnimatedOpacity(
+                  opacity: opacity,
                   duration: dur,
-                  style: widget.style.copyWith(color: t.text1),
-                  child: Text(instrumental ? '•  •  •' : widget.text),
+                  curve: Curves.easeOutCubic,
+                  child: ExcludeSemantics(
+                    child: _SweepText(
+                      text: instrumental ? '•  •  •' : widget.text,
+                      style: widget.style,
+                      color: t.text1,
+                      sweep: _sweep,
+                      active: active,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -256,6 +402,104 @@ class _LyricLineState extends State<_LyricLine> {
       ),
     );
   }
+}
+
+/// Text painted twice: dim, then bright up to [sweep] of the way through
+/// its wrapped lines, so a long line fills row by row as it is sung.
+class _SweepText extends StatefulWidget {
+  const _SweepText({required this.text, required this.style, required this.color, required this.sweep, required this.active});
+  final String text;
+  final TextStyle style;
+  final Color color;
+  final Animation<double> sweep;
+  final bool active;
+
+  @override
+  State<_SweepText> createState() => _SweepTextState();
+}
+
+class _SweepTextState extends State<_SweepText> {
+  TextPainter? _dim;
+  TextPainter? _bright;
+  List<LineMetrics> _rows = const [];
+  Object? _key;
+
+  @override
+  void dispose() {
+    _dim?.dispose();
+    _bright?.dispose();
+    super.dispose();
+  }
+
+  TextPainter _painter(Color color, TextScaler scaler, double width) => TextPainter(
+    text: TextSpan(
+      text: widget.text,
+      style: widget.style.copyWith(color: color),
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  )..layout(maxWidth: width);
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (_, box) {
+        final key = (widget.text, widget.style, widget.color, scaler, box.maxWidth);
+        if (key != _key) {
+          _key = key;
+          _dim?.dispose();
+          _bright?.dispose();
+          _dim = _painter(widget.color.withValues(alpha: 0.42), scaler, box.maxWidth);
+          _bright = _painter(widget.color, scaler, box.maxWidth);
+          _rows = _bright!.computeLineMetrics();
+        }
+        final dim = _dim!;
+        return CustomPaint(
+          size: dim.size,
+          painter: _SweepPainter(dim: dim, bright: _bright!, rows: _rows, sweep: widget.sweep, active: widget.active),
+        );
+      },
+    );
+  }
+}
+
+class _SweepPainter extends CustomPainter {
+  _SweepPainter({required this.dim, required this.bright, required this.rows, required this.sweep, required this.active}) : super(repaint: sweep);
+  final TextPainter dim;
+  final TextPainter bright;
+  final List<LineMetrics> rows;
+  final Animation<double> sweep;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Lines that aren't being sung are drawn whole; the row dims them.
+    if (!active) {
+      bright.paint(canvas, Offset.zero);
+      return;
+    }
+    dim.paint(canvas, Offset.zero);
+    final total = rows.fold<double>(0, (a, m) => a + m.width);
+    var left = sweep.value * total;
+    if (left <= 0) return;
+    final clip = Path();
+    for (final m in rows) {
+      if (left <= 0) break;
+      final w = left < m.width ? left : m.width;
+      final top = m.baseline - m.ascent;
+      clip.addRect(Rect.fromLTWH(m.left - 2, top - 2, w + 2, m.height + 4));
+      left -= m.width;
+    }
+    canvas
+      ..save()
+      ..clipPath(clip);
+    bright.paint(canvas, Offset.zero);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SweepPainter old) => old.dim != dim || old.bright != bright || old.active != active || old.sweep != sweep;
 }
 
 class _LyricsActions extends ConsumerWidget {

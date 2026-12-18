@@ -25,3 +25,13 @@ extension SpringTo on AnimationController {
     return animateWith(SpringSimulation(spring, value, target, velocity));
   }
 }
+
+/// Curves for implicit animations that should feel like springs.
+abstract final class YCurves {
+  /// The new design's overshoot curve, cubic-bezier(.32, 1.28, .42, 1):
+  /// tab pill, mini player arrival, lyric lines settling.
+  static const Curve spring = Cubic(0.32, 1.28, 0.42, 1);
+
+  /// Smooth deceleration with no overshoot, cubic-bezier(.22, 1, .36, 1).
+  static const Curve glide = Cubic(0.22, 1, 0.36, 1);
+}
