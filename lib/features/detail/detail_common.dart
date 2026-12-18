@@ -17,6 +17,7 @@ import '../../core/widgets/basics.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 import '../common/track_row.dart';
 
@@ -469,16 +470,22 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
           const Spacer(),
         ],
         if (widget.sortable)
-          PopupMenuButton<TrackSort>(
-            tooltip: 'Sort',
-            icon: Icon(YIcons.sort, color: _sort == TrackSort.custom ? c.text1 : c.accentText),
-            initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => [
-              for (final o in TrackSort.values)
-                if (o != TrackSort.added || widget.addedAt != null)
-                  if (o != TrackSort.album || !widget.numbered) PopupMenuItem(value: o, child: Text(o.label)),
-            ],
+          YIconButton(
+            icon: YIcons.sort,
+            label: 'Sort',
+            color: _sort == TrackSort.custom ? null : c.accentText,
+            onPressed: () async {
+              final v = await pickOne(
+                context,
+                title: 'Sort by',
+                value: _sort,
+                options: {
+                  for (final o in TrackSort.values)
+                    if ((o != TrackSort.added || widget.addedAt != null) && (o != TrackSort.album || !widget.numbered)) o: o.label,
+                },
+              );
+              if (v != null && mounted) setState(() => _sort = v);
+            },
           ),
         YIconButton(icon: YIcons.select, label: 'Select songs', onPressed: () => setState(() => _selecting = true)),
       ],
@@ -510,7 +517,10 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
           ? tile
           : Row(
               children: [
-                Checkbox(value: sel, onChanged: (_) => _tap(view, pos)),
+                Padding(
+                  padding: const EdgeInsets.only(left: Space.xs, right: Space.xs),
+                  child: SelectDot(selected: sel),
+                ),
                 Expanded(child: tile),
               ],
             );

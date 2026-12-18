@@ -69,21 +69,15 @@ class SettingsScreen extends ConsumerWidget {
     final current = SettingsSection.values.asNameMap()[section];
     final sections = SettingsSection.values.where((s) => s.visible).toList();
 
-    Widget row(IconData icon, String title, {required bool sel, VoidCallback? onTap, bool chevron = true}) => ListTile(
+    Widget row(IconData icon, String title, {required bool sel, VoidCallback? onTap, bool chevron = true}) => SettingsTile(
+      icon: icon,
+      title: title,
       selected: sel,
-      selectedTileColor: c.text1.withValues(alpha: 0.08),
-      leading: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(color: sel ? c.accent : c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(9)),
-        child: Icon(icon, size: 18, color: sel ? c.onAccent : c.text1),
-      ),
-      title: Text(title, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-      trailing: chevron ? Icon(YIcons.chevronRight, color: c.text2, size: 18) : null,
       onTap: onTap,
+      trailing: chevron ? null : const SizedBox.shrink(),
     );
 
-    Widget list({SettingsSection? selected}) {
+    List<Widget> listItems({SettingsSection? selected}) {
       final rows = [
         for (final s in sections)
           row(
@@ -94,21 +88,25 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => s == selected ? null : (selected == null ? context.push('/you/settings/${s.name}') : context.go('/you/settings/${s.name}')),
           ),
       ];
-      return ListView(
-        padding: const EdgeInsets.symmetric(vertical: Space.s),
-        children: [
-          SettingsGroup(children: rows.sublist(0, rows.length - 1)),
-          const SizedBox(height: Space.m),
-          SettingsGroup(
-            children: [
-              row(YIcons.info, 'About', sel: false, onTap: () => context.push('/you/about')),
-              rows.last,
-            ],
-          ),
-          const SizedBox(height: Layout.scrollEnd),
-        ],
-      );
+      return [
+        SettingsGroup(children: rows.sublist(0, rows.length - 1)),
+        const SizedBox(height: Space.m),
+        SettingsGroup(
+          children: [
+            row(YIcons.info, 'About', sel: false, onTap: () => context.push('/you/about')),
+            rows.last,
+          ],
+        ),
+      ];
     }
+
+    Widget list({SettingsSection? selected}) => ListView(
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      children: [
+        ...listItems(selected: selected),
+        const SizedBox(height: Layout.scrollEnd),
+      ],
+    );
 
     final back = GoRouter.of(context).canPop() ? YIconButton(icon: YIcons.back, label: 'Back', onPressed: () => context.pop()) : null;
 
@@ -119,7 +117,10 @@ class SettingsScreen extends ConsumerWidget {
         appBar: AppBar(
           backgroundColor: c.bg,
           leading: back,
-          title: Text('Settings', style: TypeScale.title2.copyWith(color: c.text1)),
+          title: Text(
+            'Settings',
+            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+          ),
         ),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,21 +140,25 @@ class SettingsScreen extends ConsumerWidget {
         ),
       );
     }
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg,
-        leading: back,
-        title: Text(current?.title ?? 'Settings', style: TypeScale.title2.copyWith(color: c.text1)),
-      ),
-      body: current == null ? list() : _SectionBody(section: current),
+    // Phones and tablets: the same large title and frosted bar as the
+    // rest of the app, so opening a section never flashes a plain bar.
+    return LargeTitlePage(
+      key: PageStorageKey(current),
+      title: current?.title ?? 'Settings',
+      slivers: [
+        if (current == null) SliverList.list(children: listItems()) else _SectionBody(section: current, sliver: true),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
+      ],
     );
   }
 }
 
 class _SectionBody extends ConsumerWidget {
-  const _SectionBody({required this.section});
+  const _SectionBody({required this.section, this.sliver = false});
   final SettingsSection section;
+
+  /// Builds a sliver list for a [LargeTitlePage] instead of a scroll view.
+  final bool sliver;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,6 +179,7 @@ class _SectionBody extends ConsumerWidget {
       SettingsSection.updates => _updates(context, ref, s),
       SettingsSection.reset => [const _ResetSection()],
     };
+    if (sliver) return SliverList.list(children: groupSettings(children));
     return ListView(
       key: PageStorageKey(section),
       padding: const EdgeInsets.only(top: Space.s, bottom: Layout.scrollEnd),
@@ -583,10 +589,12 @@ class _Storage extends ConsumerWidget {
             ),
           ),
           for (final e in usage.entries)
-            ListTile(
-              dense: true,
-              title: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
-              trailing: Text(formatBytes(e.value), style: TypeScale.callout.copyWith(color: c.text2)),
+            SettingsTile(
+              title: e.key,
+              trailing: Text(
+                formatBytes(e.value),
+                style: TypeScale.callout.copyWith(color: c.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
             ),
         ],
         const _DownloadsByAlbum(),
@@ -674,7 +682,6 @@ class _SyncSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
     final s = ref.read(servicesProvider);
     final status = ref.watch(syncStatusProvider).value ?? s.sync.status;
     final devices = ref.watch(devicesProvider).value ?? const [];
@@ -693,10 +700,10 @@ class _SyncSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: groupSettings([
-        ListTile(
-          leading: Icon(status.phase == SyncPhase.idle ? YIcons.checkCircle : YIcons.sync, color: status.phase == SyncPhase.idle ? c.success : c.text1),
-          title: Text(syncStatusText(status), style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-          subtitle: status.email == null ? null : Text(status.email!, style: TypeScale.subhead.copyWith(color: c.text2)),
+        SettingsTile(
+          icon: status.phase == SyncPhase.idle ? YIcons.checkCircle : YIcons.sync,
+          title: syncStatusText(status),
+          subtitle: status.email,
           trailing: YButton(label: 'Sync now', compact: true, kind: YButtonKind.secondary, onPressed: s.sync.syncNow),
         ),
         if (status.phase == SyncPhase.schemaOld) SettingsTile(title: 'Update sync database', subtitle: 'Needs a Supabase access token once', onTap: () => context.push('/you/sync-setup')),
@@ -733,17 +740,10 @@ class _SyncSection extends ConsumerWidget {
         if (devices.isNotEmpty) ...[
           const _Header('Devices online'),
           for (final d in devices)
-            ListTile(
-              leading: Icon(platformIcon(d.platform), color: c.text1),
-              title: Text(d.name, style: TypeScale.body.copyWith(color: c.text1)),
-              subtitle: d.track == null
-                  ? null
-                  : Text(
-                      'Playing ${d.track!['title'] ?? ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TypeScale.subhead.copyWith(color: c.text2),
-                    ),
+            SettingsTile(
+              icon: platformIcon(d.platform),
+              title: d.name,
+              subtitle: d.track == null ? null : 'Playing ${d.track!['title'] ?? ''}',
               onTap: () => showDevicesSheet(context),
             ),
         ],
@@ -798,14 +798,9 @@ class _LibrarySection extends ConsumerWidget {
         _Note('Play your own audio files next to everything else. ${plural(local.length, 'file')} on this device.'),
         const _Header('Folders'),
         for (final f in folders)
-          ListTile(
-            leading: Icon(YIcons.folderAdd, color: c.text1),
-            title: Text(
-              f.path,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TypeScale.body.copyWith(color: c.text1),
-            ),
+          SettingsTile(
+            icon: YIcons.folderAdd,
+            title: f.path,
             trailing: YIconButton(icon: YIcons.close, label: 'Remove folder', size: 18, color: c.text2, onPressed: () => s.local.removeFolder(f.path)),
           ),
         if (!Platform.isIOS)
@@ -925,24 +920,16 @@ class _DownloadsByAlbum extends ConsumerWidget {
           children: groupSettings([
             const _Header('Downloads by album'),
             for (final g in groups.take(30))
-              ListTile(
-                dense: true,
-                title: Text(
-                  g.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TypeScale.body.copyWith(color: c.text1),
-                ),
-                subtitle: Text(
-                  [if (g.artist.isNotEmpty) g.artist, plural(g.tracks.length, 'song')].join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TypeScale.footnote.copyWith(color: c.text2),
-                ),
+              SettingsTile(
+                title: g.title,
+                subtitle: [if (g.artist.isNotEmpty) g.artist, plural(g.tracks.length, 'song')].join(', '),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(formatBytes(g.bytes), style: TypeScale.callout.copyWith(color: c.text2)),
+                    Text(
+                      formatBytes(g.bytes),
+                      style: TypeScale.callout.copyWith(color: c.text2, fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
                     YIconButton(icon: YIcons.delete, label: 'Remove ${g.title} downloads', size: 18, onPressed: () => removeGroup('${g.title} downloads', g.tracks)),
                   ],
                 ),

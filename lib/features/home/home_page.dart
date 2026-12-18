@@ -19,6 +19,7 @@ import '../../engine/recommendations/mixes.dart';
 import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/toast.dart';
 import '../common/tiles.dart';
 import '../common/track_row.dart';
 import '../player/devices_sheet.dart';
@@ -49,7 +50,7 @@ class HomePage extends ConsumerWidget {
       try {
         await ref.read(homeProvider.notifier).refresh();
       } on Object catch (e) {
-        if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(userMessage(e))));
+        showToast(userMessage(e));
       }
       ref.invalidate(todaysPickProvider);
     }

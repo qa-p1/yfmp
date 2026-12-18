@@ -16,6 +16,7 @@ import '../../engine/models.dart';
 import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/track_row.dart';
 import '../detail/smart_list_screen.dart';
 import '../home/home_page.dart' show playItem;
@@ -49,18 +50,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    final sortMenu = PopupMenuButton<_Sort>(
-      tooltip: 'Sort',
-      icon: Icon(YIcons.sort, color: c.text1),
-      initialValue: _sort,
-      onSelected: (s) => setState(() => _sort = s),
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: _Sort.recent, child: Text('Recently added')),
-        PopupMenuItem(value: _Sort.name, child: Text('Name')),
-        PopupMenuItem(value: _Sort.artist, child: Text('Artist')),
-      ],
+    final sortMenu = YIconButton(
+      icon: YIcons.sort,
+      label: 'Sort',
+      onPressed: () async {
+        final s = await pickOne(context, title: 'Sort by', value: _sort, options: const {_Sort.recent: 'Recently added', _Sort.name: 'Name', _Sort.artist: 'Artist'});
+        if (s != null && mounted) setState(() => _sort = s);
+      },
     );
     return LargeTitlePage(
       background: const ArtGlow(),

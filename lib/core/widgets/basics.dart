@@ -742,8 +742,14 @@ class YBadge extends StatelessWidget {
 
 /// Settings row: title, description, control; changes save instantly.
 class SettingsTile extends StatelessWidget {
-  const SettingsTile({required this.title, this.subtitle, this.trailing, this.onTap, this.danger = false, this.inset = true, super.key});
+  const SettingsTile({required this.title, this.subtitle, this.trailing, this.onTap, this.danger = false, this.inset = true, this.icon, this.selected = false, super.key});
   final String title;
+
+  /// Marks the open section in a two-pane list (wide Settings).
+  final bool selected;
+
+  /// Optional glyph shown in a small rounded square before the title.
+  final IconData? icon;
 
   /// Horizontal padding; off when the parent already pads (Studio).
   final bool inset;
@@ -752,24 +758,51 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool danger;
 
+  /// Side of the [icon] square; groups indent their hairlines past it.
+  static const double iconBox = 30;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return InkWell(
       onTap: onTap,
-      child: ConstrainedBox(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        color: selected ? c.text1.withValues(alpha: 0.08) : Colors.transparent,
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: inset ? Space.l : 0, vertical: Space.m),
           child: Row(
             children: [
+              if (icon != null) ...[
+                Container(
+                  width: SettingsTile.iconBox,
+                  height: SettingsTile.iconBox,
+                  decoration: BoxDecoration(color: selected ? c.accent : (danger ? c.danger : c.text1).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, size: 18, color: selected ? c.onAccent : (danger ? c.danger : c.text1)),
+                ),
+                const SizedBox(width: Space.m),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(title, style: TypeScale.bodyStrong.copyWith(color: danger ? c.danger : c.text1)),
-                    if (subtitle != null) ...[const SizedBox(height: Space.xxs), Text(subtitle!, style: TypeScale.subhead.copyWith(color: c.text2))],
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: danger ? c.danger : c.text1),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: Space.xxs),
+                      Text(
+                        subtitle!,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TypeScale.subhead.copyWith(color: c.text2),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -796,7 +829,12 @@ class YSwitch extends StatelessWidget {
       toggled: value,
       enabled: onChanged != null,
       child: GestureDetector(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
+        onTap: onChanged == null
+            ? null
+            : () {
+                unawaited(HapticFeedback.selectionClick());
+                onChanged!(!value);
+              },
         child: Opacity(
           opacity: onChanged == null ? 0.5 : 1,
           child: AnimatedContainer(
@@ -835,6 +873,10 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Hairlines start where the text does, past any leading icon square.
+    final iconned = children.any((w) => w is SettingsTile && w.icon != null && w.inset);
+    final indent = iconned ? Space.l + SettingsTile.iconBox + Space.m : Space.l;
+    final hair = MediaQuery.devicePixelRatioOf(context) >= 2 ? 0.5 : 1.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs),
       child: Material(
@@ -845,7 +887,7 @@ class SettingsGroup extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final (i, w) in children.indexed) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, indent: Space.l, color: c.line),
+              if (i > 0) Divider(height: hair, thickness: hair, indent: indent, color: c.line),
               w,
             ],
           ],
@@ -1152,6 +1194,44 @@ class Gutter extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: Layout.gutter(w)),
       child: child,
+    );
+  }
+}
+
+/// Round selection mark for multi-select lists: an empty ring that fills
+/// with the accent and a tick, with a small pop, when [selected].
+class SelectDot extends StatelessWidget {
+  const SelectDot({required this.selected, this.size = 24, super.key});
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 260);
+    return Semantics(
+      checked: selected,
+      child: AnimatedContainer(
+        duration: d,
+        curve: YCurves.glide,
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? c.accent : Colors.transparent,
+          border: Border.all(color: selected ? c.accent : c.text3, width: 1.6),
+        ),
+        child: AnimatedScale(
+          scale: selected ? 1 : 0.4,
+          duration: d,
+          curve: YCurves.spring,
+          child: AnimatedOpacity(
+            opacity: selected ? 1 : 0,
+            duration: d * 0.6,
+            child: Icon(YIcons.check, size: size * 0.6, color: c.onAccent),
+          ),
+        ),
+      ),
     );
   }
 }
