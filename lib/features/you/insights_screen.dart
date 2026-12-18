@@ -14,6 +14,7 @@ import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/insights/insights.dart';
+import '../common/art_glow.dart';
 import '../common/nav.dart';
 import '../common/track_row.dart';
 
@@ -35,6 +36,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     final async = ref.watch(insightsProvider(_period));
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'Insights',
       slivers: [
         SliverToBoxAdapter(
@@ -65,7 +67,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
             ),
           ],
         },
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }

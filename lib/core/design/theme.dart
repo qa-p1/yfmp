@@ -37,7 +37,7 @@ ThemeData buildTheme(YColors c) {
     labelLarge: TypeScale.callout,
     labelMedium: TypeScale.subhead,
     labelSmall: TypeScale.micro,
-  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Inter');
+  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Manrope');
 
   final scheme = ColorScheme(
     brightness: c.brightness,
@@ -67,7 +67,7 @@ ThemeData buildTheme(YColors c) {
     colorScheme: scheme,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    fontFamily: 'Inter',
+    fontFamily: 'Manrope',
     textTheme: text,
     extensions: [YColorsExt(c)],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,

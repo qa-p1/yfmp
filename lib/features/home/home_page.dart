@@ -16,6 +16,7 @@ import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../../engine/recommendations/home_feed.dart';
 import '../../engine/recommendations/mixes.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/tiles.dart';
@@ -127,6 +128,7 @@ class HomePage extends ConsumerWidget {
     ];
 
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'Listen now',
       onRefresh: refresh,
       actions: [

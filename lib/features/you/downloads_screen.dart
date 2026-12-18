@@ -12,6 +12,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/db/database.dart' show DownloadRow;
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/track_row.dart';
@@ -43,6 +44,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
 
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'Downloads',
       actions: [
         if (_tab == 0 && queue.isNotEmpty)
@@ -161,7 +163,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               },
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }

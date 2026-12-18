@@ -16,6 +16,7 @@ import '../../core/logging/log.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/playback_timings.dart';
+import '../common/art_glow.dart';
 import '../common/toast.dart';
 
 const repoUrl = 'https://github.com/qa-p1/yfmp';
@@ -83,6 +84,7 @@ class AboutScreen extends ConsumerWidget {
     ref.watch(settingsTickProvider);
     final update = ref.watch(updateProvider);
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'About',
       slivers: [
         SliverToBoxAdapter(
@@ -151,7 +153,7 @@ class AboutScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: Layout.miniPlayerHeight + Space.x3),
+            const SizedBox(height: Layout.scrollEnd),
           ],
         ),
       ],

@@ -13,6 +13,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/track_row.dart';
@@ -62,6 +63,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ],
     );
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'Library',
       actions: [
         sortMenu,
@@ -81,7 +83,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           ),
         ),
         ..._body(context),
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }

@@ -285,7 +285,7 @@ class _Idle extends ConsumerWidget {
             hasScrollBody: false,
             child: EmptyState(icon: YIcons.search, message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }
@@ -482,7 +482,7 @@ class _ResultsState extends ConsumerState<_Results> {
           ],
         SliverToBoxAdapter(
           child: SizedBox(
-            height: Layout.miniPlayerHeight + Space.x3,
+            height: Layout.scrollEnd,
             child: ColoredBox(color: c.bg),
           ),
         ),
@@ -506,7 +506,7 @@ class _ResultsState extends ConsumerState<_Results> {
         return false;
       },
       child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.miniPlayerHeight + Space.x3),
+        padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.scrollEnd),
         itemCount: items.length + (_loadingMore ? 1 : 0),
         itemBuilder: (_, i) {
           if (i >= items.length) {

@@ -85,7 +85,7 @@ class SettingsScreen extends ConsumerWidget {
           title: Text('About', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
           onTap: () => context.push('/you/about'),
         ),
-        const SizedBox(height: Layout.miniPlayerHeight + Space.x3),
+        const SizedBox(height: Layout.scrollEnd),
       ],
     );
 
@@ -155,7 +155,7 @@ class _SectionBody extends ConsumerWidget {
     };
     return ListView(
       key: PageStorageKey(section),
-      padding: const EdgeInsets.only(bottom: Layout.miniPlayerHeight + Space.x3),
+      padding: const EdgeInsets.only(bottom: Layout.scrollEnd),
       children: children,
     );
   }

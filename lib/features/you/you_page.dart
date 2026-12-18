@@ -11,6 +11,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/sync_engine.dart';
+import '../common/art_glow.dart';
 import '../common/nav.dart';
 import '../player/devices_sheet.dart';
 
@@ -53,6 +54,7 @@ class YouPage extends ConsumerWidget {
     );
 
     return LargeTitlePage(
+      background: const ArtGlow(),
       title: 'You',
       actions: [YIconButton(icon: YIcons.settings, label: 'Settings', onPressed: () => context.openSettings())],
       slivers: [
@@ -165,7 +167,7 @@ class YouPage extends ConsumerWidget {
             ],
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
   }

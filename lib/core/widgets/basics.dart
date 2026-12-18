@@ -671,8 +671,11 @@ class SwitchTile extends StatelessWidget {
 
 /// Large-title page scaffold used by the four tab roots (spec 03 §3).
 class LargeTitlePage extends StatefulWidget {
-  const LargeTitlePage({required this.title, required this.slivers, this.actions = const [], this.onRefresh, this.controller, super.key});
+  const LargeTitlePage({required this.title, required this.slivers, this.actions = const [], this.onRefresh, this.controller, this.background, super.key});
   final String title;
+
+  /// Painted behind the page and scrolled away with it (the art glow).
+  final Widget? background;
   final List<Widget> slivers;
   final List<Widget> actions;
   final Future<void> Function()? onRefresh;
@@ -710,7 +713,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
         SliverAppBar(
           pinned: true,
           expandedHeight: expanded,
-          backgroundColor: c.bg,
+          backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           actions: [
             ...actions,
@@ -758,6 +761,20 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
       type: MaterialType.transparency,
       child: Stack(
         children: [
+          if (widget.background case final bg?)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  final y = _controller.hasClients && _controller.positions.length == 1 ? _controller.offset.clamp(0.0, 600.0) : 0.0;
+                  return Transform.translate(offset: Offset(0, -y), child: child);
+                },
+                child: bg,
+              ),
+            ),
           Positioned.fill(child: body),
           BackToTop(controller: _controller),
         ],
@@ -814,7 +831,7 @@ class _BackToTopState extends State<BackToTop> {
     return Positioned(
       left: 0,
       right: 0,
-      bottom: compact ? Layout.miniPlayerHeight + Space.xl : Space.xl,
+      bottom: compact ? Layout.scrollEnd - Space.s : Space.xl,
       child: Center(
         child: AnimatedSlide(
           offset: _show ? Offset.zero : const Offset(0, 2),

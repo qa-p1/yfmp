@@ -54,7 +54,7 @@ class _DetailScaffoldState extends State<DetailScaffold> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.miniPlayerHeight + Space.xl : Space.x3;
+    final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.scrollEnd : Space.x3;
     Widget list = CustomScrollView(
       controller: _scroll,
       slivers: [
