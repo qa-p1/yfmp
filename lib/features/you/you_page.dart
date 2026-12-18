@@ -14,6 +14,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/sync_engine.dart';
 import '../common/art_glow.dart';
 import '../common/nav.dart';
+import '../home/now_playing_strip.dart';
 import '../player/devices_sheet.dart';
 
 /// One line describing sync for headers and settings (spec 07 §6).
@@ -52,6 +53,7 @@ class YouPage extends ConsumerWidget {
     return LargeTitlePage(
       background: const ArtGlow(),
       title: 'You',
+      collapsedTitle: nowPlayingStripFor(ref),
       slivers: [
         SliverToBoxAdapter(
           child: Gutter(

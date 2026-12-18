@@ -934,8 +934,13 @@ class SwitchTile extends StatelessWidget {
 
 /// Large-title page scaffold used by the four tab roots (spec 03 §3).
 class LargeTitlePage extends StatefulWidget {
-  const LargeTitlePage({required this.title, required this.slivers, this.actions = const [], this.onRefresh, this.controller, this.background, super.key});
+  const LargeTitlePage({required this.title, required this.slivers, this.actions = const [], this.onRefresh, this.controller, this.background, this.collapsedTitle, super.key});
   final String title;
+
+  /// Shown in the bar in place of the small title once the large title
+  /// has scrolled away (Home's now-playing strip). The bar then has no
+  /// hairline; the strip marks the edge itself.
+  final Widget? collapsedTitle;
 
   /// Painted behind the page and scrolled away with it (the art glow).
   final Widget? background;
@@ -964,6 +969,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
     final slivers = widget.slivers;
     final actions = widget.actions;
     final onRefresh = widget.onRefresh;
+    final collapsed = widget.collapsedTitle;
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final g = Layout.gutter(w);
@@ -1000,21 +1006,36 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                   // Clear while expanded so the ambient glow shows; frosted
                   // once collapsed so content scrolls under it, with a
                   // hairline to mark the edge.
-                  Positioned.fill(child: _FrostBar(amount: 1 - t)),
+                  Positioned.fill(
+                    child: _FrostBar(amount: 1 - t, line: collapsed == null),
+                  ),
                   Positioned(
                     left: canPop ? g + 40 * (1 - t) : g,
                     right: g + 56.0 * actions.length * (1 - t),
                     bottom: Space.s + t * 4,
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle.lerp(TypeScale.headline, bigTitle, t)!.copyWith(color: c.text1),
+                    child: Opacity(
+                      // With a strip to take its place, the title fades out
+                      // as it shrinks instead of docking in the bar.
+                      opacity: collapsed == null ? 1 : ((t - 0.25) / 0.75).clamp(0.0, 1.0),
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle.lerp(TypeScale.headline, bigTitle, t)!.copyWith(color: c.text1),
+                        ),
                       ),
                     ),
                   ),
+                  if (collapsed != null && t < 0.5)
+                    Positioned(
+                      left: canPop ? g + 40 : g,
+                      right: g + 56.0 * actions.length,
+                      top: top,
+                      height: kToolbarHeight,
+                      child: Opacity(opacity: ((0.5 - t) / 0.5).clamp(0.0, 1.0), child: collapsed),
+                    ),
                 ],
               );
             },
@@ -1069,8 +1090,9 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
 /// A page's top bar fill: clear at rest, frosted with a hairline under it
 /// once [amount] reaches 1.
 class _FrostBar extends StatelessWidget {
-  const _FrostBar({required this.amount});
+  const _FrostBar({required this.amount, this.line = true});
   final double amount;
+  final bool line;
 
   @override
   Widget build(BuildContext context) {
@@ -1081,7 +1103,7 @@ class _FrostBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.bg.withValues(alpha: t * (blur ? 0.72 : 0.96)),
         border: Border(
-          bottom: BorderSide(color: c.line.withValues(alpha: t)),
+          bottom: BorderSide(color: line ? c.line.withValues(alpha: t) : const Color(0x00000000)),
         ),
       ),
     );
