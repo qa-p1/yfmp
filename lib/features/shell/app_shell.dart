@@ -254,18 +254,13 @@ class FloatingTabBar extends StatelessWidget {
                                   if (i != index) unawaited(HapticFeedback.selectionClick());
                                   onSelect(i);
                                 },
-                                child: ExcludeSemantics(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(i == index ? _active[i] : _icons[i], size: 22, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        _labels[i],
-                                        maxLines: 1,
-                                        style: TypeScale.micro.copyWith(fontWeight: FontWeight.w700, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                      ),
-                                    ],
+                                // Icons only; the name stays for screen
+                                // readers and shows on long press.
+                                child: Tooltip(
+                                  message: _labels[i],
+                                  excludeFromSemantics: true,
+                                  child: Center(
+                                    child: Icon(i == index ? _active[i] : _icons[i], size: 26, color: i == index ? on : on.withValues(alpha: 0.62)),
                                   ),
                                 ),
                               ),

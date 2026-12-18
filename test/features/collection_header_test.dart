@@ -20,18 +20,18 @@ void main() {
           theme: buildTheme(YColors.dark(AccentChoice.values.first)),
           home: Scaffold(
             body: ListView(
-              children: [
+              children: const [
                 CollectionHeader(
                   title: 'Goat',
                   eyebrow: 'Playlist',
                   stats: '1 song',
-                  glowColors: const [Color(0xFF334455)],
-                  art: const SizedBox(key: Key('art'), width: 236, height: 236),
+                  glowColors: [Color(0xFF334455)],
+                  art: SizedBox(key: Key('art'), width: 236, height: 236),
                   actions: [
-                    const SizedBox(key: Key('play'), width: 110, height: 48),
-                    const SizedBox(width: 130, height: 48),
-                    const SizedBox(width: 44, height: 44),
-                    const SizedBox(key: Key('more'), width: 44, height: 44),
+                    SizedBox(key: Key('play'), width: 110, height: 48),
+                    SizedBox(width: 130, height: 48),
+                    SizedBox(width: 44, height: 44),
+                    SizedBox(key: Key('more'), width: 44, height: 44),
                   ],
                 ),
               ],

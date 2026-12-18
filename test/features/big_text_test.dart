@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,16 +52,16 @@ void main() {
       expect(t.getSize(find.byType(MiniPlayer)).height, lessThanOrEqualTo(Layout.miniPlayerHeight));
     });
 
-    testWidgets('the tab bar fits at text size ${scale}x', (t) async {
+    testWidgets('the tab bar fits at text size ${scale}x, icons only', (t) async {
       await t.binding.setSurfaceSize(const Size(390, 844));
       await t.pumpWidget(_app(scale, FloatingTabBar(index: 0, onSelect: (_) {})));
       await t.pump();
       expect(t.takeException(), isNull);
+      // Icons only: no visible names, but each tab keeps its name for
+      // screen readers.
       for (final label in ['Home', 'Search', 'Library', 'You']) {
-        final text = find.text(label);
-        final p = t.renderObject<RenderParagraph>(text);
-        expect(p.didExceedMaxLines, isFalse, reason: '$label is cut off');
-        expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: '$label is clipped');
+        expect(find.text(label), findsNothing);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
       }
     });
   }

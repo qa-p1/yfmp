@@ -10,7 +10,10 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         theme: buildTheme(colors),
-        home: const LargeTitlePage(title: 'Insights', slivers: [SliverToBoxAdapter(child: SizedBox(height: 40))]),
+        home: const LargeTitlePage(
+          title: 'Insights',
+          slivers: [SliverToBoxAdapter(child: SizedBox(height: 40))],
+        ),
       ),
     );
     final material = t.widget<Material>(find.descendant(of: find.byType(LargeTitlePage), matching: find.byType(Material)).first);
