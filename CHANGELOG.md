@@ -3,6 +3,18 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.3.0-beta.1 - 2026-12-18
+
+- **A new look**: A dark design lit by soft colour from the song you're playing, a new typeface, and bigger, bolder pages throughout.
+- **Floating tab bar and player**: The tab bar and mini player float above the page as frosted capsules, and the tab highlight springs to the tab you pick.
+- **Straight to picking artists**: The welcome and "You're in" screens are gone; YFMP opens on a new artist picker with a Skip button.
+- **Home rebuilt**: Today's pick and your mixes are big cards you swipe through, Quick picks page sideways in columns, and Jump back in is a row of tiles.
+- **New artist page**: The artist's photo fills the top of the page with their name over it, then Play, Radio, Follow, a ranked Popular list and Fans also like.
+- **Album and playlist pages**: The cover floats on a glow in its own colours.
+- **Lyrics that move with the song**: The current line fills with colour as it is sung, and the next lines spring into place one after another.
+- **Full player**: A big white play button, the cover eases back when paused, and a lyrics card shows the line being sung.
+- **Settings in rounded groups**: Settings rows sit in rounded boxes with new toggles.
+
 ## 0.2.0-beta.2 - 2026-12-18
 
 - **Songs play on iPhone, Android, Mac and Windows again**: The player on those systems lacks the sound filters YFMP asked for, so songs sat at 0:00; loudness levelling now goes through the player volume and the EQ uses only what every player has.
