@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/errors/app_failure.dart';
@@ -97,7 +98,7 @@ class PlaybackController {
   Future<void> init() async {
     for (final d in _decks) {
       await d.configure();
-      await d.setFilter(_filterFor(null));
+      await d.applyChain(_chainFor(null));
     }
     _attach(0);
     _attach(1);
@@ -141,7 +142,8 @@ class PlaybackController {
       ..add(
         s.error.listen((e) {
           Log.w('deck', '${d.name}: $e');
-          if (i == _active) _deckFailed = true;
+          // The deck recovers from a filter failure by itself.
+          if (i == _active && !Deck.isFilterError(e)) _deckFailed = true;
         }),
       );
   }
@@ -342,8 +344,8 @@ class PlaybackController {
   Future<void> applySound() async {
     final s = settings.sound;
     _applySpeed(s);
-    await _deck.setFilter(_filterFor(_currentGain));
-    await _standby.setFilter(_filterFor(_standbyGain));
+    await _deck.applyChain(_chainFor(_currentGain));
+    await _standby.applyChain(_chainFor(_standbyGain));
   }
 
   void _applySpeed(SoundSettings s) {
@@ -354,7 +356,14 @@ class PlaybackController {
     _emit(_state.copyWith(speed: s.speed));
   }
 
-  String _filterFor(double? loudnessDb) => buildAudioFilter(settings.sound, trackGainDb: normalizationGainDb(loudnessDb: loudnessDb));
+  /// Filters this device's player actually has (spec 04 §7).
+  final FilterSupport _filters = FilterSupport.current(isLinux: Platform.isLinux);
+
+  AudioChain _chainFor(double? loudnessDb) => buildAudioChain(
+    settings.sound,
+    trackGainDb: normalizationGainDb(loudnessDb: loudnessDb),
+    support: _filters,
+  );
 
   // ---------------------------------------------------- sleep and A–B
 
@@ -428,7 +437,7 @@ class PlaybackController {
       await prep;
       if (seq != _openSeq) return;
       _currentGain = await locator.loudnessFor(t);
-      await _deck.setFilter(_filterFor(_currentGain));
+      await _deck.applyChain(_chainFor(_currentGain));
       await _deck.open(url, t.id, play: play, start: start);
       _beginListen(t);
       unawaited(_refreshGaplessNext());
@@ -495,7 +504,7 @@ class PlaybackController {
     }
     _finishListen();
     _currentGain = await locator.loudnessFor(t);
-    await _deck.setFilter(_filterFor(_currentGain));
+    await _deck.applyChain(_chainFor(_currentGain));
     _emit(
       _state.copyWith(
         track: t,
@@ -601,7 +610,7 @@ class PlaybackController {
     try {
       final url = await locator.urlFor(next);
       _standbyGain = await locator.loudnessFor(next);
-      await _standby.setFilter(_filterFor(_standbyGain));
+      await _standby.applyChain(_chainFor(_standbyGain));
       await _standby.setVolume(0);
       await _standby.open(url, next.id);
       final out = _deck;

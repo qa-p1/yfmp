@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -235,14 +236,16 @@ class _SoundTab extends ConsumerWidget {
             ),
           ),
         ),
-        _Label('Balance', snd.balance == 0 ? 'Centre' : (snd.balance < 0 ? 'L ${(-snd.balance * 100).round()}' : 'R ${(snd.balance * 100).round()}')),
-        Slider(
-          value: snd.balance,
-          min: -1,
-          max: 1,
-          divisions: 20,
-          onChanged: (v) => set(snd.copyWith(balance: v)),
-        ),
+        if (FilterSupport.current(isLinux: Platform.isLinux).has('pan')) ...[
+          _Label('Balance', snd.balance == 0 ? 'Centre' : (snd.balance < 0 ? 'L ${(-snd.balance * 100).round()}' : 'R ${(snd.balance * 100).round()}')),
+          Slider(
+            value: snd.balance,
+            min: -1,
+            max: 1,
+            divisions: 20,
+            onChanged: (v) => set(snd.copyWith(balance: v)),
+          ),
+        ],
         SwitchTile(
           inset: false,
           title: 'Mono',
