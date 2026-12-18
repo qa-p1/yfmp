@@ -213,68 +213,71 @@ class FloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final on = c.isDark ? const Color(0xFFFFFFFF) : c.text1;
-    return Glass(
-      radius: Layout.navHeight / 2,
-      child: SizedBox(
-        height: Layout.navHeight,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final cell = (box.maxWidth - 12) / 4;
-            return Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 550),
-                  curve: YCurves.spring,
-                  top: 6,
-                  bottom: 6,
-                  left: 6 + cell * index,
-                  width: cell,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
-                      borderRadius: BorderRadius.circular(27),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: Layout.barMaxTextScale,
+      child: Glass(
+        radius: Layout.navHeight / 2,
+        child: SizedBox(
+          height: Layout.navHeight,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final cell = (box.maxWidth - 12) / 4;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 550),
+                    curve: YCurves.spring,
+                    top: 6,
+                    bottom: 6,
+                    left: 6 + cell * index,
+                    width: cell,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
+                        borderRadius: BorderRadius.circular(27),
+                      ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < 4; i++)
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            selected: i == index,
-                            label: _labels[i],
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                if (i != index) unawaited(HapticFeedback.selectionClick());
-                                onSelect(i);
-                              },
-                              child: ExcludeSemantics(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(i == index ? _active[i] : _icons[i], size: 22, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _labels[i],
-                                      maxLines: 1,
-                                      style: TypeScale.micro.copyWith(fontWeight: FontWeight.w700, color: i == index ? on : on.withValues(alpha: 0.62)),
-                                    ),
-                                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: i == index,
+                              label: _labels[i],
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  if (i != index) unawaited(HapticFeedback.selectionClick());
+                                  onSelect(i);
+                                },
+                                child: ExcludeSemantics(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(i == index ? _active[i] : _icons[i], size: 22, color: i == index ? on : on.withValues(alpha: 0.62)),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _labels[i],
+                                        maxLines: 1,
+                                        style: TypeScale.micro.copyWith(fontWeight: FontWeight.w700, color: i == index ? on : on.withValues(alpha: 0.62)),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
