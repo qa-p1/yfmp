@@ -751,11 +751,17 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
       ],
     );
     final body = onRefresh == null ? scroll : RefreshIndicator(onRefresh: onRefresh, color: c.accentText, child: scroll);
-    return Stack(
-      children: [
-        Positioned.fill(child: body),
-        BackToTop(controller: _controller),
-      ],
+    // The page's own Material: ink (cards, press highlights) paints inside the
+    // page and hides with it. Without it, ink lands on the shell's Material
+    // and stays on screen when another page covers this one.
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(child: body),
+          BackToTop(controller: _controller),
+        ],
+      ),
     );
   }
 }
