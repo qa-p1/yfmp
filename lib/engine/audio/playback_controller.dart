@@ -215,6 +215,9 @@ class PlaybackController {
 
   Future<void> play() async {
     if (queue.current == null) return;
+    // After a failed open the deck may still hold the previous song: play
+    // means "try this one again", not "resume that one".
+    if (_state.error != null) return retry();
     if (_deck.trackId == null) {
       final at = _resumeAt;
       _resumeAt = null;
@@ -225,6 +228,12 @@ class PlaybackController {
   }
 
   Future<void> pause() => _deck.player.pause();
+
+  /// Opens the current song again from the start (Retry after a failure).
+  Future<void> retry() {
+    _failStreak = 0;
+    return _startCurrent();
+  }
 
   Future<void> toggle() => _state.playing ? pause() : play();
 

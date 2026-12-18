@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../app/providers.dart';
+import '../../core/errors/messages.dart';
 import '../../core/design/colors.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/springs.dart';
@@ -19,6 +20,7 @@ import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/tiles.dart';
 import 'controls.dart';
+import 'play_error.dart';
 import 'devices_sheet.dart';
 import 'living_backdrop.dart';
 import 'lyrics_view.dart';
@@ -412,6 +414,7 @@ class _NowPlaying extends ConsumerWidget {
                 loopA: st?.loopA,
                 loopB: st?.loopB,
               ),
+              if (!remote && st?.error != null) PlayErrorBar(message: userMessage(st!.error!), color: t.text1, onRetry: controls.retry, onSkip: controls.next),
               const SizedBox(height: Space.s),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
