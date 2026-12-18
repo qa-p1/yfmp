@@ -274,9 +274,9 @@ class AppServices {
     await db.delete(db.lyricsCache).go();
     await db.delete(db.artworkPalettes).go();
     yt.clearCaches();
+    // Not dirs.art: it holds the covers of your own music files, which the
+    // library points at and only a fresh import would bring back.
     await ArtworkStore.shared?.clearCache();
-    if (dirs.art.existsSync()) await dirs.art.delete(recursive: true);
-    await dirs.art.create(recursive: true);
   }
 
   /// Settings › Reset › Reset app: caches, this device's settings and sync

@@ -20,6 +20,7 @@ import '../common/toast.dart';
 import '../player/controls.dart';
 import '../player/devices_sheet.dart';
 import '../search/search_page.dart' show searchFocusRequests;
+import '../settings/settings_screen.dart' show SettingsSection;
 import 'app_shell.dart';
 
 class _Intent extends Intent {
@@ -324,8 +325,8 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
       _Cmd('Go to Library', YIcons.library, () => nav.goTab(2)),
       _Cmd('Go to Downloads', YIcons.download, () => nav.goPath('/you/downloads')),
       _Cmd('Go to Insights', YIcons.insights, () => nav.goPath('/you/insights')),
-      for (final sec in const ['playback', 'audio', 'downloads', 'storage', 'appearance', 'home', 'sync', 'library', 'desktop', 'privacy', 'updates'])
-        _Cmd('Open settings: ${sec[0].toUpperCase()}${sec.substring(1)}', YIcons.settings, () => nav.openSettings(sec)),
+      for (final sec in SettingsSection.values.where((s) => s.visible)) _Cmd('Open settings: ${sec.title}', YIcons.settings, () => nav.openSettings(sec.name)),
+      _Cmd('Open About and updates', YIcons.info, () => nav.goPath('/you/about')),
       _Cmd('Toggle theme', YIcons.settings, () {
         final cur = s.settings.get(Settings.themeMode);
         s.settings.set(Settings.themeMode, cur == 'dark' ? 'light' : 'dark');

@@ -20,6 +20,7 @@ import '../../engine/audio/playback_timings.dart';
 import '../common/art_glow.dart';
 import '../common/sheets.dart';
 import '../common/toast.dart';
+import '../settings/settings_screen.dart';
 
 const repoUrl = 'https://github.com/qa-p1/yfmp';
 
@@ -173,6 +174,8 @@ class AboutScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: Space.l),
+            const ResetSettings(),
             Padding(
               padding: const EdgeInsets.fromLTRB(Space.xl, Space.l, Space.xl, Space.l),
               child: Row(

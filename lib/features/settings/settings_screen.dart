@@ -30,32 +30,65 @@ import '../player/devices_sheet.dart';
 import '../you/you_page.dart';
 import 'sync_setup_screen.dart';
 
-/// The 13 sections from spec 03 §11, in order. Platform-only sections hide
+/// Settings sections, in order. Updates and reset live in About; audio
+/// quality and Android Auto live in Playback. Platform-only sections hide
 /// where they don't apply.
 enum SettingsSection {
   playback('Playback', YIcons.play),
-  quality('Audio quality', YIcons.waveform),
   downloads('Downloads', YIcons.download),
   storage('Storage & backup', YIcons.folderAdd),
   appearance('Appearance', YIcons.textSize),
   home('Home', YIcons.home),
   sync('Sync & devices', YIcons.sync),
   library('Library', YIcons.library),
-  auto('Android Auto', YIcons.radio),
   desktop('Desktop', YIcons.desktop),
-  privacy('Privacy', YIcons.history),
-  updates('Updates', YIcons.refresh),
-  reset('Reset', YIcons.delete);
+  privacy('Privacy', YIcons.history);
 
   const SettingsSection(this.title, this.icon);
   final String title;
   final IconData icon;
 
   bool get visible => switch (this) {
-    auto => Platform.isAndroid,
     desktop => isDesktop,
     _ => true,
   };
+}
+
+/// The section a settings link names, including the names of sections that
+/// were folded into Playback.
+SettingsSection? settingsSectionFor(String? name) => switch (name) {
+  'quality' || 'auto' => SettingsSection.playback,
+  _ => SettingsSection.values.asNameMap()[name],
+};
+
+/// Automatic downloads: one choice over "keep liked songs downloaded" and
+/// "download your N most played". Values: off, liked, liked_N, top_N.
+String autoDownloadValue({required bool liked, required int top}) => switch ((liked, top)) {
+  (false, 0) => 'off',
+  (true, 0) => 'liked',
+  (true, _) => 'liked_$top',
+  (false, _) => 'top_$top',
+};
+
+({bool liked, int top}) autoDownloadSettings(String value) {
+  final parts = value.split('_');
+  final top = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+  return (liked: parts.first == 'liked', top: top);
+}
+
+Map<String, String> autoDownloadOptions(String current) {
+  final options = {
+    'off': 'Off',
+    'liked': 'Liked songs',
+    'liked_25': 'Liked songs and your 25 most played',
+    'liked_50': 'Liked songs and your 50 most played',
+    'liked_100': 'Liked songs and your 100 most played',
+  };
+  if (!options.containsKey(current)) {
+    final top = autoDownloadSettings(current).top;
+    options[current] = 'Your $top most played';
+  }
+  return options;
 }
 
 class SettingsScreen extends ConsumerWidget {
@@ -66,7 +99,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
-    final current = SettingsSection.values.asNameMap()[section];
+    final current = settingsSectionFor(section);
     final sections = SettingsSection.values.where((s) => s.visible).toList();
 
     Widget row(IconData icon, String title, {required bool sel, VoidCallback? onTap, bool chevron = true}) => SettingsTile(
@@ -89,13 +122,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
       ];
       return [
-        SettingsGroup(children: rows.sublist(0, rows.length - 1)),
+        SettingsGroup(children: rows),
         const SizedBox(height: Space.m),
         SettingsGroup(
-          children: [
-            row(YIcons.info, 'About', sel: false, onTap: () => context.push('/you/about')),
-            rows.last,
-          ],
+          children: [row(YIcons.info, 'About, updates and reset', sel: false, onTap: () => context.push('/you/about'))],
         ),
       ];
     }
@@ -165,19 +195,15 @@ class _SectionBody extends ConsumerWidget {
     ref.watch(settingsTickProvider);
     final s = ref.read(servicesProvider);
     final children = switch (section) {
-      SettingsSection.playback => _playback(context, s),
-      SettingsSection.quality => _quality(context, s),
+      SettingsSection.playback => [..._playback(context, s), ..._quality(context, s), if (Platform.isAndroid) ..._auto(context)],
       SettingsSection.downloads => _downloads(context, s),
       SettingsSection.storage => [const _Storage()],
       SettingsSection.appearance => _appearance(context, s),
       SettingsSection.home => _home(context, ref, s),
       SettingsSection.sync => [const _SyncSection()],
       SettingsSection.library => [const _LibrarySection()],
-      SettingsSection.auto => _auto(context, s),
       SettingsSection.desktop => _desktop(context, s),
       SettingsSection.privacy => _privacy(context, ref, s),
-      SettingsSection.updates => _updates(context, ref, s),
-      SettingsSection.reset => [const _ResetSection()],
     };
     if (sliver) return SliverList.list(children: groupSettings(children));
     return ListView(
@@ -209,21 +235,6 @@ class _SectionBody extends ConsumerWidget {
           await s.player.applySound();
         },
       ),
-      _Choice<double>(
-        title: 'Default speed',
-        value: sound.speed,
-        options: {0.75: '0.75×', 0.9: '0.9×', 1.0: 'Normal', 1.1: '1.1×', 1.25: '1.25×', 1.5: '1.5×'},
-        onChanged: (v) async {
-          await st.setSound(sound.copyWith(speed: v));
-          await s.player.applySound();
-        },
-      ),
-      _Choice<int>(
-        title: 'Seek distance',
-        value: st.get(Settings.seekSec),
-        options: const {5: '5 seconds', 10: '10 seconds', 15: '15 seconds', 30: '30 seconds'},
-        onChanged: (v) => st.set(Settings.seekSec, v),
-      ),
       SwitchTile(
         title: 'Resume where you left off',
         subtitle: 'Restore the queue when YFMP opens (paused)',
@@ -239,6 +250,7 @@ class _SectionBody extends ConsumerWidget {
   List<Widget> _quality(BuildContext context, AppServices s) {
     final st = s.settings;
     return [
+      const _Header('Audio quality'),
       _Choice<String>(title: 'Streaming on Wi-Fi', value: st.get(Settings.streamQuality), options: _qualities, onChanged: (v) => st.set(Settings.streamQuality, v)),
       if (s.isMobile) _Choice<String>(title: 'Streaming on mobile data', value: st.get(Settings.streamQualityMobile), options: _qualities, onChanged: (v) => st.set(Settings.streamQualityMobile, v)),
       _Choice<String>(title: 'Downloads', value: st.get(Settings.downloadQuality), options: _qualities, onChanged: (v) => st.set(Settings.downloadQuality, v)),
@@ -249,27 +261,18 @@ class _SectionBody extends ConsumerWidget {
   List<Widget> _downloads(BuildContext context, AppServices s) {
     final st = s.settings;
     final folder = st.get(Settings.downloadFolder);
+    final auto = autoDownloadValue(liked: st.get(Settings.keepLikedDownloaded), top: st.get(Settings.smartDownloads));
     return [
       if (s.isMobile) SwitchTile(title: 'Download over mobile data', value: st.get(Settings.downloadOnMobile), onChanged: (v) => st.set(Settings.downloadOnMobile, v)),
-      _Choice<int>(
-        title: 'Simultaneous downloads',
-        value: st.get(Settings.parallelDownloads),
-        options: const {1: '1', 2: '2', 3: '3', 4: '4', 6: '6'},
-        onChanged: (v) => st.set(Settings.parallelDownloads, v),
-      ),
       SwitchTile(title: 'Include lyrics', value: st.get(Settings.downloadLyrics), onChanged: (v) => st.set(Settings.downloadLyrics, v)),
-      SwitchTile(
-        title: 'Keep liked songs downloaded',
-        subtitle: 'New likes download automatically',
-        value: st.get(Settings.keepLikedDownloaded),
-        onChanged: (v) => st.set(Settings.keepLikedDownloaded, v),
-      ),
-      _Choice<int>(
-        title: 'Smart downloads',
-        value: st.get(Settings.smartDownloads),
-        options: const {0: 'Off', 25: 'Your 25 most played', 50: 'Your 50 most played', 100: 'Your 100 most played'},
+      _Choice<String>(
+        title: 'Download automatically',
+        value: auto,
+        options: autoDownloadOptions(auto),
         onChanged: (v) async {
-          await st.set(Settings.smartDownloads, v);
+          final pick = autoDownloadSettings(v);
+          await st.set(Settings.keepLikedDownloaded, pick.liked);
+          await st.set(Settings.smartDownloads, pick.top);
           final n = await s.downloads.syncSmart();
           if (n > 0) showToast('Downloading ${plural(n, 'song')} you play a lot');
         },
@@ -374,32 +377,35 @@ class _SectionBody extends ConsumerWidget {
       ),
       SwitchTile(title: 'Show your mixes', value: st.get(Settings.showMixes), onChanged: (v) => st.set(Settings.showMixes, v)),
       SwitchTile(title: 'Show charts', value: st.get(Settings.showCharts), onChanged: (v) => st.set(Settings.showCharts, v)),
-      SettingsTile(
-        title: 'Rebuild mixes now',
-        subtitle: 'Mixes refresh once a day on their own',
-        onTap: () async {
-          await s.mixes.rebuild();
-          ref
-            ..invalidate(mixesProvider)
-            ..invalidate(todaysPickProvider);
-          showToast('Mixes rebuilt');
-        },
-      ),
     ];
   }
 
-  List<Widget> _auto(BuildContext context, AppServices s) => [
-    const _Note(
-      'YFMP works with Android Auto: Home, your library and search show on the car screen, and the steering wheel controls playback.\n\n'
-      'Android Auto only lists apps from the Play Store unless you allow others once:\n'
-      '1. Open the Android Auto settings on your phone.\n'
-      '2. Tap “Version” ten times to turn on developer settings.\n'
-      '3. In the menu (⋮), open Developer settings and turn on “Unknown sources”.\n'
-      '4. Connect to your car or the Android Auto desktop head unit.',
-    ),
+  List<Widget> _auto(BuildContext context) => [
     SettingsTile(
-      title: 'Open Android Auto settings',
-      onTap: () => launchUrl(Uri.parse('android-app://com.google.android.projection.gearhead'), mode: LaunchMode.externalApplication),
+      title: 'Android Auto',
+      subtitle: 'Show YFMP on your car’s screen',
+      onTap: () => showYDialog<void>(
+        context,
+        builder: (ctx) => YDialog(
+          title: 'Android Auto',
+          message:
+              'Home, your library and search show on the car screen, and the steering wheel controls playback.\n\n'
+              'Android Auto only lists Play Store apps unless you allow others once:\n'
+              '1. Open the Android Auto settings on your phone.\n'
+              '2. Tap “Version” ten times to turn on developer settings.\n'
+              '3. In the menu (⋮), open Developer settings and turn on “Unknown sources”.',
+          actions: [
+            YButton(label: 'Close', kind: YButtonKind.secondary, onPressed: () => Navigator.pop(ctx)),
+            YButton(
+              label: 'Open Android Auto',
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await launchUrl(Uri.parse('android-app://com.google.android.projection.gearhead'), mode: LaunchMode.externalApplication);
+              },
+            ),
+          ],
+        ),
+      ),
     ),
   ];
 
@@ -462,29 +468,6 @@ class _SectionBody extends ConsumerWidget {
         },
       ),
       const _Note('YFMP has no analytics and no account. YouTube sees the songs you stream, like any player. If you turn on sync, your library is stored in your own Supabase project.'),
-    ];
-  }
-
-  List<Widget> _updates(BuildContext context, WidgetRef ref, AppServices s) {
-    final st = s.settings;
-    final update = ref.watch(updateProvider).value;
-    return [
-      SwitchTile(title: 'Check automatically', value: st.get(Settings.autoUpdateCheck), onChanged: (v) => st.set(Settings.autoUpdateCheck, v)),
-      SettingsTile(
-        title: 'Check now',
-        subtitle: update == null ? 'Version ${s.version}' : 'Version ${update.version} is available',
-        onTap: () async {
-          final u = await s.updates.check(beta: st.get(Settings.betaBuilds), force: true);
-          ref.invalidate(updateProvider);
-          if (u == null) {
-            showToast('You’re up to date');
-          } else {
-            await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
-          }
-        },
-      ),
-      SwitchTile(title: 'Beta versions', subtitle: 'Get new features early; may have bugs', value: st.get(Settings.betaBuilds), onChanged: (v) => st.set(Settings.betaBuilds, v)),
-      const _Note('Updates come from GitHub releases and are checked against their published checksums.'),
     ];
   }
 }
@@ -604,22 +587,9 @@ class _Storage extends ConsumerWidget {
           options: {0: 'Automatic (${s.isMobile ? '1 GB' : '2 GB'})', 512: '512 MB', 1024: '1 GB', 2048: '2 GB', 4096: '4 GB', 8192: '8 GB'},
           onChanged: (v) => st.set(Settings.cacheLimitMb, v),
         ),
-        _Choice<int>(
-          title: 'Keep cached songs for',
-          value: st.get(Settings.cacheRetentionDays),
-          options: const {7: '1 week', 30: '30 days', 90: '90 days'},
-          onChanged: (v) => st.set(Settings.cacheRetentionDays, v),
-        ),
         SettingsTile(
-          title: 'Clear stream cache',
-          onTap: () async {
-            await s.cache.clearStreamCache();
-            ref.invalidate(storageUsageProvider);
-            showToast('Stream cache cleared');
-          },
-        ),
-        SettingsTile(
-          title: 'Clear artwork and lyrics',
+          title: 'Clear caches',
+          subtitle: 'Streamed songs, artwork and lyrics. Downloads and your library stay.',
           onTap: () async {
             await s.clearCaches();
             ref.invalidate(storageUsageProvider);
@@ -838,8 +808,9 @@ class _LibrarySection extends ConsumerWidget {
   }
 }
 
-class _ResetSection extends ConsumerWidget {
-  const _ResetSection();
+/// Reset app and Erase everything, shown at the end of About.
+class ResetSettings extends ConsumerWidget {
+  const ResetSettings({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -847,15 +818,6 @@ class _ResetSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: groupSettings([
-        SettingsTile(
-          title: 'Clear caches',
-          subtitle: 'Stream cache, artwork and lyrics. Your library stays.',
-          onTap: () async {
-            await s.clearCaches();
-            ref.invalidate(storageUsageProvider);
-            showToast('Caches cleared');
-          },
-        ),
         SettingsTile(
           title: 'Reset app',
           subtitle: 'Caches, this device’s settings and sync sign-in. Keeps your library and downloads.',
