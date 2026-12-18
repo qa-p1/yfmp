@@ -126,10 +126,14 @@ class PersonalHomeService {
         }),
     ]);
     final played = {for (final t in tracks.values) ?t.albumId};
-    final newReleases = collectNewReleases([
-      for (final p in pages)
-        if (p != null) [...p.singles, ...p.albums]..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0)),
-    ], played: played, year: now.year);
+    final newReleases = collectNewReleases(
+      [
+        for (final p in pages)
+          if (p != null) [...p.singles, ...p.albums]..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0)),
+      ],
+      played: played,
+      year: now.year,
+    );
 
     // Because you play: a different one of your top five each day.
     String? becauseArtist;

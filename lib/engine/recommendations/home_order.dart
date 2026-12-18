@@ -7,22 +7,31 @@ class HomeUsage {
   final Map<String, List<int>> uses;
   final Map<String, int> firstSeen;
 
-  static const _keep = 60 * 86400000;
+  static const int _keep = 60 * 86400000;
 
-  HomeUsage recorded(String section, int nowMs) => HomeUsage(uses: {
-    ...uses,
-    section: [...?uses[section], nowMs],
-  }, firstSeen: firstSeen);
+  HomeUsage recorded(String section, int nowMs) => HomeUsage(
+    uses: {
+      ...uses,
+      section: [...?uses[section], nowMs],
+    },
+    firstSeen: firstSeen,
+  );
 
-  HomeUsage seen(Iterable<String> sections, int nowMs) => HomeUsage(uses: uses, firstSeen: {
-    for (final s in sections) s: nowMs,
-    ...firstSeen,
-  });
+  HomeUsage seen(Iterable<String> sections, int nowMs) => HomeUsage(
+    uses: uses,
+    firstSeen: {
+      for (final s in sections) s: nowMs,
+      ...firstSeen,
+    },
+  );
 
-  HomeUsage pruned(int nowMs) => HomeUsage(uses: {
-    for (final e in uses.entries)
-      if (e.value.where((t) => t >= nowMs - _keep).toList() case final kept when kept.isNotEmpty) e.key: kept,
-  }, firstSeen: firstSeen);
+  HomeUsage pruned(int nowMs) => HomeUsage(
+    uses: {
+      for (final e in uses.entries)
+        if (e.value.where((t) => t >= nowMs - _keep).toList() case final kept when kept.isNotEmpty) e.key: kept,
+    },
+    firstSeen: firstSeen,
+  );
 
   Map<String, Object?> toJson() => {'uses': uses, 'seen': firstSeen};
 

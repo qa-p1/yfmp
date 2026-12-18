@@ -14,8 +14,8 @@ import '../recommendations/taste_service.dart';
 import '../youtube/youtube_music.dart';
 import 'deck.dart';
 import 'filter_chain.dart';
-import 'playback_timings.dart';
 import 'playback_state.dart';
+import 'playback_timings.dart';
 import 'queue.dart';
 
 /// Where a track's audio comes from: a downloaded/local file, a cached

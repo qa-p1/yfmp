@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import '../../data/db/database.dart';
-import '../models.dart';
 import '../../data/repositories/library_repository.dart';
+import '../models.dart';
 import 'taste.dart';
 
 /// Builds the [TasteProfile] from history and likes, at most once every
