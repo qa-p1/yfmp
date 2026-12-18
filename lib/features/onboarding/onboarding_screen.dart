@@ -234,12 +234,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     kind: _picked.isEmpty ? YButtonKind.secondary : YButtonKind.primary,
                     onPressed: () async {
                       final s = ref.read(servicesProvider);
+                      // The mixes rebuild outlives this screen: invalidate through the container, not ref.
+                      final container = ProviderScope.containerOf(context, listen: false);
                       await s.library.setTasteSeeds(_picked.values.toList());
                       for (final a in _picked.values) {
                         await s.library.setArtistFollowed(a, true);
                       }
-                      if (_picked.isNotEmpty) unawaited(s.mixes.rebuild().then((_) => ref.invalidate(mixesProvider)));
-                      setState(() => _step = 2);
+                      if (_picked.isNotEmpty) unawaited(s.mixes.rebuild().then((_) => container.invalidate(mixesProvider)));
+                      if (mounted) setState(() => _step = 2);
                     },
                   ),
                 ),
