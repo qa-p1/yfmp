@@ -68,26 +68,46 @@ class SettingsScreen extends ConsumerWidget {
     final current = SettingsSection.values.asNameMap()[section];
     final sections = SettingsSection.values.where((s) => s.visible).toList();
 
-    Widget list({SettingsSection? selected}) => ListView(
-      padding: const EdgeInsets.symmetric(vertical: Space.s),
-      children: [
+    Widget row(IconData icon, String title, {required bool sel, VoidCallback? onTap, bool chevron = true}) => ListTile(
+      selected: sel,
+      selectedTileColor: c.text1.withValues(alpha: 0.08),
+      leading: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(color: sel ? c.accent : c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(9)),
+        child: Icon(icon, size: 18, color: sel ? c.onAccent : c.text1),
+      ),
+      title: Text(title, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
+      trailing: chevron ? Icon(YIcons.chevronRight, color: c.text2, size: 18) : null,
+      onTap: onTap,
+    );
+
+    Widget list({SettingsSection? selected}) {
+      final rows = [
         for (final s in sections)
-          ListTile(
-            selected: s == selected,
-            selectedTileColor: c.surface2,
-            leading: Icon(s.icon, color: s == selected ? c.accentText : c.text1),
-            title: Text(s.title, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-            trailing: selected == null ? Icon(YIcons.chevronRight, color: c.text2, size: 18) : null,
+          row(
+            s.icon,
+            s.title,
+            sel: s == selected,
+            chevron: selected == null,
             onTap: () => s == selected ? null : (selected == null ? context.push('/you/settings/${s.name}') : context.go('/you/settings/${s.name}')),
           ),
-        ListTile(
-          leading: Icon(YIcons.info, color: c.text1),
-          title: Text('About', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-          onTap: () => context.push('/you/about'),
-        ),
-        const SizedBox(height: Layout.scrollEnd),
-      ],
-    );
+      ];
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: Space.s),
+        children: [
+          SettingsGroup(children: rows.sublist(0, rows.length - 1)),
+          const SizedBox(height: Space.m),
+          SettingsGroup(
+            children: [
+              row(YIcons.info, 'About', sel: false, onTap: () => context.push('/you/about')),
+              rows.last,
+            ],
+          ),
+          const SizedBox(height: Layout.scrollEnd),
+        ],
+      );
+    }
 
     final back = GoRouter.of(context).canPop() ? YIconButton(icon: YIcons.back, label: 'Back', onPressed: () => context.pop()) : null;
 
@@ -155,8 +175,8 @@ class _SectionBody extends ConsumerWidget {
     };
     return ListView(
       key: PageStorageKey(section),
-      padding: const EdgeInsets.only(bottom: Layout.scrollEnd),
-      children: children,
+      padding: const EdgeInsets.only(top: Space.s, bottom: Layout.scrollEnd),
+      children: groupSettings(children),
     );
   }
 
@@ -463,6 +483,28 @@ class _SectionBody extends ConsumerWidget {
 }
 
 /// A setting with a few named values; opens a picker dialog.
+/// Puts each run of rows between section labels and notes into one rounded
+/// box (pure layout; labels, notes and spacers stay outside).
+List<Widget> groupSettings(List<Widget> children) {
+  final out = <Widget>[];
+  var run = <Widget>[];
+  void flush() {
+    if (run.isNotEmpty) out.add(SettingsGroup(children: run));
+    run = <Widget>[];
+  }
+
+  for (final w in children) {
+    if (w is _Header || w is _Note || w is SizedBox || w is Divider || w is _DownloadsByAlbum) {
+      flush();
+      if (w is! Divider) out.add(w);
+    } else {
+      run.add(w);
+    }
+  }
+  flush();
+  return out;
+}
+
 class _Choice<T> extends StatelessWidget {
   const _Choice({required this.title, required this.value, required this.options, required this.onChanged});
   final String title;
@@ -545,7 +587,7 @@ class _Storage extends ConsumerWidget {
     final total = usage?.values.fold<int>(0, (a, b) => a + b) ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: groupSettings([
         const _Header('Space used'),
         if (usage == null)
           const Padding(padding: EdgeInsets.all(Space.l), child: SkeletonRows(count: 3))
@@ -649,7 +691,7 @@ class _Storage extends ConsumerWidget {
           },
         ),
         const _Note('If sync is on, a restore merges into every synced device.'),
-      ],
+      ]),
     );
   }
 }
@@ -666,18 +708,18 @@ class _SyncSection extends ConsumerWidget {
     if (!status.enabled) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: groupSettings([
           const _Note('Sync keeps your library the same on all your devices and lets them control each other. It uses your own free Supabase project.'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.l),
             child: YButton(label: 'Set up sync', icon: YIcons.sync, onPressed: () => context.push('/you/sync-setup')),
           ),
-        ],
+        ]),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: groupSettings([
         ListTile(
           leading: Icon(status.phase == SyncPhase.idle ? YIcons.checkCircle : YIcons.sync, color: status.phase == SyncPhase.idle ? c.success : c.text1),
           title: Text(syncStatusText(status), style: TypeScale.bodyStrong.copyWith(color: c.text1)),
@@ -761,7 +803,7 @@ class _SyncSection extends ConsumerWidget {
             }
           },
         ),
-      ],
+      ]),
     );
   }
 }
@@ -777,7 +819,7 @@ class _LibrarySection extends ConsumerWidget {
     final local = ref.watch(localTracksProvider).value ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: groupSettings([
         _Note('Play your own audio files next to everything else. ${plural(local.length, 'file')} on this device.'),
         const _Header('Folders'),
         for (final f in folders)
@@ -821,7 +863,7 @@ class _LibrarySection extends ConsumerWidget {
             },
           ),
         if (s.isDesktop) const _Note('You can also drop files or folders onto the YFMP window.'),
-      ],
+      ]),
     );
   }
 }
@@ -834,7 +876,7 @@ class _ResetSection extends ConsumerWidget {
     final s = ref.read(servicesProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: groupSettings([
         SettingsTile(
           title: 'Clear caches',
           subtitle: 'Stream cache, artwork and lyrics. Your library stays.',
@@ -871,7 +913,7 @@ class _ResetSection extends ConsumerWidget {
             if (context.mounted) context.go('/onboarding');
           },
         ),
-      ],
+      ]),
     );
   }
 }
@@ -905,7 +947,7 @@ class _DownloadsByAlbum extends ConsumerWidget {
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+          children: groupSettings([
             const _Header('Downloads by album'),
             for (final g in groups.take(30))
               ListTile(
@@ -936,7 +978,7 @@ class _DownloadsByAlbum extends ConsumerWidget {
               subtitle: formatBytes(total),
               onTap: () => removeGroup('all downloads', [for (final g in groups) ...g.tracks]),
             ),
-          ],
+          ]),
         );
       },
     );

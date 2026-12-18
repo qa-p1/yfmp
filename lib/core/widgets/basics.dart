@@ -345,11 +345,14 @@ class YChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (bg, fg) = dark ? (selected ? c.text1 : c.text1.withValues(alpha: 0.08), selected ? c.bg : c.text1) : (selected ? c.accent : c.surface2, selected ? c.onAccent : c.text1);
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? c.accent : c.surface2,
+        color: bg,
+        animationDuration: const Duration(milliseconds: 220),
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -359,8 +362,11 @@ class YChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (icon != null) ...[Icon(icon, size: 16, color: selected ? c.onAccent : c.text1), const SizedBox(width: Space.xs)],
-                Text(label, style: TypeScale.callout.copyWith(color: selected ? c.onAccent : c.text1)),
+                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs)],
+                Text(
+                  label,
+                  style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                ),
               ],
             ),
           ),
@@ -404,24 +410,26 @@ class SegmentedTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Dark default: a frosted track with a white chip under the choice.
+    final white = thumb == null && Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 40,
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: background ?? c.surface2, borderRadius: BorderRadius.circular(Radii.pill)),
+      decoration: BoxDecoration(color: background ?? (white ? c.text1.withValues(alpha: 0.1) : c.surface2), borderRadius: BorderRadius.circular(Radii.pill)),
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / labels.length;
           return Stack(
             children: [
               AnimatedPositioned(
-                duration: context.reduceMotion ? Duration.zero : Motion.standard,
-                curve: Motion.standardCurve,
+                duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 480),
+                curve: const Cubic(0.32, 1.28, 0.42, 1),
                 left: w * index,
                 top: 0,
                 bottom: 0,
                 width: w,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: thumb ?? c.surface3, borderRadius: BorderRadius.circular(Radii.pill)),
+                  decoration: BoxDecoration(color: thumb ?? (white ? c.text1 : c.surface3), borderRadius: BorderRadius.circular(Radii.pill)),
                 ),
               ),
               Row(
@@ -439,7 +447,7 @@ class SegmentedTabs extends StatelessWidget {
                               l,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TypeScale.callout.copyWith(color: i == index ? c.text1 : c.text2),
+                              style: TypeScale.callout.copyWith(color: i == index ? (white ? c.bg : c.text1) : c.text2, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ),
@@ -652,6 +660,79 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
+/// The new look's toggle: a 52×32 pill whose white knob springs across.
+class YSwitch extends StatelessWidget {
+  const YSwitch({required this.value, required this.onChanged, super.key});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final dur = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420);
+    return Semantics(
+      toggled: value,
+      enabled: onChanged != null,
+      child: GestureDetector(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Opacity(
+          opacity: onChanged == null ? 0.5 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: 52,
+            height: 32,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: value ? c.accent : c.text1.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+            child: AnimatedAlign(
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              duration: dur,
+              curve: const Cubic(0.32, 1.28, 0.42, 1),
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFFFFF),
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 2))],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded box that holds a run of settings rows, with hairlines between
+/// them (the new look's grouped lists).
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({required this.children, super.key});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs),
+      child: Material(
+        color: c.text1.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, w) in children.indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, indent: Space.l, color: c.line),
+              w,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class SwitchTile extends StatelessWidget {
   const SwitchTile({required this.title, required this.value, required this.onChanged, this.subtitle, this.inset = true, super.key});
   final bool inset;
@@ -667,7 +748,7 @@ class SwitchTile extends StatelessWidget {
       subtitle: subtitle,
       inset: inset,
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      trailing: Switch(value: value, onChanged: onChanged),
+      trailing: YSwitch(value: value, onChanged: onChanged),
     ),
   );
 }
