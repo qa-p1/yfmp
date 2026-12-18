@@ -201,6 +201,7 @@ class _Idle extends ConsumerWidget {
     final g = Layout.gutter(w);
     final cols = w >= Layout.expandedMin ? 4 : (w >= Layout.compactMax ? 3 : 2);
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (history.isNotEmpty) ...[
           SliverToBoxAdapter(
@@ -314,6 +315,7 @@ class _Typing extends ConsumerWidget {
     final mine = link != null ? const <Track>[] : ref.watch(librarySearchProvider(query)).value ?? const <Track>[];
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.symmetric(horizontal: g - Space.s),
       children: [
         if (link != null)
@@ -440,6 +442,7 @@ class _ResultsState extends ConsumerState<_Results> {
     final c = context.colors;
     final top = r.top;
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (top != null)
           SliverToBoxAdapter(
@@ -506,6 +509,7 @@ class _ResultsState extends ConsumerState<_Results> {
           return false;
         },
         child: ListView.builder(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.scrollEnd),
           itemCount: items.length + (_loadingMore ? 1 : 0),
           itemBuilder: (_, i) {

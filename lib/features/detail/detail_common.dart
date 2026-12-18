@@ -61,6 +61,7 @@ class _DetailScaffoldState extends State<DetailScaffold> {
     final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.scrollEnd : Space.x3;
     Widget list = RiseScope(
       child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         controller: _scroll,
         slivers: [
           SliverToBoxAdapter(child: widget.header),

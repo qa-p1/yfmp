@@ -972,6 +972,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final bigTitle = big ? TypeScale.display.copyWith(fontSize: 50, height: 1.05, letterSpacing: -1.2, fontWeight: FontWeight.w800) : TypeScale.largeTitle;
     final scroll = CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       controller: _controller,
       slivers: [
         SliverAppBar(

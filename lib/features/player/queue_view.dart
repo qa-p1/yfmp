@@ -150,6 +150,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
 
     final current = q.current;
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 120),
       children: [
         Padding(
@@ -360,21 +361,25 @@ class QueuePill extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: Space.m),
-            decoration: BoxDecoration(color: on ? tint.text1 : tint.text1.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.pill)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs + 2)],
-                Text(
-                  label,
-                  style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
-                ),
-              ],
+          // 34 tall to look at, 44 tall to hit.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              decoration: BoxDecoration(color: on ? tint.text1 : tint.text1.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs + 2)],
+                  Text(
+                    label,
+                    style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
