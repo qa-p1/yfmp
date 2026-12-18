@@ -159,8 +159,21 @@ ThemeData buildTheme(YColors c) {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : c.surface3),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    sliderTheme: SliderThemeData(activeTrackColor: c.accentText, inactiveTrackColor: c.surface3, thumbColor: c.accentText, overlayColor: c.accent.withValues(alpha: 0.12), trackHeight: 4),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accentText, linearTrackColor: c.surface3),
+    // Dark: a white track and knob like the player's scrubber; light keeps the accent.
+    sliderTheme: SliderThemeData(
+      activeTrackColor: c.isDark ? c.text1 : c.accentText,
+      inactiveTrackColor: c.text1.withValues(alpha: 0.14),
+      thumbColor: c.isDark ? c.text1 : c.accentText,
+      overlayColor: c.text1.withValues(alpha: 0.08),
+      trackHeight: 4,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8, pressedElevation: 2),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.onDrag,
+      valueIndicatorColor: c.surface3,
+      valueIndicatorTextStyle: TypeScale.footnote.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.isDark ? c.text1 : c.accentText, linearTrackColor: c.text1.withValues(alpha: 0.14), circularTrackColor: Colors.transparent),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface1,
       surfaceTintColor: Colors.transparent,

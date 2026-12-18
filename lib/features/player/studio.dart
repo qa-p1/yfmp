@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
@@ -35,22 +36,45 @@ class _StudioPanelState extends ConsumerState<StudioPanel> {
 
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.m),
+        child: Text(
+          'Studio',
+          style: TypeScale.title2.copyWith(color: context.colors.text1, fontWeight: FontWeight.w800),
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.l),
         child: SegmentedTabs(labels: const ['Playback', 'Sound', 'Timer', 'Markers'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
       ),
       Expanded(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.x3),
-          children: [
-            switch (_tab) {
-              0 => const _PlaybackTab(),
-              1 => const _SoundTab(),
-              2 => const _TimerTab(),
-              _ => const _MarkersTab(),
-            },
-          ],
+        // Each tab fades and drifts in from the side it sits on.
+        child: AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+          switchInCurve: YCurves.glide,
+          switchOutCurve: Curves.easeIn,
+          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(a),
+              child: child,
+            ),
+          ),
+          child: ListView(
+            key: ValueKey(_tab),
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.x3),
+            children: [
+              switch (_tab) {
+                0 => const _PlaybackTab(),
+                1 => const _SoundTab(),
+                2 => const _TimerTab(),
+                _ => const _MarkersTab(),
+              },
+            ],
+          ),
         ),
       ),
     ],
