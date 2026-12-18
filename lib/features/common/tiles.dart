@@ -399,10 +399,28 @@ class HeroCard extends ConsumerWidget {
 }
 
 /// Tinted hero for album/playlist/mix pages (spec 02 §8 `CollectionHeader`).
+/// Cover size on album and playlist pages for a screen [width].
+double collectionArtSize(double width) => width >= Layout.expandedMin ? 260 : 236;
+
 class CollectionHeader extends ConsumerWidget {
-  const CollectionHeader({required this.title, required this.eyebrow, required this.actions, this.art, this.artUrl, this.subtitle, this.onSubtitle, this.stats, this.description, super.key});
+  const CollectionHeader({
+    required this.title,
+    required this.eyebrow,
+    required this.actions,
+    this.art,
+    this.artUrl,
+    this.subtitle,
+    this.onSubtitle,
+    this.stats,
+    this.description,
+    this.glowColors,
+    super.key,
+  });
   final String title;
   final String eyebrow;
+
+  /// Glow colours for art that isn't a cover, like the smart lists' tiles.
+  final List<Color>? glowColors;
   final Widget? art;
   final String? artUrl;
   final String? subtitle;
@@ -421,8 +439,8 @@ class CollectionHeader extends ConsumerWidget {
     final tintOn = ref.read(servicesProvider).settings.get(Settings.coverTint);
     final palette = artUrl == null || !tintOn ? null : ref.watch(paletteProvider(artUrl!)).value;
     final t = Tint.from(palette, c);
-    final glow = artUrl == null ? null : ref.watch(coverGlowProvider(artUrl!));
-    final artSize = w >= Layout.expandedMin ? 260.0 : 236.0;
+    final glow = glowColors ?? (artUrl == null ? null : ref.watch(coverGlowProvider(artUrl!)));
+    final artSize = collectionArtSize(w);
     // The cover floats on the page's glow with a deep soft shadow.
     final artWidget = DecoratedBox(
       decoration: BoxDecoration(

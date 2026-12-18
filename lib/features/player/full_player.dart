@@ -391,6 +391,7 @@ class _NowPlaying extends ConsumerWidget {
                     YIconButton(
                       icon: liked ? YIcons.liked : YIcons.like,
                       label: liked ? 'Unlike' : 'Like',
+                      haptic: true,
                       size: 28,
                       color: liked ? t.accent : t.text1,
                       onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),
@@ -703,7 +704,12 @@ class _PanelNowPlaying extends ConsumerWidget {
       children: [
         ArtworkImage(url: np.art, size: 308, radius: Radii.artLarge),
         const SizedBox(height: Space.l),
-        Text(np.title, style: TypeScale.title2.copyWith(color: tint.text1)),
+        Text(
+          np.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TypeScale.title2.copyWith(color: tint.text1, fontWeight: FontWeight.w800),
+        ),
         if (np.track == null)
           Text(
             np.artist,

@@ -10,12 +10,14 @@ import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/track_row.dart';
 import '../detail/smart_list_screen.dart';
 import '../home/home_page.dart' show playItem;
@@ -49,18 +51,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    final sortMenu = PopupMenuButton<_Sort>(
-      tooltip: 'Sort',
-      icon: Icon(YIcons.sort, color: c.text1),
-      initialValue: _sort,
-      onSelected: (s) => setState(() => _sort = s),
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: _Sort.recent, child: Text('Recently added')),
-        PopupMenuItem(value: _Sort.name, child: Text('Name')),
-        PopupMenuItem(value: _Sort.artist, child: Text('Artist')),
-      ],
+    final sortMenu = YIconButton(
+      icon: YIcons.sort,
+      label: 'Sort',
+      onPressed: () async {
+        final s = await pickOne(context, title: 'Sort by', value: _sort, options: const {_Sort.recent: 'Recently added', _Sort.name: 'Name', _Sort.artist: 'Artist'});
+        if (s != null && mounted) setState(() => _sort = s);
+      },
     );
     return LargeTitlePage(
       background: const ArtGlow(),
@@ -82,7 +80,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ),
           ),
         ),
-        ..._body(context),
+        RiseScope(
+          key: ValueKey((_view, _grid)),
+          child: SliverMainAxisGroup(slivers: _body(context)),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
@@ -116,7 +117,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           return [
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.library, message: 'Songs you like, albums you save and artists you follow live here.', actionLabel: 'New playlist', onAction: _newPlaylist),
+              child: EmptyState(
+                icon: YIcons.library,
+                title: 'Your library is empty',
+                message: 'Songs you like, albums you save and artists you follow live here.',
+                actionLabel: 'New playlist',
+                onAction: _newPlaylist,
+              ),
             ),
           ];
         }
@@ -128,7 +135,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (playlists.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.addToPlaylist, message: 'No playlists yet.', actionLabel: 'New playlist', onAction: _newPlaylist),
+              child: EmptyState(icon: YIcons.addToPlaylist, title: 'No playlists yet', message: 'Make one to keep songs together.', actionLabel: 'New playlist', onAction: _newPlaylist),
             )
           else
             _grid ? _gridOf([for (final p in playlists) _PlaylistRow(p: p)]) : _listOf([for (final p in playlists) _PlaylistRow(p: p)]),
@@ -162,12 +169,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (albums.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.library, message: 'Albums you save show up here.'),
+              child: EmptyState(icon: YIcons.library, title: 'No saved albums', message: 'Albums you save show up here.'),
             )
           else if (shown.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.download, message: 'None of your saved albums are downloaded yet.'),
+              child: EmptyState(icon: YIcons.download, title: 'No downloaded albums', message: 'None of your saved albums are downloaded yet.'),
             )
           else
             _grid ? _gridOf([for (final a in shown) _AlbumRow(a: a)]) : _listOf([for (final a in shown) _AlbumRow(a: a)]),
@@ -177,7 +184,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (artists.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.artist, message: 'Artists you follow show up here.'),
+              child: EmptyState(icon: YIcons.artist, title: 'No artists yet', message: 'Artists you follow show up here.'),
             )
           else
             _grid ? _gridOf([for (final a in artists) _ArtistRow(a: a)]) : _listOf([for (final a in artists) _ArtistRow(a: a)]),
@@ -249,9 +256,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         padding: EdgeInsets.symmetric(horizontal: g - Space.s),
         sliver: SliverList.builder(
           itemCount: tracks.length,
-          itemBuilder: (_, i) => TrackRow(
-            track: tracks[i],
-            onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+          itemBuilder: (_, i) => RiseIn(
+            index: i,
+            child: TrackRow(
+              track: tracks[i],
+              onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+            ),
           ),
         ),
       ),
@@ -272,7 +282,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           mainAxisSpacing: Space.s,
         ),
         itemCount: rows.length,
-        itemBuilder: (_, i) => _LibraryTileScope(quick: true, child: rows[i]),
+        itemBuilder: (_, i) => RiseIn(
+          index: i,
+          child: _LibraryTileScope(quick: true, child: rows[i]),
+        ),
       ),
     );
   }
@@ -281,7 +294,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: g - Space.s),
-      sliver: SliverList.list(children: rows),
+      sliver: SliverList.list(
+        children: [for (final (i, r) in rows.indexed) RiseIn(index: i + 2, child: r)],
+      ),
     );
   }
 
@@ -294,7 +309,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + Space.l, mainAxisExtent: tile + 56, crossAxisSpacing: Space.m, mainAxisSpacing: Space.m),
         itemCount: rows.length,
-        itemBuilder: (_, i) => _LibraryTileScope(grid: true, child: rows[i]),
+        itemBuilder: (_, i) => RiseIn(
+          index: i,
+          child: _LibraryTileScope(grid: true, child: rows[i]),
+        ),
       ),
     );
   }
@@ -459,15 +477,7 @@ class _SmartRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return _Entry(
-      art: (size) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(LibraryLook.radius(size)),
-          color: c.accent,
-        ),
-        child: Icon(kind.icon, color: c.onAccent, size: size * 0.42),
-      ),
+      art: (size) => SmartArt(icon: kind.icon, size: size, color: c.accent),
       title: kind.title,
       subtitle: 'Playlist · ${plural(count, 'song')}',
       onTap: () => context.openSmart(kind.name),

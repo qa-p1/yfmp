@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/providers.dart';
 import '../../app/services.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
@@ -20,6 +21,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/setup/management_api.dart';
 import '../../engine/sync/sync_engine.dart';
+import '../common/art_glow.dart';
 import '../common/toast.dart';
 
 enum _Step { intro, choose, createProject, token, pickProject, settingUp, manual, pair, login, deviceName, done }
@@ -226,8 +228,9 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       },
       child: Scaffold(
         backgroundColor: c.bg,
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
-          backgroundColor: c.bg,
+          backgroundColor: Colors.transparent,
           leading: YIconButton(
             icon: _history.isEmpty ? YIcons.close : YIcons.back,
             label: _history.isEmpty ? 'Close' : 'Back',
@@ -235,39 +238,63 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
               if (!_back()) context.pop();
             },
           ),
-          title: Text('Sync', style: TypeScale.headline.copyWith(color: c.text1)),
+          title: Text(
+            'Sync',
+            style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+          ),
         ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: ListView(
-                padding: const EdgeInsets.all(Space.xl),
-                children: [
-                  Text(title, style: TypeScale.title1.copyWith(color: c.text1)),
-                  const SizedBox(height: Space.m),
-                  ...body,
-                  if (_error != null) ...[
-                    const SizedBox(height: Space.l),
-                    Container(
-                      padding: const EdgeInsets.all(Space.m),
-                      decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.control)),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(YIcons.error, color: c.danger, size: 20),
-                          const SizedBox(width: Space.s),
-                          Expanded(
-                            child: Text(_error!, style: TypeScale.callout.copyWith(color: c.text1)),
-                          ),
-                        ],
+        body: Stack(
+          children: [
+            const Positioned(left: 0, right: 0, top: 0, child: ArtGlow()),
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: AnimatedSwitcher(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420),
+                    switchInCurve: YCurves.glide,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, a) => FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(
+                        position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
+                        child: child,
                       ),
                     ),
-                  ],
-                ],
+                    child: ListView(
+                      key: ValueKey(_step),
+                      padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.x4),
+                      children: [
+                        Text(
+                          title,
+                          style: TypeScale.largeTitle.copyWith(color: c.text1, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.1),
+                        ),
+                        const SizedBox(height: Space.l),
+                        ...body,
+                        if (_error != null) ...[
+                          const SizedBox(height: Space.l),
+                          Container(
+                            padding: const EdgeInsets.all(Space.m),
+                            decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.control)),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(YIcons.error, color: c.danger, size: 20),
+                                const SizedBox(width: Space.s),
+                                Expanded(
+                                  child: Text(_error!, style: TypeScale.callout.copyWith(color: c.text1)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -278,14 +305,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     child: Text(text, style: TypeScale.body.copyWith(color: context.colors.text2)),
   );
 
-  Widget _what(String text) => Theme(
-    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-    child: ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text('What is this?', style: TypeScale.callout.copyWith(color: context.colors.accentText)),
-      children: [Align(alignment: Alignment.centerLeft, child: _p(text))],
-    ),
-  );
+  Widget _what(String text) => _Disclosure(title: 'What is this?', child: _p(text));
 
   Widget _primary(String label, VoidCallback? onPressed) => Padding(
     padding: const EdgeInsets.only(top: Space.l),
@@ -309,9 +329,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       labelText: label,
       hintText: hint,
       suffixIcon: suffix,
-      filled: true,
-      fillColor: c.surface2,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+      labelStyle: TypeScale.body.copyWith(color: c.text2),
     );
   }
 
@@ -343,9 +361,9 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
             _what('New projects take a minute or two to start. You can continue while it starts.'),
             _secondary('Open Supabase', () => launchUrl(Uri.parse('https://supabase.com/dashboard/new'), mode: LaunchMode.externalApplication), icon: YIcons.share),
             _primary('I’ve made one', () => _go(_Step.token)),
-            TextButton(
-              onPressed: () => _go(_Step.manual),
-              child: Text('I’d rather not use a token', style: TypeScale.callout.copyWith(color: c.text2)),
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s),
+              child: YButton(label: 'I’d rather not use a token', kind: YButtonKind.tertiary, onPressed: () => _go(_Step.manual)),
             ),
           ],
         );
@@ -382,17 +400,19 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Pick your project',
           [
             if (_projects.isEmpty) _p('No projects yet. Create one in Supabase, then come back.'),
-            for (final p in _projects)
-              Card(
-                color: c.surface1,
-                margin: const EdgeInsets.only(bottom: Space.s),
-                child: ListTile(
-                  title: Text(p.name, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-                  subtitle: Text(p.healthy ? p.region : (p.paused ? 'Paused. Restore it in Supabase first.' : 'Starting…'), style: TypeScale.subhead.copyWith(color: p.paused ? c.danger : c.text2)),
-                  trailing: p.healthy ? Icon(YIcons.chevronRight, color: c.text2) : (p.paused ? null : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-                  onTap: p.healthy && !_busy ? () => _setUp(p) : null,
-                ),
+            if (_projects.isNotEmpty)
+              SettingsGroup(
+                children: [
+                  for (final p in _projects)
+                    SettingsTile(
+                      title: p.name,
+                      subtitle: p.healthy ? p.region : (p.paused ? 'Paused. Restore it in Supabase first.' : 'Starting…'),
+                      trailing: p.healthy || p.paused ? null : SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.text1)),
+                      onTap: p.healthy && !_busy ? () => _setUp(p) : null,
+                    ),
+                ],
               ),
+
             _secondary(
               'Refresh',
               () => _run(() async {
@@ -408,12 +428,36 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Setting up ${_project?.name ?? ''}',
           [
             for (final e in _progress.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: e.value
-                    ? Icon(YIcons.checkCircle, color: c.success)
-                    : (_busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(YIcons.error, color: c.text3)),
-                title: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 24,
+                      child: AnimatedSwitcher(
+                        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 360),
+                        switchInCurve: YCurves.spring,
+                        transitionBuilder: (child, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: child),
+                        ),
+                        child: e.value
+                            ? Icon(YIcons.checkCircle, key: const ValueKey('done'), color: c.success)
+                            : (_busy
+                                  ? Padding(
+                                      key: const ValueKey('busy'),
+                                      padding: const EdgeInsets.all(2),
+                                      child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round, color: c.text1),
+                                    )
+                                  : Icon(YIcons.error, key: const ValueKey('stopped'), color: c.text3)),
+                      ),
+                    ),
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+                    ),
+                  ],
+                ),
               ),
             if (_error != null && !_busy) _primary('Try again', () => _setUp(_project!)),
           ],
@@ -590,7 +634,13 @@ class PairCodeCard extends ConsumerWidget {
       future: ref.read(servicesProvider).sync.pairCode(),
       builder: (context, snap) {
         final code = snap.data;
-        if (code == null) return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator()));
+        if (code == null)
+          return const SizedBox(
+            height: 240,
+            child: Center(
+              child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+            ),
+          );
         return Column(
           children: [
             Container(
@@ -622,6 +672,64 @@ class PairCodeCard extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A "What is this?" line that opens to show a short explanation, with
+/// the chevron turning and the text easing open.
+class _Disclosure extends StatefulWidget {
+  const _Disclosure({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  State<_Disclosure> createState() => _DisclosureState();
+}
+
+class _DisclosureState extends State<_Disclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 320);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Text(
+                    widget.title,
+                    style: TypeScale.callout.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: Space.xs),
+                  AnimatedRotation(
+                    turns: _open ? 0.25 : 0,
+                    duration: d,
+                    curve: YCurves.glide,
+                    child: Icon(YIcons.chevronRight, size: 14, color: c.accentText),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: d,
+          curve: YCurves.glide,
+          alignment: Alignment.topLeft,
+          child: _open ? widget.child : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }

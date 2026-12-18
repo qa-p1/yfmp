@@ -12,6 +12,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/connect/connect_service.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
 IconData platformIcon(String p) => switch (p) {
@@ -20,15 +21,7 @@ IconData platformIcon(String p) => switch (p) {
   _ => YIcons.desktop,
 };
 
-Future<void> showDevicesSheet(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: context.colors.surface1,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
-  builder: (_) => const SafeArea(child: DevicesPanel()),
-);
+Future<void> showDevicesSheet(BuildContext context) => showYSheet<void>(context, builder: (_) => const DevicesPanel());
 
 /// Connect device list (spec 03 §9.8).
 class DevicesPanel extends ConsumerWidget {
@@ -51,7 +44,10 @@ class DevicesPanel extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Play on your other devices', style: TypeScale.title2.copyWith(color: c.text1)),
+            Text(
+              'Play on your other devices',
+              style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: Space.s),
             Text('Set up sync to see your other devices here, control them, and move playback between them.', style: TypeScale.body.copyWith(color: c.text2)),
             const SizedBox(height: Space.xl),
@@ -68,25 +64,56 @@ class DevicesPanel extends ConsumerWidget {
     }
     Widget tile({required IconData icon, required String name, required String status, String? art, bool selected = false, VoidCallback? onTap, bool dim = false}) => Opacity(
       opacity: dim ? 0.5 : 1,
-      child: ListTile(
-        leading: Icon(icon, color: selected ? c.accentText : c.text1),
-        title: Text(name, style: TypeScale.bodyStrong.copyWith(color: selected ? c.accentText : c.text1)),
-        subtitle: Text(
-          status,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TypeScale.subhead.copyWith(color: c.text2),
-        ),
-        trailing: art == null ? (selected ? Icon(YIcons.check, color: c.accentText) : null) : ArtworkImage(url: art, size: 40),
+      child: InkWell(
         onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s + 2),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: selected ? c.text1 : c.text1.withValues(alpha: 0.08), shape: BoxShape.circle),
+                child: Icon(icon, size: 22, color: selected ? c.bg : c.text1),
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: Space.xxs),
+                    Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.subhead.copyWith(color: selected ? c.text1 : c.text2),
+                    ),
+                  ],
+                ),
+              ),
+              if (art != null) ...[const SizedBox(width: Space.m), ArtworkImage(url: art, size: 40, radius: Radii.art)],
+            ],
+          ),
+        ),
       ),
     );
     return ListView(
       shrinkWrap: true,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.s),
-          child: Text('Devices', style: TypeScale.title2.copyWith(color: c.text1)),
+          padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.s),
+          child: Text(
+            'Devices',
+            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+          ),
         ),
         tile(
           icon: platformIcon(Theme.of(context).platform.name),

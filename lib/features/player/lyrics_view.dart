@@ -657,25 +657,34 @@ class _LyricsEditorState extends ConsumerState<LyricsEditor> {
     final s = ref.read(servicesProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text('Edit lyrics', style: TypeScale.headline),
+        title: Text(
+          'Edit lyrics',
+          style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+        ),
         actions: [
           if (widget.initial?.userEdited ?? false)
-            TextButton(
+            YButton(
+              label: 'Restore original',
+              kind: YButtonKind.tertiary,
+              compact: true,
               onPressed: () async {
                 await s.lyrics.restoreOriginal(widget.track);
                 ref.invalidate(lyricsProvider(widget.track));
                 if (context.mounted) Navigator.pop(context);
               },
-              child: const Text('Restore original'),
             ),
-          TextButton(
-            onPressed: () async {
-              await s.lyrics.saveEdit(widget.track, _result());
-              ref.invalidate(lyricsProvider(widget.track));
-              if (context.mounted) Navigator.pop(context);
-              showToast('Lyrics saved');
-            },
-            child: const Text('Save'),
+          Padding(
+            padding: const EdgeInsets.only(left: Space.xs, right: Space.m),
+            child: YButton(
+              label: 'Save',
+              compact: true,
+              onPressed: () async {
+                await s.lyrics.saveEdit(widget.track, _result());
+                ref.invalidate(lyricsProvider(widget.track));
+                if (context.mounted) Navigator.pop(context);
+                showToast('Lyrics saved');
+              },
+            ),
           ),
         ],
       ),
@@ -711,26 +720,44 @@ class _LyricsEditorState extends ConsumerState<LyricsEditor> {
                 Expanded(
                   child: ListView.builder(
                     itemCount: _lines.length,
-                    itemBuilder: (_, i) => ListTile(
-                      selected: i == _next,
-                      leading: SizedBox(
-                        width: 64,
-                        child: Text(
-                          _stamps[i] == null ? '–' : formatClock(Duration(milliseconds: _stamps[i]!)),
-                          style: TypeScale.time.copyWith(color: c.text2),
-                        ),
-                      ),
-                      title: Text(_lines[i], style: TypeScale.body.copyWith(color: c.text1)),
-                      onTap: () => setState(() => _next = i),
-                      trailing: _stamps[i] == null
-                          ? null
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
+                    itemBuilder: (_, i) => AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.only(bottom: 2),
+                      decoration: BoxDecoration(color: i == _next ? c.text1.withValues(alpha: 0.08) : Colors.transparent, borderRadius: BorderRadius.circular(Radii.control)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(Radii.control),
+                        onTap: () => setState(() => _next = i),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 72,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: Space.m),
+                                  child: Text(
+                                    _stamps[i] == null ? '–' : formatClock(Duration(milliseconds: _stamps[i]!)),
+                                    style: TypeScale.time.copyWith(color: _stamps[i] == null ? c.text3 : c.accentText),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: Space.s),
+                                  child: Text(
+                                    _lines[i],
+                                    style: TypeScale.body.copyWith(color: c.text1, fontWeight: i == _next ? FontWeight.w700 : FontWeight.w400),
+                                  ),
+                                ),
+                              ),
+                              if (_stamps[i] != null) ...[
                                 YIconButton(icon: YIcons.chevronLeft, label: 'Earlier by 0.1 seconds', size: 18, onPressed: () => setState(() => _stamps[i] = (_stamps[i]! - 100).clamp(0, 1 << 31))),
                                 YIconButton(icon: YIcons.chevronRight, label: 'Later by 0.1 seconds', size: 18, onPressed: () => setState(() => _stamps[i] = _stamps[i]! + 100)),
                               ],
-                            ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

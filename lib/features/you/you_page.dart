@@ -9,6 +9,7 @@ import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/pressable.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/sync_engine.dart';
 import '../common/art_glow.dart';
@@ -46,18 +47,7 @@ class YouPage extends ConsumerWidget {
     final syncBad = const {SyncPhase.auth, SyncPhase.schemaOld, SyncPhase.limit}.contains(sync.phase);
 
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
-    Widget row(IconData icon, String title, String? sub, VoidCallback onTap) => ListTile(
-      leading: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(9)),
-        child: Icon(icon, size: 18, color: c.text1),
-      ),
-      title: Text(title, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-      subtitle: sub == null ? null : Text(sub, style: TypeScale.subhead.copyWith(color: c.text2)),
-      trailing: Icon(YIcons.chevronRight, color: c.text2, size: 18),
-      onTap: onTap,
-    );
+    Widget row(IconData icon, String title, String? sub, VoidCallback onTap) => SettingsTile(icon: icon, title: title, subtitle: sub, onTap: onTap);
 
     return LargeTitlePage(
       background: const ArtGlow(),
@@ -214,13 +204,15 @@ class YouCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: color ?? context.colors.text1.withValues(alpha: 0.07),
-    borderRadius: BorderRadius.circular(22),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
+  Widget build(BuildContext context) {
+    final card = DecoratedBox(
+      decoration: BoxDecoration(color: color ?? context.colors.text1.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(22)),
       child: Padding(padding: const EdgeInsets.all(Space.l), child: child),
-    ),
-  );
+    );
+    if (onTap == null) return card;
+    return Pressable(
+      scale: PressScale.card,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: card),
+    );
+  }
 }

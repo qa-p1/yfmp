@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/playback_timings.dart';
 import '../common/art_glow.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
 const repoUrl = 'https://github.com/qa-p1/yfmp';
@@ -53,24 +55,36 @@ class AboutScreen extends ConsumerWidget {
       return '$label: ${_ms(t.percentile(src, 50))} typical, ${_ms(t.percentile(src, 95))} slowest 1 in 20 ($n plays)';
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.surface1,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(Space.l),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    unawaited(
+      showYSheet<void>(
+        context,
+        builder: (ctx) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: Space.m),
           children: [
-            Text('Playback speed', style: TypeScale.title2.copyWith(color: c.text1)),
-            const SizedBox(height: Space.s),
-            Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
-            const SizedBox(height: Space.m),
-            for (final (src, label) in [(PlaySource.stream, 'Streamed'), (PlaySource.cache, 'From cache'), (PlaySource.file, 'Downloads and own files')])
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.s),
-                child: Text(row(src, label), style: TypeScale.body.copyWith(color: c.text1)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.l),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Playback speed',
+                    style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
+                ],
               ),
+            ),
+            SettingsGroup(
+              children: [
+                for (final (src, label) in [(PlaySource.stream, 'Streamed'), (PlaySource.cache, 'From cache'), (PlaySource.file, 'Downloads and own files')])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+                    child: Text(row(src, label), style: TypeScale.callout.copyWith(color: c.text1)),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -92,7 +106,11 @@ class AboutScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('YFMP', style: TypeScale.display.copyWith(color: c.text1)),
+                Text(
+                  'YFMP',
+                  style: TypeScale.display.copyWith(color: c.text1, fontSize: 52, letterSpacing: -1.6, fontWeight: FontWeight.w800, height: 1),
+                ),
+                const SizedBox(height: Space.xs),
                 Text('Your Fav Music Player · version ${s.version}', style: TypeScale.subhead.copyWith(color: c.text2)),
                 const SizedBox(height: Space.m),
                 Text(
@@ -106,43 +124,57 @@ class AboutScreen extends ConsumerWidget {
         ),
         SliverList.list(
           children: [
-            SettingsTile(
-              title: 'Check for updates',
-              subtitle: switch (update) {
-                AsyncData(:final value) when value != null => 'Version ${value.version} is available',
-                AsyncData() => 'You’re up to date',
-                AsyncError() => 'Couldn’t check right now',
-                _ => 'Checking…',
-              },
-              onTap: () async {
-                final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
-                ref.invalidate(updateProvider);
-                if (u != null) {
-                  await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
-                } else {
-                  showToast('You’re up to date');
-                }
-              },
+            SettingsGroup(
+              children: [
+                SettingsTile(
+                  title: 'Check for updates',
+                  subtitle: switch (update) {
+                    AsyncData(:final value) when value != null => 'Version ${value.version} is available',
+                    AsyncData() => 'You’re up to date',
+                    AsyncError() => 'Couldn’t check right now',
+                    _ => 'Checking…',
+                  },
+                  onTap: () async {
+                    final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
+                    ref.invalidate(updateProvider);
+                    if (u != null) {
+                      await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
+                    } else {
+                      showToast('You’re up to date');
+                    }
+                  },
+                ),
+                SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
+                SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
+              ],
             ),
-            SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
-            SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
-            SettingsTile(title: 'Playback speed', subtitle: _speedLine(s.player.timings), onTap: () => _showSpeed(context, s.player.timings)),
-            SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
-            SettingsTile(
-              title: 'Report a problem',
-              onTap: () => launchUrl(Uri.parse('$repoUrl/issues/new'), mode: LaunchMode.externalApplication),
+            const SizedBox(height: Space.l),
+            SettingsGroup(
+              children: [
+                SettingsTile(title: 'Playback speed', subtitle: _speedLine(s.player.timings), onTap: () => _showSpeed(context, s.player.timings)),
+                SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
+                SettingsTile(
+                  title: 'Report a problem',
+                  onTap: () => launchUrl(Uri.parse('$repoUrl/issues/new'), mode: LaunchMode.externalApplication),
+                ),
+              ],
             ),
-            SettingsTile(
-              title: 'Source code',
-              subtitle: repoUrl.replaceFirst('https://', ''),
-              onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
-            ),
-            SettingsTile(
-              title: 'Open-source licenses',
-              onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+            const SizedBox(height: Space.l),
+            SettingsGroup(
+              children: [
+                SettingsTile(
+                  title: 'Source code',
+                  subtitle: repoUrl.replaceFirst('https://', ''),
+                  onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
+                ),
+                SettingsTile(
+                  title: 'Open-source licenses',
+                  onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+                ),
+              ],
             ),
             Padding(
-              padding: const EdgeInsets.all(Space.l),
+              padding: const EdgeInsets.fromLTRB(Space.xl, Space.l, Space.xl, Space.l),
               child: Row(
                 children: [
                   Icon(YIcons.info, size: 16, color: c.text3),

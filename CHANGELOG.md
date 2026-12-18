@@ -3,6 +3,20 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.3.0-beta.2 - 2026-12-18
+
+- **No more flash when opening a settings page**: The grey highlight that stayed lit while a page slid in is gone, and Settings uses the same large title and frosted bar as the rest of the app.
+- **Softer presses everywhere**: Buttons, rows and cards shrink a little under your finger instead of flashing a ripple, and toggled icons like the heart pop in.
+- **Playlist, Liked, mixes and mood pages**: Each sits on a glow from its own cover, with a bar that frosts over as you scroll and a moving marker on the song that's playing.
+- **Rounded sheets and dialogs**: Every menu, picker and question opens as a rounded sheet or card with real buttons, and the main button stays off until you've typed what it needs.
+- **History, Downloads, Insights, About and Sync setup**: Redone in the new look, with a tappable listening chart in Insights and progress rings on downloads.
+- **Friendlier empty, loading and error screens**: Each has a title, a short line and one clear button, and loading placeholders shimmer.
+- **Queue, Studio and Devices**: Shuffle and Repeat are pills at the top of the queue, dragged songs lift off the list, and sliders match the new look.
+- **Toasts float above the tab bar**: Messages spring in as a pill above the tab bar and mini player, and you can swipe them away.
+- **Lists ease in**: Songs and shelves cascade in once when a page loads; scrolling further just shows them.
+- **Quick find redone**: Ctrl K opens a rounded search card with key hints at the bottom.
+- **Search rows, sort menus and select marks**: Search results line up with song rows, sorting opens a sheet, and selecting songs shows round ticks.
+
 ## 0.3.0-beta.1 - 2026-12-18
 
 - **A new look**: A dark design lit by soft colour from the song you're playing, a new typeface, and bigger, bolder pages throughout.

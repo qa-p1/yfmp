@@ -22,6 +22,9 @@ abstract final class Radii {
   static const double artLarge = 14;
   static const double card = 14;
   static const double sheet = 22;
+
+  /// Bottom sheets and dialogs that rise over the page.
+  static const double modal = 28;
   static const double control = 12;
   static const double pill = 999;
 }
