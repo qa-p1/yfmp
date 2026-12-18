@@ -10,6 +10,7 @@ import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
@@ -79,7 +80,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ),
           ),
         ),
-        ..._body(context),
+        RiseScope(
+          key: ValueKey((_view, _grid)),
+          child: SliverMainAxisGroup(slivers: _body(context)),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
     );
@@ -252,9 +256,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
         padding: EdgeInsets.symmetric(horizontal: g - Space.s),
         sliver: SliverList.builder(
           itemCount: tracks.length,
-          itemBuilder: (_, i) => TrackRow(
-            track: tracks[i],
-            onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+          itemBuilder: (_, i) => RiseIn(
+            index: i,
+            child: TrackRow(
+              track: tracks[i],
+              onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
+            ),
           ),
         ),
       ),
@@ -275,7 +282,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           mainAxisSpacing: Space.s,
         ),
         itemCount: rows.length,
-        itemBuilder: (_, i) => _LibraryTileScope(quick: true, child: rows[i]),
+        itemBuilder: (_, i) => RiseIn(
+          index: i,
+          child: _LibraryTileScope(quick: true, child: rows[i]),
+        ),
       ),
     );
   }
@@ -284,7 +294,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: g - Space.s),
-      sliver: SliverList.list(children: rows),
+      sliver: SliverList.list(
+        children: [for (final (i, r) in rows.indexed) RiseIn(index: i + 2, child: r)],
+      ),
     );
   }
 
@@ -297,7 +309,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: tile + Space.l, mainAxisExtent: tile + 56, crossAxisSpacing: Space.m, mainAxisSpacing: Space.m),
         itemCount: rows.length,
-        itemBuilder: (_, i) => _LibraryTileScope(grid: true, child: rows[i]),
+        itemBuilder: (_, i) => RiseIn(
+          index: i,
+          child: _LibraryTileScope(grid: true, child: rows[i]),
+        ),
       ),
     );
   }

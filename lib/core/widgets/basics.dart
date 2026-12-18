@@ -11,6 +11,7 @@ import '../design/springs.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import 'pressable.dart';
+import 'rise_in.dart';
 
 enum YButtonKind { primary, secondary, tertiary, destructive, outline }
 
@@ -1009,7 +1010,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
       ],
     );
     final body = onRefresh == null
-        ? scroll
+        ? RiseScope(child: scroll)
         : RefreshIndicator.adaptive(
             onRefresh: () async {
               unawaited(HapticFeedback.lightImpact());
@@ -1018,7 +1019,7 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
             color: c.text1,
             backgroundColor: c.surface2,
             edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
-            child: scroll,
+            child: RiseScope(child: scroll),
           );
     // The page's own Material: ink (cards, press highlights) paints inside the
     // page and hides with it. Without it, ink lands on the shell's Material

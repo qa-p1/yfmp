@@ -11,6 +11,7 @@ import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
@@ -42,7 +43,6 @@ class HomePage extends ConsumerWidget {
     final showMixes = s.settings.get(Settings.showMixes);
     final showCharts = s.settings.get(Settings.showCharts);
     final w = MediaQuery.sizeOf(context).width;
-    final g = Layout.gutter(w);
     final wide = w >= Layout.expandedMin;
     final offline = [...?ref.watch(downloadedTracksProvider).value, ...?ref.watch(localTracksProvider).value]..shuffle(Random(DateTime.now().day));
 
@@ -150,9 +150,20 @@ class HomePage extends ConsumerWidget {
         if (wide) YIconButton(icon: YIcons.refresh, label: 'Refresh', onPressed: refresh),
       ],
       slivers: [
-        SliverPadding(
-          padding: EdgeInsets.only(left: 0, right: 0, top: g > 16 ? 0 : 0),
-          sliver: SliverMainAxisGroup(slivers: slivers),
+        // Sections cascade in once when the feed first lands.
+        RiseScope(
+          key: ValueKey(f != null),
+          child: SliverMainAxisGroup(
+            slivers: [
+              for (final (i, x) in slivers.indexed)
+                if (x is SliverToBoxAdapter && x.child != null)
+                  SliverToBoxAdapter(
+                    child: RiseIn(index: i, child: x.child!),
+                  )
+                else
+                  x,
+            ],
+          ),
         ),
       ],
     );

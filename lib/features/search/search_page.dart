@@ -13,6 +13,7 @@ import '../../core/utils/links.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
@@ -497,28 +498,34 @@ class _ResultsState extends ConsumerState<_Results> {
       for (final i in items)
         if (i is TrackItem) i.track,
     ];
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.extentAfter < 600) unawaited(_loadMore());
-        return false;
-      },
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.scrollEnd),
-        itemCount: items.length + (_loadingMore ? 1 : 0),
-        itemBuilder: (_, i) {
-          if (i >= items.length) {
-            return const Padding(
-              padding: EdgeInsets.all(Space.l),
-              child: Center(
-                child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
-              ),
-            );
-          }
-          return switch (items[i]) {
-            TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i], songs)),
-            final other => _ItemRow(item: other, onTap: () => _open(other, songs)),
-          };
+    return RiseScope(
+      key: ObjectKey(r),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.extentAfter < 600) unawaited(_loadMore());
+          return false;
         },
+        child: ListView.builder(
+          padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.scrollEnd),
+          itemCount: items.length + (_loadingMore ? 1 : 0),
+          itemBuilder: (_, i) {
+            if (i >= items.length) {
+              return const Padding(
+                padding: EdgeInsets.all(Space.l),
+                child: Center(
+                  child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+                ),
+              );
+            }
+            return RiseIn(
+              index: i,
+              child: switch (items[i]) {
+                TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i], songs)),
+                final other => _ItemRow(item: other, onTap: () => _open(other, songs)),
+              },
+            );
+          },
+        ),
       ),
     );
   }

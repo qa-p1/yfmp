@@ -14,6 +14,7 @@ import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
@@ -58,15 +59,28 @@ class _DetailScaffoldState extends State<DetailScaffold> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.scrollEnd : Space.x3;
-    Widget list = CustomScrollView(
-      controller: _scroll,
-      slivers: [
-        SliverToBoxAdapter(child: widget.header),
-        ...widget.slivers,
-        SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
-      ],
+    Widget list = RiseScope(
+      child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          SliverToBoxAdapter(child: widget.header),
+          ...widget.slivers,
+          SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
+        ],
+      ),
     );
-    if (widget.onRefresh != null) list = RefreshIndicator(onRefresh: widget.onRefresh!, child: list);
+    if (widget.onRefresh case final refresh?) {
+      list = RefreshIndicator.adaptive(
+        onRefresh: () async {
+          unawaited(HapticFeedback.lightImpact());
+          await refresh();
+        },
+        color: c.text1,
+        backgroundColor: c.surface2,
+        edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+        child: list,
+      );
+    }
     final canPop = GoRouter.of(context).canPop();
     return Scaffold(
       backgroundColor: c.bg,
@@ -533,13 +547,17 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
               ),
             )
           : null;
-      final decorated = sel
-          ? DecoratedBox(
-              decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(Radii.control)),
+      final decorated = !_selecting
+          ? body
+          : AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              decoration: BoxDecoration(color: sel ? c.accent.withValues(alpha: 0.10) : Colors.transparent, borderRadius: BorderRadius.circular(Radii.control)),
               child: body,
-            )
-          : body;
-      return header == null ? decorated : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, decorated]);
+            );
+      return RiseIn(
+        index: pos,
+        child: header == null ? decorated : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, decorated]),
+      );
     }
 
     return SliverMainAxisGroup(
