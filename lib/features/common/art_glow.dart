@@ -34,8 +34,11 @@ final Provider<List<Color>?> glowColorsProvider = Provider<List<Color>?>((ref) {
 /// per colour pair (no alpha gradients: Impeller bands them), so each frame
 /// is a single scaled image draw. Static with reduced motion.
 class ArtGlow extends ConsumerStatefulWidget {
-  const ArtGlow({this.height = 470, super.key});
+  const ArtGlow({this.height = 470, this.colors, super.key});
   final double height;
+
+  /// Fixed colours instead of the playing cover's (first run, no track).
+  final List<Color>? colors;
 
   @override
   ConsumerState<ArtGlow> createState() => _ArtGlowState();
@@ -76,7 +79,7 @@ class _ArtGlowState extends ConsumerState<ArtGlow> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final colors = ref.watch(glowColorsProvider) ?? [c.accent, Color.lerp(c.accent, const Color(0xFF6C4BFF), 0.6)!];
+    final colors = widget.colors ?? ref.watch(glowColorsProvider) ?? [c.accent, Color.lerp(c.accent, const Color(0xFF6C4BFF), 0.6)!];
     if (!listEquals(colors, _built) || c.bg != _base) {
       _built = colors;
       _base = c.bg;
