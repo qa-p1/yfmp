@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/design/colors.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
@@ -51,11 +52,16 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
           AsyncData(:final value) when value.totalMs == 0 => [
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.insights, message: 'Play some music and your insights show up here.'),
+              child: EmptyState(icon: YIcons.insights, title: 'No insights yet', message: 'Play some music and your insights show up here.'),
             ),
           ],
           AsyncData(:final value) => _body(context, value, c),
-          AsyncError(:final error) => [SliverFillRemaining(hasScrollBody: false, child: ErrorState(message: userMessage(error)))],
+          AsyncError(:final error) => [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: ErrorState(message: userMessage(error), onRetry: () => ref.invalidate(insightsProvider(_period))),
+            ),
+          ],
           _ => [
             const SliverToBoxAdapter(
               child: Gutter(
@@ -79,8 +85,8 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final delta = prev == null || prev == 0 ? null : ((minutes - prev) / prev * 100).round();
     final top = [for (final t in i.topTracks) t.track];
     Widget card(Widget child) => Container(
-      padding: const EdgeInsets.all(Space.l),
-      decoration: BoxDecoration(color: c.surface1, borderRadius: BorderRadius.circular(Radii.card)),
+      padding: const EdgeInsets.all(Space.xl),
+      decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(22)),
       child: child,
     );
     return [
@@ -96,18 +102,16 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   const SizedBox(height: Space.xs),
                   Text(
                     formatLength(Duration(milliseconds: i.totalMs)),
-                    style: TypeScale.display.copyWith(color: c.text1),
+                    style: TypeScale.display.copyWith(color: c.text1, fontSize: 44, letterSpacing: -1.2, fontWeight: FontWeight.w800),
                   ),
+                  const SizedBox(height: Space.xxs),
                   Text(
                     [if (delta != null) '${delta >= 0 ? '+' : ''}$delta% vs the previous ${_period.label.toLowerCase()}', if (i.streakDays > 1) '${i.streakDays}-day streak'].join(' · '),
                     style: TypeScale.subhead.copyWith(color: c.text2),
                   ),
                   if (i.dailyMinutes.length > 1) ...[
                     const SizedBox(height: Space.l),
-                    SizedBox(
-                      height: 120,
-                      child: _Bars(values: [for (final d in i.dailyMinutes) d.$2], color: c.accent, base: c.surface3),
-                    ),
+                    DayBars(days: i.dailyMinutes, color: c.accent, base: c.text1.withValues(alpha: 0.08)),
                   ],
                 ],
               ),
@@ -160,7 +164,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       ),
       SliverToBoxAdapter(
         child: Gutter(
-          child: card(_Clock(grid: i.clock, color: c.accent, base: c.surface2, text: c.text2)),
+          child: card(_Clock(grid: i.clock, color: c.accent, base: c.text1.withValues(alpha: 0.07), text: c.text2)),
         ),
       ),
       if (i.newTracks.isNotEmpty) ...[
@@ -236,42 +240,122 @@ class _NameRow extends StatelessWidget {
   }
 }
 
-/// Minutes per day as rounded bars.
-class _Bars extends StatelessWidget {
-  const _Bars({required this.values, required this.color, required this.base});
-  final List<int> values;
+/// Minutes per day as rounded bars that rise in on first show. Touch or
+/// hover a bar to read its day and minutes above the chart; at rest the
+/// busiest day is named.
+class DayBars extends StatefulWidget {
+  const DayBars({required this.days, required this.color, required this.base, super.key});
+  final List<(DateTime, int)> days;
   final Color color;
   final Color base;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Minutes listened per day, most ${values.fold(0, math.max)}',
-    child: CustomPaint(size: Size.infinite, painter: _BarsPainter(values, color, base)),
-  );
+  State<DayBars> createState() => _DayBarsState();
 }
 
-class _BarsPainter extends CustomPainter {
-  _BarsPainter(this.values, this.color, this.base);
+class _DayBarsState extends State<DayBars> {
+  int? _picked;
+
+  int _indexAt(double x, double width) => (x / width * widget.days.length).floor().clamp(0, widget.days.length - 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final days = widget.days;
+    final values = [for (final d in days) d.$2];
+    final peak = values.indexed.fold<(int, int)>((0, -1), (best, e) => e.$2 > best.$2 ? e : best).$1;
+    final shown = _picked ?? peak;
+    final (day, mins) = days[shown];
+    final label = '${MaterialLocalizations.of(context).formatMediumDate(day)} · ${plural(mins, 'min')}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _picked == null ? 'Most on $label' : label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: Space.s),
+        SizedBox(
+          height: 120,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              void pick(Offset p) {
+                final i = _indexAt(p.dx, box.maxWidth);
+                if (i != _picked) setState(() => _picked = i);
+              }
+
+              return MouseRegion(
+                onHover: (e) => pick(e.localPosition),
+                onExit: (_) => setState(() => _picked = null),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (e) => pick(e.localPosition),
+                  onHorizontalDragUpdate: (e) => pick(e.localPosition),
+                  onHorizontalDragEnd: (_) => setState(() => _picked = null),
+                  child: Semantics(
+                    label: 'Minutes listened per day. $label',
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: context.reduceMotion ? 1 : 0, end: 1),
+                      duration: const Duration(milliseconds: 900),
+                      curve: YCurves.glide,
+                      builder: (_, grow, _) => CustomPaint(
+                        size: Size.infinite,
+                        painter: DayBarsPainter(values: values, color: widget.color, base: widget.base, grow: grow, picked: _picked),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class DayBarsPainter extends CustomPainter {
+  DayBarsPainter({required this.values, required this.color, required this.base, this.grow = 1, this.picked});
   final List<int> values;
   final Color color;
   final Color base;
+
+  /// 0 to 1 while the bars rise in; later bars start a little after earlier ones.
+  final double grow;
+  final int? picked;
+
+  /// The rectangle of bar [i] in a chart of [size], fully grown.
+  static Rect barRect(List<int> values, int i, Size size) {
+    final maxV = values.fold(1, math.max).toDouble();
+    final slot = size.width / values.length;
+    final w = math.max(2, slot - 2).toDouble().clamp(2.0, 18.0);
+    final v = values[i];
+    final h = v == 0 ? 3.0 : math.max(4, size.height * v / maxV).toDouble();
+    final x = i * slot + (slot - w) / 2;
+    return Rect.fromLTWH(x, size.height - h, w, h);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
-    final maxV = values.fold(1, math.max).toDouble();
-    final slot = size.width / values.length;
-    final w = math.max(1.5, slot * 0.66);
-    final r = Radius.circular(math.min(3, w / 2));
-    for (final (i, v) in values.indexed) {
-      final h = v == 0 ? 2.0 : math.max(3, size.height * v / maxV).toDouble();
-      final x = i * slot + (slot - w) / 2;
-      canvas.drawRRect(RRect.fromRectAndCorners(Rect.fromLTWH(x, size.height - h, w, h), topLeft: r, topRight: r), Paint()..color = v == 0 ? base : color);
+    final n = values.length;
+    for (var i = 0; i < n; i++) {
+      final full = barRect(values, i, size);
+      final local = ((grow * 1.4) - 0.4 * i / n).clamp(0.0, 1.0);
+      final h = values[i] == 0 ? full.height : full.height * local;
+      if (h <= 0) continue;
+      final r = Radius.circular(math.min(4, full.width / 2));
+      final rect = Rect.fromLTWH(full.left, size.height - h, full.width, h);
+      final dim = picked != null && picked != i;
+      final paint = Paint()..color = values[i] == 0 ? base : (dim ? color.withValues(alpha: 0.45) : color);
+      canvas.drawRRect(RRect.fromRectAndCorners(rect, topLeft: r, topRight: r), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.values != values || old.color != color;
+  bool shouldRepaint(DayBarsPainter old) => old.values != values || old.color != color || old.grow != grow || old.picked != picked;
 }
 
 /// 7 × 24 heat grid; darker cells mean more minutes.
@@ -308,7 +392,7 @@ class _Clock extends StatelessWidget {
                         height: cell - 2,
                         margin: const EdgeInsets.only(right: 2),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(3),
                           color: grid.length > d && grid[d].length > h && grid[d][h] > 0 ? Color.lerp(base, color, 0.2 + 0.8 * grid[d][h] / maxV) : base,
                         ),
                       ),

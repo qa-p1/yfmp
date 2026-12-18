@@ -32,7 +32,7 @@ class MoodScreen extends ConsumerWidget {
           AsyncData(:final value) when value.isEmpty => [
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.note, message: 'Nothing here right now.'),
+              child: EmptyState(icon: YIcons.note, title: 'Nothing here yet', message: 'Check back later for new picks.'),
             ),
           ],
           AsyncData(:final value) => [

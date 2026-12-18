@@ -129,7 +129,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: Space.x4),
-              child: EmptyState(icon: YIcons.addToPlaylist, message: 'Add songs from search, an album, or the song menu.', actionLabel: 'Find songs', onAction: () => context.go('/search')),
+              child: EmptyState(
+                icon: YIcons.addToPlaylist,
+                title: 'This playlist is empty',
+                message: 'Add songs from search, an album, or the song menu.',
+                actionLabel: 'Find songs',
+                onAction: () => context.go('/search'),
+              ),
             ),
           )
         else if (_reorder)

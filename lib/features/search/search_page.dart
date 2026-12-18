@@ -294,7 +294,7 @@ class _Idle extends ConsumerWidget {
         if (history.isEmpty && moods.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: EmptyState(icon: YIcons.search, message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
+            child: EmptyState(icon: YIcons.search, title: 'Search', message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
@@ -440,7 +440,7 @@ class _ResultsState extends ConsumerState<_Results> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return switch (async) {
       AsyncError(:final error) => ErrorState(message: userMessage(error), onRetry: () => ref.invalidate(searchProvider(_key))),
-      AsyncData(:final value) when value.isEmpty => EmptyState(icon: YIcons.search, message: 'No results for “${widget.query}”. Check the spelling or try fewer words.'),
+      AsyncData(:final value) when value.isEmpty => EmptyState(icon: YIcons.search, title: 'No results', message: 'Nothing for “${widget.query}”. Check the spelling or try fewer words.'),
       AsyncData(:final value) => widget.filter == SearchFilter.all ? _all(value, g) : _list(value, g),
       _ => Padding(
         padding: EdgeInsets.symmetric(horizontal: g),

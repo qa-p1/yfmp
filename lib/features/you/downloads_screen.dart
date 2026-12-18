@@ -108,7 +108,8 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             hasScrollBody: false,
             child: EmptyState(
               icon: [YIcons.download, YIcons.downloaded, YIcons.checkCircle][_tab],
-              message: ['Nothing downloading.', 'Download songs to play them without internet.', 'No failed downloads.'][_tab],
+              title: ['Nothing downloading', 'No downloads yet', 'All clear'][_tab],
+              message: ['Songs you download wait here while they save.', 'Download songs to play them without internet.', 'Every download finished.'][_tab],
             ),
           )
         else
@@ -130,7 +131,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       'queued' => 'Waiting',
                       _ => 'Downloading · ${(d.progress * 100).round()}%${d.bytesTotal == null ? '' : ' of ${formatBytes(d.bytesTotal!)}'}',
                     },
-                    trailing: YIconButton(icon: YIcons.close, label: 'Cancel', color: c.text2, onPressed: () => s.downloads.remove(d.trackId)),
+                    trailing: DownloadRing(progress: d.state == 'running' ? d.progress : null, onCancel: () => s.downloads.remove(d.trackId)),
                   ),
                   1 => TrackRow(
                     track: t,
@@ -174,3 +175,47 @@ final FutureProviderFamily<Map<String, Track>, String> _tracksProvider = FutureP
   final list = await ref.watch(servicesProvider).library.tracksByIds(ids.split(','));
   return {for (final t in list) t.id: t};
 });
+
+/// A song's download progress as a thin ring that fills smoothly, with the
+/// cancel cross inside it. An empty ring means it is waiting its turn.
+class DownloadRing extends StatelessWidget {
+  const DownloadRing({required this.progress, required this.onCancel, super.key});
+
+  /// 0 to 1 while downloading; null while queued or paused.
+  final double? progress;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: progress == null ? 'Waiting' : '${(progress! * 100).round()} percent',
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: progress ?? 0),
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => SizedBox(
+                width: 30,
+                height: 30,
+                child: CircularProgressIndicator(
+                  value: v,
+                  strokeWidth: 2.5,
+                  strokeCap: StrokeCap.round,
+                  color: c.text1,
+                  backgroundColor: c.text1.withValues(alpha: 0.14),
+                ),
+              ),
+            ),
+            YIconButton(icon: YIcons.close, label: 'Cancel', size: 14, color: c.text1, onPressed: onCancel),
+          ],
+        ),
+      ),
+    );
+  }
+}

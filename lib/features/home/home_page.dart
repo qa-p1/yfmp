@@ -129,7 +129,13 @@ class HomePage extends ConsumerWidget {
       if (f != null && f.isEmpty && offline.isEmpty && (ref.watch(recentTracksProvider).value?.isEmpty ?? true))
         SliverFillRemaining(
           hasScrollBody: false,
-          child: EmptyState(icon: YIcons.search, message: 'Search for a song to get started.', actionLabel: 'Search', onAction: () => context.goTab(1)),
+          child: EmptyState(
+            icon: YIcons.search,
+            title: 'Start with a song',
+            message: 'Search for something you love and the app learns from it.',
+            actionLabel: 'Search',
+            onAction: () => context.goTab(1),
+          ),
         ),
     ];
 

@@ -106,7 +106,11 @@ class AboutScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('YFMP', style: TypeScale.display.copyWith(color: c.text1)),
+                Text(
+                  'YFMP',
+                  style: TypeScale.display.copyWith(color: c.text1, fontSize: 52, letterSpacing: -1.6, fontWeight: FontWeight.w800, height: 1),
+                ),
+                const SizedBox(height: Space.xs),
                 Text('Your Fav Music Player · version ${s.version}', style: TypeScale.subhead.copyWith(color: c.text2)),
                 const SizedBox(height: Space.m),
                 Text(
@@ -120,43 +124,57 @@ class AboutScreen extends ConsumerWidget {
         ),
         SliverList.list(
           children: [
-            SettingsTile(
-              title: 'Check for updates',
-              subtitle: switch (update) {
-                AsyncData(:final value) when value != null => 'Version ${value.version} is available',
-                AsyncData() => 'You’re up to date',
-                AsyncError() => 'Couldn’t check right now',
-                _ => 'Checking…',
-              },
-              onTap: () async {
-                final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
-                ref.invalidate(updateProvider);
-                if (u != null) {
-                  await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
-                } else {
-                  showToast('You’re up to date');
-                }
-              },
+            SettingsGroup(
+              children: [
+                SettingsTile(
+                  title: 'Check for updates',
+                  subtitle: switch (update) {
+                    AsyncData(:final value) when value != null => 'Version ${value.version} is available',
+                    AsyncData() => 'You’re up to date',
+                    AsyncError() => 'Couldn’t check right now',
+                    _ => 'Checking…',
+                  },
+                  onTap: () async {
+                    final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
+                    ref.invalidate(updateProvider);
+                    if (u != null) {
+                      await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
+                    } else {
+                      showToast('You’re up to date');
+                    }
+                  },
+                ),
+                SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
+                SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
+              ],
             ),
-            SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
-            SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
-            SettingsTile(title: 'Playback speed', subtitle: _speedLine(s.player.timings), onTap: () => _showSpeed(context, s.player.timings)),
-            SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
-            SettingsTile(
-              title: 'Report a problem',
-              onTap: () => launchUrl(Uri.parse('$repoUrl/issues/new'), mode: LaunchMode.externalApplication),
+            const SizedBox(height: Space.l),
+            SettingsGroup(
+              children: [
+                SettingsTile(title: 'Playback speed', subtitle: _speedLine(s.player.timings), onTap: () => _showSpeed(context, s.player.timings)),
+                SettingsTile(title: 'Export logs', subtitle: 'Secrets and stream links are removed', onTap: () => _exportLogs(s)),
+                SettingsTile(
+                  title: 'Report a problem',
+                  onTap: () => launchUrl(Uri.parse('$repoUrl/issues/new'), mode: LaunchMode.externalApplication),
+                ),
+              ],
             ),
-            SettingsTile(
-              title: 'Source code',
-              subtitle: repoUrl.replaceFirst('https://', ''),
-              onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
-            ),
-            SettingsTile(
-              title: 'Open-source licenses',
-              onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+            const SizedBox(height: Space.l),
+            SettingsGroup(
+              children: [
+                SettingsTile(
+                  title: 'Source code',
+                  subtitle: repoUrl.replaceFirst('https://', ''),
+                  onTap: () => launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication),
+                ),
+                SettingsTile(
+                  title: 'Open-source licenses',
+                  onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+                ),
+              ],
             ),
             Padding(
-              padding: const EdgeInsets.all(Space.l),
+              padding: const EdgeInsets.fromLTRB(Space.xl, Space.l, Space.xl, Space.l),
               child: Row(
                 children: [
                   Icon(YIcons.info, size: 16, color: c.text3),

@@ -116,7 +116,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           return [
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.library, message: 'Songs you like, albums you save and artists you follow live here.', actionLabel: 'New playlist', onAction: _newPlaylist),
+              child: EmptyState(
+                icon: YIcons.library,
+                title: 'Your library is empty',
+                message: 'Songs you like, albums you save and artists you follow live here.',
+                actionLabel: 'New playlist',
+                onAction: _newPlaylist,
+              ),
             ),
           ];
         }
@@ -128,7 +134,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (playlists.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.addToPlaylist, message: 'No playlists yet.', actionLabel: 'New playlist', onAction: _newPlaylist),
+              child: EmptyState(icon: YIcons.addToPlaylist, title: 'No playlists yet', message: 'Make one to keep songs together.', actionLabel: 'New playlist', onAction: _newPlaylist),
             )
           else
             _grid ? _gridOf([for (final p in playlists) _PlaylistRow(p: p)]) : _listOf([for (final p in playlists) _PlaylistRow(p: p)]),
@@ -162,12 +168,12 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (albums.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.library, message: 'Albums you save show up here.'),
+              child: EmptyState(icon: YIcons.library, title: 'No saved albums', message: 'Albums you save show up here.'),
             )
           else if (shown.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.download, message: 'None of your saved albums are downloaded yet.'),
+              child: EmptyState(icon: YIcons.download, title: 'No downloaded albums', message: 'None of your saved albums are downloaded yet.'),
             )
           else
             _grid ? _gridOf([for (final a in shown) _AlbumRow(a: a)]) : _listOf([for (final a in shown) _AlbumRow(a: a)]),
@@ -177,7 +183,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           if (artists.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: EmptyState(icon: YIcons.artist, message: 'Artists you follow show up here.'),
+              child: EmptyState(icon: YIcons.artist, title: 'No artists yet', message: 'Artists you follow show up here.'),
             )
           else
             _grid ? _gridOf([for (final a in artists) _ArtistRow(a: a)]) : _listOf([for (final a in artists) _ArtistRow(a: a)]),
