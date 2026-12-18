@@ -66,7 +66,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void initState() {
     super.initState();
     searchFocusRequests.addListener(_focusField);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusField());
     _text.addListener(() {
       if (_text.text != _typed) {
         setState(() {

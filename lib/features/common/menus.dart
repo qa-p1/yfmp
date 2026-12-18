@@ -319,7 +319,6 @@ Future<String?> promptText(BuildContext context, {required String title, String?
       title: title,
       content: TextField(
         controller: ctrl,
-        autofocus: true,
         maxLength: maxLength,
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.done,
@@ -349,7 +348,6 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
           ? null
           : TextField(
               controller: ctrl,
-              autofocus: true,
               decoration: InputDecoration(hintText: 'Type $typeToConfirm'),
             ),
       actions: [

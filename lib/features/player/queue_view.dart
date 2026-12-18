@@ -216,7 +216,6 @@ class _QueueViewState extends ConsumerState<QueueView> {
               bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFind},
               child: TextField(
                 controller: _query,
-                autofocus: true,
                 onChanged: (_) => setState(() {}),
                 style: TypeScale.callout.copyWith(color: t.text1),
                 decoration: InputDecoration(

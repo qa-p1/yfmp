@@ -22,7 +22,6 @@ import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/full_player.dart';
 import '../player/mini_player.dart';
-import '../search/search_page.dart' show searchFocusRequests;
 import 'shortcuts.dart';
 
 const _labels = ['Home', 'Search', 'Library', 'You'];
@@ -56,11 +55,8 @@ class AppShell extends ConsumerWidget {
 
   void _go(int i) {
     shell.goBranch(i, initialLocation: i == shell.currentIndex);
-    if (i == 1) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => searchFocusRequests.value++);
-    } else {
-      appShortcutsFocus.requestFocus();
-    }
+    // The keyboard never opens by itself; the search field waits for a tap.
+    if (i != 1) appShortcutsFocus.requestFocus();
   }
 
   @override
@@ -521,7 +517,6 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFilter},
                     child: TextField(
                       controller: _filter,
-                      autofocus: true,
                       onChanged: (_) => setState(() {}),
                       style: TypeScale.callout.copyWith(color: c.text1),
                       decoration: InputDecoration(
