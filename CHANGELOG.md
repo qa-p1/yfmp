@@ -3,6 +3,12 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.2.0-beta.2 - 2026-12-18
+
+- **Songs play on iPhone, Android, Mac and Windows again**: The player on those systems lacks the sound filters YFMP asked for, so songs sat at 0:00; loudness levelling now goes through the player volume and the EQ uses only what every player has.
+- **No more grey box on pages opened from You**: A card from the You page no longer stays drawn on top of About and the other pages you open from there.
+- **Onboarding no longer crashes in the background**: Picking artists and leaving the screen quickly no longer logs an error.
+
 ## 0.2.0-beta.1 - 2026-12-17
 
 - **Songs start much faster**: A song you haven't played before starts after one trip to YouTube instead of four, and the first sound comes from the first bytes that arrive.
