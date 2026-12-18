@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/design/fade.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
@@ -38,55 +39,76 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
     final s = ref.read(servicesProvider);
     final following = ref.watch(followedIdsProvider).value?.contains(a.id) ?? false;
     final ctx = QueueContext(type: 'artist', id: a.id, title: a.name);
-    final w = MediaQuery.sizeOf(context).width;
-    final artSize = w >= Layout.expandedMin ? 220.0 : 180.0;
     final songs = _allSongs ? page.topSongs : page.topSongs.take(5).toList();
     final library = <Track>[...?ref.watch(likedTracksProvider).value?.where((t) => t.artists.any((x) => x.id == a.id))];
+    final g = Layout.gutter(MediaQuery.sizeOf(context).width);
 
     return DetailScaffold(
       title: a.name,
       onRefresh: () async => ref.invalidate(artistProvider(widget.id)),
       actions: [YIconButton(icon: YIcons.more, label: 'More', onPressed: () => showArtistMenu(context, ref, a))],
-      header: CollectionHeader(
-        eyebrow: 'Artist',
-        title: a.name,
-        artUrl: a.thumbnailUrl,
-        art: ArtworkImage(url: a.thumbnailUrl, size: artSize, circle: true),
-        stats: a.subtitle,
-        actions: [
-          YButton(label: 'Play', icon: YIcons.play, onPressed: page.topSongs.isEmpty ? null : () => s.player.playContext(ctx, page.topSongs)),
-          YButton(label: 'Radio', icon: YIcons.radio, kind: YButtonKind.secondary, onPressed: page.topSongs.isEmpty ? null : () => s.player.startRadio(page.topSongs.first)),
-          DownloadAllButton(tracks: page.topSongs),
-          YButton(
-            label: following ? 'Following' : 'Follow',
-            kind: following ? YButtonKind.secondary : YButtonKind.tertiary,
-            icon: following ? YIcons.check : YIcons.add,
-            onPressed: () => s.library.setArtistFollowed(a, !following),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ArtistHero(name: a.name, photoUrl: a.thumbnailUrl, subtitle: a.subtitle),
+          Padding(
+            padding: EdgeInsets.fromLTRB(g, Space.l, g, 0),
+            child: Wrap(
+              spacing: Space.s,
+              runSpacing: Space.s,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                YButton(label: 'Play', icon: YIcons.play, onPressed: page.topSongs.isEmpty ? null : () => s.player.playContext(ctx, page.topSongs)),
+                YButton(label: 'Radio', icon: YIcons.radio, kind: YButtonKind.secondary, onPressed: page.topSongs.isEmpty ? null : () => s.player.startRadio(page.topSongs.first)),
+                YButton(
+                  label: following ? 'Following' : 'Follow',
+                  kind: YButtonKind.secondary,
+                  icon: following ? YIcons.check : YIcons.add,
+                  onPressed: () => s.library.setArtistFollowed(a, !following),
+                ),
+                DownloadAllButton(tracks: page.topSongs),
+              ],
+            ),
           ),
         ],
       ),
       slivers: [
-        if (latestRelease([...page.albums, ...page.singles]) case final latest?)
-          SliverToBoxAdapter(
-            child: Gutter(child: _LatestRelease(album: latest)),
-          ),
         if (page.topSongs.isNotEmpty) ...[
           const SliverToBoxAdapter(
             child: Gutter(
-              child: SectionHeader(title: 'Top songs', top: Space.l),
+              child: SectionHeader(title: 'Popular', top: Space.xl),
             ),
           ),
-          TrackListSliver(tracks: songs, context: ctx, tools: false),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: g - Space.s),
+            sliver: SliverList.builder(
+              itemCount: songs.length,
+              itemBuilder: (_, i) => RankedTrackRow(
+                rank: i + 1,
+                track: songs[i],
+                onTap: () => s.player.playContext(ctx, page.topSongs, startIndex: i),
+              ),
+            ),
+          ),
           if (page.topSongs.length > 5)
             SliverToBoxAdapter(
               child: Gutter(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: YButton(label: _allSongs ? 'Show less' : 'Show all', kind: YButtonKind.tertiary, compact: true, onPressed: () => setState(() => _allSongs = !_allSongs)),
+                  child: YButton(
+                    label: _allSongs ? 'Show less' : 'Show all ${page.topSongs.length}',
+                    kind: YButtonKind.tertiary,
+                    compact: true,
+                    onPressed: () => setState(() => _allSongs = !_allSongs),
+                  ),
                 ),
               ),
             ),
         ],
+        if (latestRelease([...page.albums, ...page.singles]) case final latest?)
+          SliverToBoxAdapter(
+            child: Gutter(child: _LatestRelease(album: latest)),
+          ),
         if (library.isNotEmpty) ...[
           const SliverToBoxAdapter(
             child: Gutter(child: SectionHeader(title: 'In your library')),
@@ -146,6 +168,107 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
           MediaShelf(items: items, onOpen: context.openItem),
         ],
       ),
+    );
+  }
+}
+
+/// Height of the artist photo at the top of the page for a screen [width].
+double artistHeroHeight(double width) => width >= Layout.compactMax ? 380 : (width * 1.02).clamp(320, 440);
+
+/// The artist's photo edge to edge, melting into the page, with the name
+/// set large over its lower part. The photo drifts up slower than the page.
+class ArtistHero extends StatelessWidget {
+  const ArtistHero({required this.name, this.photoUrl, this.subtitle, super.key});
+  final String name;
+  final String? photoUrl;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final w = MediaQuery.sizeOf(context).width;
+    final h = artistHeroHeight(w);
+    final g = Layout.gutter(w);
+    final side = w > h ? w : h;
+    final nameSize = w < 360 ? 38.0 : 46.0;
+    return SizedBox(
+      height: h,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: OverflowBox(
+              maxWidth: side,
+              maxHeight: side,
+              alignment: const Alignment(0, -0.35),
+              child: ArtworkImage(url: photoUrl, size: side, radius: 0),
+            ),
+          ),
+          // Shade at the top so the back button reads on bright photos.
+          const Positioned(left: 0, right: 0, top: 0, height: 130, child: SoftFade(color: Color(0xFF000000), maxAlpha: 0.45, reverse: true)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: h * 0.62,
+            child: SoftFade(color: c.bg),
+          ),
+          Positioned(
+            left: g,
+            right: g,
+            bottom: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontFamily: 'Manrope', fontSize: nameSize, height: 1.02, fontWeight: FontWeight.w800, letterSpacing: -nameSize * 0.03, color: c.text1),
+                ),
+                if (subtitle != null && subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TypeScale.subhead.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A Popular song: its rank, then the usual song row.
+class RankedTrackRow extends StatelessWidget {
+  const RankedTrackRow({required this.rank, required this.track, required this.onTap, super.key});
+  final int rank;
+  final Track track;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      children: [
+        SizedBox(
+          width: 30,
+          child: Text(
+            '$rank',
+            textAlign: TextAlign.center,
+            style: TypeScale.headline.copyWith(color: c.text3, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+        ),
+        Expanded(
+          child: TrackRow(track: track, onTap: onTap),
+        ),
+      ],
     );
   }
 }

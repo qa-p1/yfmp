@@ -24,14 +24,17 @@ class YButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // Dark mode (the default look): a white pill for the main action and a
+    // frosted one beside it, as on the artist and album pages.
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final (bg, fg) = switch (kind) {
-      YButtonKind.primary => (c.accent, c.onAccent),
-      YButtonKind.secondary => (c.surface2, c.text1),
+      YButtonKind.primary => dark ? (c.text1, c.bg) : (c.accent, c.onAccent),
+      YButtonKind.secondary => dark ? (c.text1.withValues(alpha: 0.12), c.text1) : (c.surface2, c.text1),
       YButtonKind.tertiary => (Colors.transparent, c.accentText),
       YButtonKind.destructive => (c.surface2, c.danger),
       YButtonKind.outline => (Colors.transparent, c.text1),
     };
-    final h = compact ? 38.0 : 44.0;
+    final h = compact ? 38.0 : 48.0;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -41,7 +44,7 @@ class YButton extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w600),
+            style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
           ),
         ),
       ],

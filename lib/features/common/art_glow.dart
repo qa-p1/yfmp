@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,11 +22,23 @@ final Provider<List<Color>?> glowColorsProvider = Provider<List<Color>?>((ref) {
   final on = ref.read(servicesProvider).settings.get(Settings.coverTint);
   if (art == null || !on) return null;
   final p = ref.watch(paletteProvider(art)).value;
-  if (p == null) return null;
-  final hct = Hct.fromInt(p.seed);
-  final chroma = p.chroma.clamp(30, 60).toDouble();
-  return [Color(TonalPalette.of(hct.hue, chroma).get(55)), Color(TonalPalette.of((hct.hue + 40) % 360, chroma).get(45))];
+  return p == null ? null : glowFromSeed(p.seed, p.chroma);
 });
+
+/// Glow colours for one cover (album, playlist and artist pages).
+final ProviderFamily<List<Color>?, String> coverGlowProvider = Provider.family<List<Color>?, String>((ref, url) {
+  ref.watch(settingsTickProvider);
+  if (!ref.read(servicesProvider).settings.get(Settings.coverTint)) return null;
+  final p = ref.watch(paletteProvider(url)).value;
+  return p == null ? null : glowFromSeed(p.seed, p.chroma);
+});
+
+/// The cover's hue at tone 55 and a neighbour 40° on at tone 45 (pure).
+List<Color> glowFromSeed(int seed, double chroma) {
+  final hct = Hct.fromInt(seed);
+  final c = chroma.clamp(30, 60).toDouble();
+  return [Color(TonalPalette.of(hct.hue, c).get(55)), Color(TonalPalette.of((hct.hue + 40) % 360, c).get(45))];
+}
 
 /// Soft light in the playing cover's colours at the top of a page: two
 /// blurred blobs that drift slowly and fade into the page background.
