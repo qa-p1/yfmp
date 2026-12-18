@@ -65,10 +65,10 @@ class Track {
   String get artistLine => artists.map((a) => a.name).join(', ');
   String? get primaryArtist => artists.firstOrNull?.name;
 
-  Track copyWith({String? artworkUrl, int? durationMs, double? loudnessDb, String? albumId, String? albumTitle, String? localPath}) => Track(
+  Track copyWith({String? artworkUrl, int? durationMs, double? loudnessDb, String? albumId, String? albumTitle, String? localPath, List<ArtistRef>? artists}) => Track(
     id: id,
     title: title,
-    artists: artists,
+    artists: artists ?? this.artists,
     albumId: albumId ?? this.albumId,
     albumTitle: albumTitle ?? this.albumTitle,
     durationMs: durationMs ?? this.durationMs,
