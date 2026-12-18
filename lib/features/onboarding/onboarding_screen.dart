@@ -11,6 +11,7 @@ import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/widgets/artwork.dart';
+import '../../core/widgets/basics.dart';
 import '../../engine/models.dart';
 import '../../engine/youtube/youtube_music.dart';
 import '../common/art_glow.dart';
@@ -141,11 +142,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           children: [
                             Icon(YIcons.waveform, size: 22, color: c.text1),
                             const Spacer(),
-                            TextButton(
+                            YButton(
                               key: const ValueKey('onboarding-skip'),
+                              label: 'Skip',
+                              kind: YButtonKind.tertiary,
+                              compact: true,
                               onPressed: _saving ? null : () => _finish(skip: true),
-                              style: TextButton.styleFrom(foregroundColor: c.text1, minimumSize: const Size(64, Layout.minTap)),
-                              child: Text('Skip', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
                             ),
                           ],
                         ),

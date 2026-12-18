@@ -407,15 +407,34 @@ class _MarkersTab extends ConsumerWidget {
         ),
         const SizedBox(height: Space.s),
         for (final m in marks)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Text(
-              formatClock(Duration(milliseconds: m.positionMs)),
-              style: TypeScale.time.copyWith(color: c.accentText),
-            ),
-            title: Text(m.label ?? 'Bookmark', style: TypeScale.body.copyWith(color: c.text1)),
+          InkWell(
+            borderRadius: BorderRadius.circular(Radii.control),
             onTap: () => s.player.seek(Duration(milliseconds: m.positionMs)),
-            trailing: YIconButton(icon: YIcons.delete, label: 'Delete bookmark', size: 18, color: c.text2, onPressed: () => s.library.deleteBookmark(m)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.xxs + 1),
+                    decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(Radii.pill)),
+                    child: Text(
+                      formatClock(Duration(milliseconds: m.positionMs)),
+                      style: TypeScale.time.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: Text(
+                      m.label ?? 'Bookmark',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.body.copyWith(color: c.text1),
+                    ),
+                  ),
+                  YIconButton(icon: YIcons.delete, label: 'Delete bookmark', size: 18, color: c.text2, onPressed: () => s.library.deleteBookmark(m)),
+                ],
+              ),
+            ),
           ),
       ],
     );

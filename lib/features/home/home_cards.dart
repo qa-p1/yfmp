@@ -11,6 +11,7 @@ import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/widgets/artwork.dart';
+import '../../core/widgets/pressable.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
@@ -217,18 +218,27 @@ class _HeroCardViewState extends State<_HeroCardView> {
                   ),
                   if (e.onDismiss != null)
                     Positioned(
-                      right: 8,
-                      top: 8,
+                      right: 4,
+                      top: 4,
                       child: Semantics(
                         button: true,
                         label: 'Not today',
-                        child: IconButton(
-                          onPressed: e.onDismiss,
-                          icon: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(color: const Color(0xFF000000).withValues(alpha: 0.35), shape: BoxShape.circle),
-                            child: const Icon(YIcons.close, size: 16, color: white),
+                        child: Pressable(
+                          scale: PressScale.icon,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: e.onDismiss,
+                            child: SizedBox.square(
+                              dimension: Layout.minTap,
+                              child: Center(
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(color: const Color(0xFF000000).withValues(alpha: 0.35), shape: BoxShape.circle),
+                                  child: const Icon(YIcons.close, size: 16, color: white),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),

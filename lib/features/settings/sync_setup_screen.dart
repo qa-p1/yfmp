@@ -305,14 +305,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     child: Text(text, style: TypeScale.body.copyWith(color: context.colors.text2)),
   );
 
-  Widget _what(String text) => Theme(
-    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-    child: ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text('What is this?', style: TypeScale.callout.copyWith(color: context.colors.accentText)),
-      children: [Align(alignment: Alignment.centerLeft, child: _p(text))],
-    ),
-  );
+  Widget _what(String text) => _Disclosure(title: 'What is this?', child: _p(text));
 
   Widget _primary(String label, VoidCallback? onPressed) => Padding(
     padding: const EdgeInsets.only(top: Space.l),
@@ -435,12 +428,36 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Setting up ${_project?.name ?? ''}',
           [
             for (final e in _progress.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: e.value
-                    ? Icon(YIcons.checkCircle, color: c.success)
-                    : (_busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: c.text1)) : Icon(YIcons.error, color: c.text3)),
-                title: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 24,
+                      child: AnimatedSwitcher(
+                        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 360),
+                        switchInCurve: YCurves.spring,
+                        transitionBuilder: (child, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: child),
+                        ),
+                        child: e.value
+                            ? Icon(YIcons.checkCircle, key: const ValueKey('done'), color: c.success)
+                            : (_busy
+                                  ? Padding(
+                                      key: const ValueKey('busy'),
+                                      padding: const EdgeInsets.all(2),
+                                      child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round, color: c.text1),
+                                    )
+                                  : Icon(YIcons.error, key: const ValueKey('stopped'), color: c.text3)),
+                      ),
+                    ),
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+                    ),
+                  ],
+                ),
               ),
             if (_error != null && !_busy) _primary('Try again', () => _setUp(_project!)),
           ],
@@ -655,6 +672,64 @@ class PairCodeCard extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A "What is this?" line that opens to show a short explanation, with
+/// the chevron turning and the text easing open.
+class _Disclosure extends StatefulWidget {
+  const _Disclosure({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  State<_Disclosure> createState() => _DisclosureState();
+}
+
+class _DisclosureState extends State<_Disclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 320);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Text(
+                    widget.title,
+                    style: TypeScale.callout.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: Space.xs),
+                  AnimatedRotation(
+                    turns: _open ? 0.25 : 0,
+                    duration: d,
+                    curve: YCurves.glide,
+                    child: Icon(YIcons.chevronRight, size: 14, color: c.accentText),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: d,
+          curve: YCurves.glide,
+          alignment: Alignment.topLeft,
+          child: _open ? widget.child : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
