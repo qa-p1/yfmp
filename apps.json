@@ -1,0 +1,26 @@
+{
+  "name": "YFMP",
+  "identifier": "io.github.qap1.yfmp.source",
+  "sourceURL": "https://raw.githubusercontent.com/qa-p1/yfmp/livecontainer/apps.json",
+  "apps": [
+    {
+      "name": "YFMP",
+      "bundleIdentifier": "io.github.qap1.yfmp",
+      "developerName": "qa-p1",
+      "subtitle": "Music player",
+      "localizedDescription": "YFMP music player.",
+      "iconURL": "https://raw.githubusercontent.com/qa-p1/yfmp/v0.4.0/assets/icon/app.png",
+      "versions": [
+        {
+          "version": "0.4.0",
+          "buildVersion": "139",
+          "date": "2026-12-19T16:02:02Z",
+          "localizedDescription": "## 0.4.0 - 2026-12-19\n\nFirst stable release. Everything from the 0.3 betas, plus a full bug hunt:\n\n- **Faster Search**: Moods and genres are gone from Search; loading all their covers made the screen lag.\n- **Clear offline screens**: Home and the artist picker say when YouTube can't be reached and offer Try again, instead of an empty page or a prompt to search.\n- **Errors show right away**: A page that can't load shows its error after one quick retry, not after 40 seconds of loading.\n- **Lyrics come back**: A lookup that failed offline is no longer remembered as \"no lyrics\" for a week, and the lyrics page says when it couldn't connect.\n- **Honest update check**: \"You're up to date\" only after a real check; Check automatically now works; turning betas off hides beta updates.\n- **Playing from goes somewhere real**: Tapping it no longer opens a \"mix was refreshed\" page for Quick picks and other Home sections.\n- **Readable queue**: The song that's playing is readable on every cover colour.\n- **Radio stays put**: Starting something else while a radio loads no longer adds the radio's songs to your new queue.\n- **Steadier playback**: Fixed a crash when the next song was lined up for gapless play.\n- **Settings tidied**: No more card inside a card in Storage, Sync and Library.\n- **Smaller fixes**: One More button on playlists, Alt + Left goes back on desktop, charts show a loading state, Today's pick names your country, and a few crashes when leaving screens mid-load.\n\n",
+          "downloadURL": "https://github.com/qa-p1/yfmp/releases/download/v0.4.0/YFMP-0.4.0-iOS-unsigned.ipa",
+          "size": 14835243
+        }
+      ]
+    }
+  ],
+  "news": []
+}
