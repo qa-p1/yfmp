@@ -3,6 +3,22 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.4.0 - 2026-12-19
+
+First stable release. Everything from the 0.3 betas, plus a full bug hunt:
+
+- **Faster Search**: Moods and genres are gone from Search; loading all their covers made the screen lag.
+- **Clear offline screens**: Home and the artist picker say when YouTube can't be reached and offer Try again, instead of an empty page or a prompt to search.
+- **Errors show right away**: A page that can't load shows its error after one quick retry, not after 40 seconds of loading.
+- **Lyrics come back**: A lookup that failed offline is no longer remembered as "no lyrics" for a week, and the lyrics page says when it couldn't connect.
+- **Honest update check**: "You're up to date" only after a real check; Check automatically now works; turning betas off hides beta updates.
+- **Playing from goes somewhere real**: Tapping it no longer opens a "mix was refreshed" page for Quick picks and other Home sections.
+- **Readable queue**: The song that's playing is readable on every cover colour.
+- **Radio stays put**: Starting something else while a radio loads no longer adds the radio's songs to your new queue.
+- **Steadier playback**: Fixed a crash when the next song was lined up for gapless play.
+- **Settings tidied**: No more card inside a card in Storage, Sync and Library.
+- **Smaller fixes**: One More button on playlists, Alt + Left goes back on desktop, charts show a loading state, Today's pick names your country, and a few crashes when leaving screens mid-load.
+
 ## 0.3.2-beta.1 - 2026-12-18
 
 - **A Home that's about you**: Your picks and mixes, Quick picks, Jump back in, New from your artists, Because you play an artist you like, Artists you might like and Forgotten favourites, each with a line saying why it's there. Trending albums, regional charts and YouTube's generic shelves are gone from Home.
