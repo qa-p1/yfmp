@@ -232,7 +232,7 @@ class _TopBar extends ConsumerWidget {
         YIconButton(icon: YIcons.chevronDown, label: 'Close player', color: tint.text1, onPressed: onClose),
         Expanded(
           child: GestureDetector(
-            onTap: ctx == null ? null : () => _openContext(context, ctx),
+            onTap: ctx == null ? null : contextOpener(context, ctx, isMix: ref.watch(mixesProvider).value?.any((m) => m.id == ctx.id) ?? false),
             child: Column(
               children: [
                 Text(
@@ -269,28 +269,34 @@ class _TopBar extends ConsumerWidget {
     'album' => 'Album',
     'playlist' || 'ytplaylist' => 'Playlist',
     'artist' => 'Artist',
+    'mix' when c!.id.startsWith('insights') => 'Insights',
     'mix' => 'Mix',
+    'home' => 'Home',
+    'chart' => 'Chart',
     'radio' => 'Radio',
     'search' => 'Search',
     'liked' => 'Liked songs',
+    'history' => 'History',
+    'downloads' => 'Downloads',
     _ => 'your music',
   };
-
-  void _openContext(BuildContext context, QueueContext c) {
-    switch (c.type) {
-      case 'album':
-        context.openAlbum(c.id);
-      case 'playlist':
-        context.openPlaylist(c.id);
-      case 'ytplaylist':
-        context.openRemotePlaylist(c.id);
-      case 'artist':
-        context.openArtist(c.id);
-      case 'mix':
-        context.openMix(c.id);
-    }
-  }
 }
+
+/// The page a "Playing from" line leads to, or null when there's none
+/// (Home sections, search, the queue). A mix only opens while it's one of
+/// today's mixes; Quick picks and Insights lists aren't pages.
+VoidCallback? contextOpener(BuildContext context, QueueContext c, {required bool isMix}) => switch (c.type) {
+  'album' => () => context.openAlbum(c.id),
+  'playlist' => () => context.openPlaylist(c.id),
+  'ytplaylist' => () => context.openRemotePlaylist(c.id),
+  'artist' => () => context.openArtist(c.id),
+  'mix' when isMix => () => context.openMix(c.id),
+  'chart' => () => context.openChart(c.id.replaceFirst('chart:', '')),
+  'liked' when c.id == 'liked' => () => context.openSmart('liked'),
+  'downloads' => () => context.openSmart('downloaded'),
+  'history' => () => context.openSmart('recent'),
+  _ => null,
+};
 
 class _NowPlaying extends ConsumerWidget {
   const _NowPlaying({required this.tint, this.onLyrics, this.onQueue, this.compactArt = true});

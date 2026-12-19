@@ -66,6 +66,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Timer? _debounce;
   List<ArtistSummary>? _results;
   bool _searching = false;
+  bool _searchFailed = false;
   bool _saving = false;
 
   @override
@@ -78,16 +79,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _onQuery(String q) {
     _debounce?.cancel();
     if (q.trim().isEmpty) {
-      setState(() => _results = null);
+      setState(() {
+        _results = null;
+        _searchFailed = false;
+      });
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 350), () async {
       setState(() => _searching = true);
       try {
         final r = await ref.read(onboardingActionsProvider).searchArtists(q.trim());
-        if (mounted && _query.text.trim() == q.trim()) setState(() => _results = r);
+        if (mounted && _query.text.trim() == q.trim()) {
+          setState(() {
+            _results = r;
+            _searchFailed = false;
+          });
+        }
       } on Object {
-        if (mounted) setState(() => _results = const []);
+        // Offline: say so, not "no artists found".
+        if (mounted && _query.text.trim() == q.trim()) {
+          setState(() {
+            _results = const [];
+            _searchFailed = true;
+          });
+        }
       } finally {
         if (mounted) setState(() => _searching = false);
       }
@@ -116,7 +131,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final popular = ref.watch(onboardingArtistsProvider);
     final list = _results ?? popular.value ?? const <ArtistSummary>[];
     // On first run Home is still loading here; say so instead of looking empty.
-    final loading = _results == null && list.isEmpty && popular.isLoading;
+    final loading = _results == null && list.isEmpty && popular.isLoading && !popular.hasError;
     final w = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0);
     final g = Layout.gutter(w);
     final cols = (w / 124).floor().clamp(3, 6);
@@ -191,10 +206,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.all(Space.xl),
-                            child: Text(
-                              _results != null ? 'No artists found. Try another name.' : 'Search for an artist, or skip this step.',
-                              textAlign: TextAlign.center,
-                              style: TypeScale.body.copyWith(color: c.text2),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  switch ((_results != null, _searchFailed || (_results == null && popular.hasError))) {
+                                    (_, true) => 'Couldn’t reach YouTube Music. Check your connection, or skip this for now.',
+                                    (true, false) => 'No artists found. Try another name.',
+                                    (false, false) => 'Search for an artist, or skip this step.',
+                                  },
+                                  textAlign: TextAlign.center,
+                                  style: TypeScale.body.copyWith(color: c.text2),
+                                ),
+                                if (_searchFailed || (_results == null && popular.hasError)) ...[
+                                  const SizedBox(height: Space.l),
+                                  YButton(
+                                    label: 'Try again',
+                                    kind: YButtonKind.secondary,
+                                    onPressed: () {
+                                      if (_results != null) {
+                                        _onQuery(_query.text);
+                                      } else {
+                                        ref.invalidate(homeProvider);
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),

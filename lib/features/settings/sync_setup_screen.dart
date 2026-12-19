@@ -87,11 +87,15 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     super.dispose();
   }
 
-  void _go(_Step next) => setState(() {
-    _history.add(_step);
-    _step = next;
-    _error = null;
-  });
+  void _go(_Step next) {
+    // Steps finish after network calls; the screen may be gone by then.
+    if (!mounted) return;
+    setState(() {
+      _history.add(_step);
+      _step = next;
+      _error = null;
+    });
+  }
 
   bool _back() {
     if (_busy || _history.isEmpty) return false;
@@ -110,11 +114,11 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     try {
       await body();
     } on SetupFailure catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } on AuthException catch (e) {
-      setState(() => _error = _authMessage(e));
+      if (mounted) setState(() => _error = _authMessage(e));
     } on Object catch (e) {
-      setState(() => _error = userMessage(e));
+      if (mounted) setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -166,11 +170,11 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       final api = _api!;
       _key = await api.publishableKey(p.ref);
       _url = p.url;
-      setState(() => _progress['Read the project’s keys'] = true);
+      if (mounted) setState(() => _progress['Read the project’s keys'] = true);
       await api.applyMigrations(p.ref, loadAssetText);
-      setState(() => _progress['Create the sync tables'] = true);
+      if (mounted) setState(() => _progress['Create the sync tables'] = true);
       await api.configureAuth(p.ref, disableSignup: false);
-      setState(() => _progress['Set up logins'] = true);
+      if (mounted) setState(() => _progress['Set up logins'] = true);
       _newAccount = true;
       _go(_Step.login);
     });
@@ -417,7 +421,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
               'Refresh',
               () => _run(() async {
                 final list = await _api!.projects();
-                setState(() => _projects = list);
+                if (mounted) setState(() => _projects = list);
               }),
               icon: YIcons.refresh,
             ),

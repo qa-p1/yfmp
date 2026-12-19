@@ -128,6 +128,7 @@ class TrackRow extends ConsumerWidget {
     this.trailing,
     this.dimmed = false,
     this.card = false,
+    this.currentColor,
     super.key,
   });
 
@@ -143,6 +144,11 @@ class TrackRow extends ConsumerWidget {
 
   /// ANM-style bordered card (Home shelves) instead of a plain list row.
   final bool card;
+
+  /// Title colour while this song plays. The accent by default; over a
+  /// cover-tinted background (the queue) the accent can vanish, so the
+  /// player passes its own text colour.
+  final Color? currentColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -220,7 +226,7 @@ class TrackRow extends ConsumerWidget {
                                     track.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TypeScale.bodyStrong.copyWith(color: current ? c.accentText : c.text1, fontWeight: FontWeight.w700),
+                                    style: TypeScale.bodyStrong.copyWith(color: current ? currentColor ?? c.accentText : c.text1, fontWeight: FontWeight.w700),
                                   ),
                                 ),
                                 if (track.explicit) ...[const SizedBox(width: Space.xs), const YBadge('E')],

@@ -17,6 +17,7 @@ import '../../core/logging/log.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/playback_timings.dart';
+import '../../engine/update/update_checker.dart';
 import '../common/art_glow.dart';
 import '../common/sheets.dart';
 import '../common/toast.dart';
@@ -136,8 +137,15 @@ class AboutScreen extends ConsumerWidget {
                     _ => 'Checking…',
                   },
                   onTap: () async {
-                    final u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
-                    ref.invalidate(updateProvider);
+                    final AvailableUpdate? u;
+                    try {
+                      u = await s.updates.check(beta: s.settings.get(Settings.betaBuilds), force: true);
+                    } on UpdateCheckFailed {
+                      showToast('Couldn’t check for updates. Check your connection and try again.');
+                      return;
+                    } finally {
+                      ref.invalidate(updateProvider);
+                    }
                     if (u != null) {
                       await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
                     } else {
@@ -145,8 +153,22 @@ class AboutScreen extends ConsumerWidget {
                     }
                   },
                 ),
-                SwitchTile(title: 'Check automatically', value: s.settings.get(Settings.autoUpdateCheck), onChanged: (v) => s.settings.set(Settings.autoUpdateCheck, v)),
-                SwitchTile(title: 'Include beta versions', value: s.settings.get(Settings.betaBuilds), onChanged: (v) => s.settings.set(Settings.betaBuilds, v)),
+                SwitchTile(
+                  title: 'Check automatically',
+                  value: s.settings.get(Settings.autoUpdateCheck),
+                  onChanged: (v) async {
+                    await s.settings.set(Settings.autoUpdateCheck, v);
+                    ref.invalidate(updateProvider);
+                  },
+                ),
+                SwitchTile(
+                  title: 'Include beta versions',
+                  value: s.settings.get(Settings.betaBuilds),
+                  onChanged: (v) async {
+                    await s.settings.set(Settings.betaBuilds, v);
+                    ref.invalidate(updateProvider);
+                  },
+                ),
               ],
             ),
             const SizedBox(height: Space.l),

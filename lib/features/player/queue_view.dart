@@ -134,6 +134,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
             child: TrackRow(
               track: item.track,
               dense: true,
+              currentColor: t.text1,
               onTap: () => s.player.skipTo(item),
               trailing: ReorderableDragStartListener(
                 index: i,
@@ -232,14 +233,14 @@ class _QueueViewState extends ConsumerState<QueueView> {
           for (final u in matches)
             Padding(
               padding: const EdgeInsets.only(left: Space.l),
-              child: TrackRow(track: u.track, dense: true, onTap: () => s.player.skipTo(u)),
+              child: TrackRow(track: u.track, dense: true, currentColor: t.text1, onTap: () => s.player.skipTo(u)),
             ),
         ] else ...[
           if (current != null) ...[
             header('Now playing'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.l),
-              child: TrackRow(track: current, onTap: () {}),
+              child: TrackRow(track: current, currentColor: t.text1, onTap: () {}),
             ),
           ],
           if (upNext.isNotEmpty) ...[

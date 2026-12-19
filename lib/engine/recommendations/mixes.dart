@@ -316,10 +316,12 @@ class MixesBuilder {
       for (final e in top) (e.key, 'More like ${e.value.$2.title}'),
       for (final e in more.take(5)) (e.$1, 'From ${e.$2}'),
     ];
+    var failed = false;
     final pages = await Future.wait([
       for (final (id, _) in wanted)
         yt.artist(id.startsWith('yt:') ? id.substring(3) : id).then<ArtistPage?>((p) => p).catchError((Object err) {
           Log.i('pick', 'artist lookup failed: $err');
+          failed = true;
           return null;
         }),
     ]);
@@ -333,7 +335,9 @@ class MixesBuilder {
         if (t.albumId != null) AlbumRef(id: t.albumId!, title: t.albumTitle ?? t.title, artists: t.artists, artworkUrl: t.artworkUrl),
     ];
     final picks = collectTodaysPicks(sources: sources, played: playedAlbums, skipped: skipped, fallback: fallback, fallbackWhy: 'Popular in $region');
-    if (picks.isNotEmpty) {
+    // Kept for the day only when every lookup worked: picks made offline
+    // would otherwise hold Home to the fallback until tomorrow.
+    if (picks.isNotEmpty && !failed) {
       await db.kvSet(
         'todays_picks',
         jsonEncode({

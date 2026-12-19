@@ -45,9 +45,16 @@ class LyricsService {
 
     String? text;
     var provider = 'LRCLIB';
+    // A lookup that failed (offline, timeout) isn't a "no lyrics": it
+    // isn't cached, and the page offers to try again.
+    var unreachable = false;
     final artist = t.primaryArtist;
     if (artist != null) {
-      text = await lrclib.find(title: t.title, artist: artist, album: t.albumTitle, durationSec: t.durationMs == null ? null : (t.durationMs! / 1000).round());
+      try {
+        text = await lrclib.find(title: t.title, artist: artist, album: t.albumTitle, durationSec: t.durationMs == null ? null : (t.durationMs! / 1000).round());
+      } on LyricsUnreachable {
+        unreachable = true;
+      }
     }
     if (text == null && t.videoId != null) {
       try {
@@ -55,8 +62,10 @@ class LyricsService {
         provider = 'YouTube Music';
       } on Object catch (e) {
         Log.i('lyrics', 'youtube lyrics failed: $e');
+        unreachable = true;
       }
     }
+    if (text == null && unreachable) throw const LyricsUnreachable();
     await cache.putLyrics(t.id, text: text, lrc: text != null && looksLikeLrc(text), provider: provider);
     return text == null ? null : _build(text, provider: provider);
   }

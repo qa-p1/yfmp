@@ -83,7 +83,7 @@ class HomePage extends ConsumerWidget {
             ),
             TrackColumns(
               tracks: f.quickPicks.take(12).toList(),
-              context_: const QueueContext(type: 'mix', id: 'quick-picks', title: 'Quick picks'),
+              context_: const QueueContext(type: 'home', id: 'quick-picks', title: 'Quick picks'),
             ),
           ],
         ),
@@ -107,7 +107,7 @@ class HomePage extends ConsumerWidget {
             ),
             TrackColumns(
               tracks: personal.becauseTracks,
-              context_: QueueContext(type: 'mix', id: 'because', title: 'Because you play ${personal.becauseArtist}'),
+              context_: QueueContext(type: 'home', id: 'because', title: 'Because you play ${personal.becauseArtist}'),
             ),
           ],
         ),
@@ -166,7 +166,7 @@ class HomePage extends ConsumerWidget {
             children: [for (final id in order.hidden) _Tracked(id: id, child: sections[id]!)],
           ),
         ),
-      if (feed.isLoading && f == null) const SliverToBoxAdapter(child: Gutter(child: _HomeSkeleton())),
+      if (feed.isLoading && f == null && !feed.hasError) const SliverToBoxAdapter(child: Gutter(child: _HomeSkeleton())),
       if (noFeed)
         if (offline.isEmpty && feed.hasError)
           SliverFillRemaining(
@@ -188,12 +188,14 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
             ),
-          const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Ready without internet')),
-          ),
-          SliverToBoxAdapter(
-            child: _QuickPicks(tracks: offline, title: 'Ready without internet'),
-          ),
+          if (offline.isNotEmpty) ...[
+            const SliverToBoxAdapter(
+              child: Gutter(child: SectionHeader(title: 'Ready without internet')),
+            ),
+            SliverToBoxAdapter(
+              child: _QuickPicks(tracks: offline, title: 'Ready without internet'),
+            ),
+          ],
         ],
       if (f != null && f.isEmpty && offline.isEmpty && (ref.watch(recentTracksProvider).value?.isEmpty ?? true))
         SliverFillRemaining(
@@ -496,7 +498,7 @@ class _QuickPicks extends ConsumerWidget {
     final cols = MediaQuery.sizeOf(context).width >= Layout.expandedMin ? 2 : 1;
     final list = tracks.take(cols == 2 ? 8 : 5).toList();
     final s = ref.read(servicesProvider);
-    final ctx = QueueContext(type: 'mix', id: 'quick-picks', title: title);
+    final ctx = QueueContext(type: 'home', id: 'offline', title: title);
     return Gutter(
       child: GridView.builder(
         shrinkWrap: true,
@@ -510,24 +512,6 @@ class _QuickPicks extends ConsumerWidget {
           onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
         ),
       ),
-    );
-  }
-}
-
-/// 2×2 collage with the mix name on a tinted band (spec 03 §5.6).
-class MixTile extends ConsumerWidget {
-  const MixTile({required this.mix, super.key});
-  final Mix mix;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final size = tileSize(context);
-    final covers = mix.tracks.map((t) => t.artworkUrl).whereType<String>().toSet().take(4).toList();
-    return MediaTile(
-      size: size,
-      item: PlaylistItem(PlaylistRef(id: mix.id, title: mix.title, subtitle: mix.subtitle, artworkUrl: covers.firstOrNull)),
-      onTap: () => context.openMix(mix.id),
-      artOverride: CoverCollage(urls: covers, size: size, radius: Radii.artLarge),
     );
   }
 }

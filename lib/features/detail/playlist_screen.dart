@@ -119,10 +119,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           ref,
           ctx,
           tracks,
-          extra: [
-            DownloadAllButton(tracks: tracks),
-            YIconButton(icon: YIcons.more, label: 'More', onPressed: more),
-          ],
+          extra: [DownloadAllButton(tracks: tracks)],
         ),
       ),
       slivers: [

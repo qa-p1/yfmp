@@ -74,21 +74,28 @@ class PersonalHomeService {
 
   static String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
+  bool _failed = false;
+
   Future<PersonalHome> load({bool force = false}) async {
     final now = DateTime.now();
-    if (!force) {
-      final raw = await db.kvGet(_key);
-      if (raw != null) {
-        try {
-          final j = (jsonDecode(raw) as Map).cast<String, Object?>();
-          if (j['day'] == _day(now)) return PersonalHome.fromJson((j['home']! as Map).cast());
-        } on Object {
-          // Rebuild below.
-        }
+    PersonalHome? earlier;
+    final raw = await db.kvGet(_key);
+    if (raw != null) {
+      try {
+        final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+        earlier = PersonalHome.fromJson((j['home']! as Map).cast());
+        if (!force && j['day'] == _day(now)) return earlier;
+      } on Object {
+        // Rebuild below.
       }
     }
+    _failed = false;
     final home = await _build(now);
-    await db.kvSet(_key, jsonEncode({'day': _day(now), 'home': home.toJson()}));
+    // Nothing came back (offline): yesterday's sections beat empty ones.
+    if (_failed && earlier != null && home.newReleases.isEmpty && home.becauseTracks.isEmpty && home.likeArtists.isEmpty) return earlier;
+    // Built offline (or half offline): show it, but build again next time
+    // rather than keep the gaps for the rest of the day.
+    if (!_failed) await db.kvSet(_key, jsonEncode({'day': _day(now), 'home': home.toJson()}));
     return home;
   }
 
@@ -122,6 +129,7 @@ class PersonalHomeService {
       for (final e in wanted)
         yt.artist(e.key.startsWith('yt:') ? e.key.substring(3) : e.key).then<ArtistPage?>((p) => p).catchError((Object err) {
           Log.i('personal', 'artist ${e.value} failed: $err');
+          _failed = true;
           return null;
         }),
     ]);
@@ -156,6 +164,7 @@ class PersonalHomeService {
           becauseArtist = name;
         } on Object catch (e) {
           Log.i('personal', 'related failed: $e');
+          _failed = true;
         }
       }
     }

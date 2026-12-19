@@ -89,12 +89,13 @@ class Deck {
     }
   }
 
-  Future<void> open(String url, String trackId, {bool play = true, Duration? start}) async {
+  Future<void> open(String url, String trackId, {bool play = true, Duration? start}) => _serial(() async {
     this.trackId = trackId;
     nextTrackId = null;
+    _nextUrl = null;
     _url = url;
     await player.open(Media(url, start: start), play: play);
-  }
+  });
 
   /// A filter chain mpv couldn't build: drop the filters and open the song
   /// again where it was, so it plays without them.
@@ -114,31 +115,50 @@ class Deck {
   }
 
   /// Appends a gapless next item (replacing any previous one).
-  Future<void> setNext(String? url, String? trackId) async {
-    final st = player.state.playlist;
-    if (st.medias.length > st.index + 1) {
-      for (var i = st.medias.length - 1; i > st.index; i--) {
-        await player.remove(i);
-      }
-    }
+  Future<void> setNext(String? url, String? trackId) => _serial(() async {
     nextTrackId = trackId;
     _nextUrl = url;
+    // Re-read the playlist before each removal: an open or a promote can
+    // change it while we wait, and a stale index threw a RangeError.
+    while (true) {
+      final st = player.state.playlist;
+      if (st.medias.length <= st.index + 1) break;
+      if (!await _remove(st.medias.length - 1)) break;
+    }
     if (url != null) await player.add(Media(url));
-  }
+  });
 
   /// After mpv moved to the gapless next entry: drop the finished one.
-  Future<void> promoteNext() async {
+  Future<void> promoteNext() => _serial(() async {
     trackId = nextTrackId;
     nextTrackId = null;
     _url = _nextUrl;
     _nextUrl = null;
-    final st = player.state.playlist;
-    if (st.index > 0) {
-      for (var i = st.index - 1; i >= 0; i--) {
-        await player.remove(i);
-      }
+    while (true) {
+      final st = player.state.playlist;
+      if (st.index <= 0 || st.medias.isEmpty) break;
+      if (!await _remove(0)) break;
+    }
+  });
+
+  Future<bool> _remove(int i) async {
+    try {
+      await player.remove(i);
+      return true;
+    } on Object catch (e) {
+      Log.d('deck', '$name: remove $i skipped: $e');
+      return false;
     }
   }
+
+  /// Runs playlist edits one at a time.
+  Future<void> _serial(Future<void> Function() body) {
+    final run = _queue.then((_) => body());
+    _queue = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _queue = Future.value();
 
   double get volume => _volume;
 

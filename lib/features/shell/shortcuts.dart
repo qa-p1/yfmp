@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -125,8 +126,11 @@ class AppShortcuts extends ConsumerWidget {
       },
       'help': () => showShortcutHelp(context),
       'close': () => ref.read(rightPanelProvider.notifier).set(null),
+      // Pages open inside each tab's own navigator, which this context sits
+      // above; the router knows the whole stack.
       'back': () {
-        if (Navigator.of(context).canPop()) Navigator.of(context).maybePop();
+        final r = GoRouter.of(context);
+        if (r.canPop()) r.pop();
       },
     };
     final map = <ShortcutActivator, _Intent>{};

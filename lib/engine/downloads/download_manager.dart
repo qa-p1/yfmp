@@ -351,6 +351,7 @@ class DownloadManager {
     }
     final sink = part.openWrite(mode: FileMode.append);
     var rejections = 0;
+    var stale = false;
     try {
       await _set(id, DownloadsCompanion(bytesTotal: Value(total), format: Value(s.extension)));
       var lastReport = DateTime(0);
@@ -366,7 +367,12 @@ class DownloadManager {
           // Same format from another client: the bytes already on disk stay valid.
           resolver.reportRejected(s.client);
           final fresh = await resolver.resolve(id.substring(3), quality: quality);
-          if (fresh.itag != s.itag || fresh.contentLength != total) throw const DownloadFailure('format changed');
+          if (fresh.itag != s.itag || fresh.contentLength != total) {
+            // The bytes on disk belong to the old format: start over next
+            // time instead of appending the new format to them.
+            stale = true;
+            throw const DownloadFailure('format changed');
+          }
           s = fresh;
           continue;
         }
@@ -388,6 +394,7 @@ class DownloadManager {
       }
     } finally {
       await sink.close();
+      if (stale && part.existsSync()) await part.delete();
     }
     if (total != null && await part.length() != total) {
       await part.delete();

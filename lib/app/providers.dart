@@ -20,6 +20,7 @@ import '../engine/recommendations/personal_home.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/sync_engine.dart';
 import '../engine/update/update_checker.dart';
+import '../engine/youtube/regions.dart';
 import '../engine/youtube/youtube_music.dart';
 import 'services.dart';
 
@@ -88,6 +89,11 @@ final onlineProvider = StreamProvider<bool>((ref) {
   return _startWith(c.online, c.changes);
 });
 
+/// One quick retry for a failed provider, then the error shows with its
+/// Try again button. Riverpod's default retries for about 40 seconds, and
+/// all that time an offline page sat on a loading skeleton.
+Duration? providerRetry(int retryCount, Object error) => retryCount < 1 ? const Duration(milliseconds: 600) : null;
+
 class HomeController extends AsyncNotifier<HomeFeed> {
   @override
   Future<HomeFeed> build() async {
@@ -150,7 +156,7 @@ final homeUsageProvider = FutureProvider<HomeUsage>((ref) async {
 final todaysPicksProvider = FutureProvider<List<TodaysPick>>((ref) async {
   final s = ref.watch(servicesProvider);
   final feed = await ref.watch(homeProvider.future);
-  return s.mixes.todaysPicks(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
+  return s.mixes.todaysPicks(region: chartRegions[s.region] ?? s.region, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
 });
 
 final FutureProviderFamily<Album, String> albumProvider = FutureProvider.autoDispose.family<Album, String>((ref, id) async {
@@ -167,12 +173,6 @@ final FutureProviderFamily<ArtistPage, String> artistProvider = FutureProvider.a
 final FutureProviderFamily<RemotePlaylist, String> remotePlaylistProvider = FutureProvider.autoDispose.family<RemotePlaylist, String>(
   (ref, id) => ref.watch(servicesProvider).yt.playlist(id.startsWith('ytpl:') ? id.substring(5) : id),
 );
-
-final moodsProvider = FutureProvider<List<MoodCategory>>((ref) async {
-  final feed = await ref.watch(homeProvider.future);
-  if (feed.moods.isNotEmpty) return feed.moods;
-  return ref.read(servicesProvider).yt.moods();
-});
 
 final FutureProviderFamily<List<Shelf>, MoodCategory> moodPageProvider = FutureProvider.autoDispose.family<List<Shelf>, MoodCategory>((ref, m) => ref.watch(servicesProvider).yt.moodPage(m));
 
@@ -229,7 +229,16 @@ final targetDeviceProvider = StreamProvider<String?>((ref) {
 
 final updateProvider = FutureProvider<AvailableUpdate?>((ref) async {
   final s = ref.watch(servicesProvider);
-  return s.updates.check(beta: s.settings.get(Settings.betaBuilds));
+  // With automatic checks off, only a tap on Check for updates asks GitHub.
+  if (!s.settings.get(Settings.autoUpdateCheck)) return s.updates.lastFound(beta: s.settings.get(Settings.betaBuilds));
+  try {
+    return await s.updates.check(beta: s.settings.get(Settings.betaBuilds));
+  } on UpdateCheckFailed {
+    // Offline: keep showing what the last good check found.
+    final last = await s.updates.lastFound(beta: s.settings.get(Settings.betaBuilds));
+    if (last != null) return last;
+    rethrow;
+  }
 });
 
 final FutureProvider<Map<String, int>> storageUsageProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {

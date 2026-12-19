@@ -25,7 +25,8 @@ class ChartScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final s = ref.read(servicesProvider);
-    final feed = ref.watch(homeProvider).value;
+    final async = ref.watch(homeProvider);
+    final feed = async.value;
     final tracks = (id == 'global' ? feed?.global : feed?.regional) ?? const [];
     final title = chartTitle(id, s.region);
     final ctx = QueueContext(type: 'chart', id: 'chart:$id', title: title);
@@ -33,7 +34,9 @@ class ChartScreen extends ConsumerWidget {
       background: const ArtGlow(),
       title: title,
       slivers: [
-        if (tracks.isEmpty)
+        if (tracks.isEmpty && async.isLoading && !async.hasError)
+          const SliverToBoxAdapter(child: Gutter(child: SkeletonRows(count: 6)))
+        else if (tracks.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(icon: YIcons.insights, title: 'No chart right now', message: 'Charts load with Home. Pull down on Home to try again.'),

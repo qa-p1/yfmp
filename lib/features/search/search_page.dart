@@ -39,8 +39,8 @@ const List<(String, SearchFilter)> _filters = [
   ('Videos', SearchFilter.videos),
 ];
 
-/// Search (spec 03 §6): idle shows recent searches, your artists, charts and
-/// moods as cover cards; typing shows
+/// Search (spec 03 §6): idle shows recent searches, your artists and charts
+/// as cover cards; typing shows
 /// suggestions and library matches; submitting shows results by type.
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
@@ -191,7 +191,6 @@ class _Idle extends ConsumerWidget {
     final s = ref.read(servicesProvider);
     final all = ref.watch(searchHistoryProvider).value ?? const [];
     final history = dedupeRecentSearches(all, label: (h) => h.label, isQuery: (h) => h.kind == 'query');
-    final moods = ref.watch(moodsProvider).value ?? const <MoodCategory>[];
     final feed = ref.watch(homeProvider).value;
     final artists = yourArtists(ref.watch(followedArtistsProvider).value ?? const [], ref.watch(recentTracksProvider).value ?? const []);
     final w = MediaQuery.sizeOf(context).width;
@@ -284,20 +283,7 @@ class _Idle extends ConsumerWidget {
             ),
           ),
         ],
-        if (moods.isNotEmpty) ...[
-          const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Moods and genres')),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: g),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Space.m, crossAxisSpacing: Space.m),
-              itemCount: moods.length,
-              itemBuilder: (_, i) => _MoodCard(mood: moods[i]),
-            ),
-          ),
-        ],
-        if (history.isEmpty && moods.isEmpty && artists.isEmpty && charts.isEmpty)
+        if (history.isEmpty && artists.isEmpty && charts.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(icon: YIcons.search, title: 'Search', message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
@@ -414,23 +400,6 @@ class _CoverCard extends StatelessWidget {
   }
 }
 
-/// A mood or genre shown through the covers of the playlists inside it.
-class _MoodCard extends ConsumerWidget {
-  const _MoodCard({required this.mood});
-  final MoodCategory mood;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final shelves = ref.watch(moodPageProvider(mood)).value ?? const <Shelf>[];
-    final urls = <String?>[
-      for (final sh in shelves)
-        for (final i in sh.items)
-          if (i.artworkUrl != null) i.artworkUrl,
-    ].take(4).toList();
-    return _CoverCard(title: mood.title, urls: urls, onTap: () => context.openMood(mood));
-  }
-}
-
 class _Typing extends ConsumerWidget {
   const _Typing({required this.query, required this.onQuery, required this.onRemember});
   final String query;
@@ -512,15 +481,19 @@ class _ResultsState extends ConsumerState<_Results> {
 
   Future<void> _loadMore() async {
     if (_loadingMore || _cont == null) return;
+    final asked = _key;
     setState(() => _loadingMore = true);
     try {
-      final r = await ref.read(servicesProvider).yt.search(widget.query, filter: widget.filter, continuation: _cont);
+      final r = await ref.read(servicesProvider).yt.search(asked.query, filter: asked.filter, continuation: _cont);
+      // Gone, or the search changed while this page loaded: drop it rather
+      // than add another search's results to this list.
+      if (!mounted || asked != _key) return;
       setState(() {
         _more.addAll(_items(r));
         _cont = r.continuation;
       });
     } on Object {
-      _cont = null;
+      if (asked == _key) _cont = null;
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }

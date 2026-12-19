@@ -41,6 +41,7 @@ void main(List<String> args) {
     }
     runApp(
       ProviderScope(
+        retry: providerRetry,
         overrides: [servicesProvider.overrideWithValue(services)],
         child: YfmpApp(onboarded: onboarded),
       ),

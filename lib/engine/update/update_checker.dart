@@ -49,6 +49,14 @@ int compareVersions(String a, String b) {
   return pa.length.compareTo(pb.length).sign;
 }
 
+/// GitHub couldn't be reached, or answered with something unreadable.
+class UpdateCheckFailed implements Exception {
+  const UpdateCheckFailed(this.detail);
+  final String detail;
+  @override
+  String toString() => 'UpdateCheckFailed: $detail';
+}
+
 /// GitHub Releases checker (spec 04 §17). Never installs without a tap.
 class UpdateChecker {
   UpdateChecker(this.db, this.currentVersion, {http.Client? client}) : _http = client ?? http.Client();
@@ -58,23 +66,42 @@ class UpdateChecker {
   final http.Client _http;
   static const repo = 'qa-p1/yfmp';
 
+  /// The newest release above this build, or null when this is the newest.
+  /// Throws [UpdateCheckFailed] when GitHub couldn't be asked, so a failed
+  /// check never reads as "up to date"; a background check falls back to
+  /// what the last good one found.
   Future<AvailableUpdate?> check({required bool beta, bool force = false}) async {
     final last = int.tryParse(await db.kvGet('update_checked_at') ?? '') ?? 0;
-    if (!force && DateTime.now().millisecondsSinceEpoch - last < 6 * 3600 * 1000) return _cached();
+    if (!force && DateTime.now().millisecondsSinceEpoch - last < 6 * 3600 * 1000) return lastFound(beta: beta);
+    final http.Response res;
     try {
       final path = beta ? 'releases?per_page=10' : 'releases/latest';
-      final res = await _http.get(Uri.parse('https://api.github.com/repos/$repo/$path'), headers: {'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 15));
+      res = await _http.get(Uri.parse('https://api.github.com/repos/$repo/$path'), headers: {'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 15));
+    } on Object catch (e) {
+      Log.i('update', 'check failed: $e');
+      throw UpdateCheckFailed('$e');
+    }
+    // No stable release yet: GitHub answers 404 for "latest".
+    if (res.statusCode == 404 && !beta) {
       await db.kvSet('update_checked_at', '${DateTime.now().millisecondsSinceEpoch}');
-      if (res.statusCode != 200) return null;
+      await db.kvDelete('update_available');
+      return null;
+    }
+    if (res.statusCode != 200) {
+      Log.i('update', 'check failed: HTTP ${res.statusCode}');
+      throw UpdateCheckFailed('HTTP ${res.statusCode}');
+    }
+    await db.kvSet('update_checked_at', '${DateTime.now().millisecondsSinceEpoch}');
+    try {
       final body = jsonDecode(res.body);
       final releases = body is List ? body.cast<Map<String, Object?>>() : [(body as Map).cast<String, Object?>()];
       for (final r in releases) {
         if (r['draft'] == true) continue;
         if (r['prerelease'] == true && !beta) continue;
         final tag = r['tag_name']! as String;
-        if (compareVersions(tag, currentVersion) <= 0) return null;
+        if (compareVersions(tag, currentVersion) <= 0) break;
         final u = AvailableUpdate(
-          version: tag.replaceFirst('v', ''),
+          version: tag.replaceFirst(RegExp('^[vV]'), ''),
           notes: r['body'] as String? ?? '',
           pageUrl: r['html_url']! as String,
           prerelease: r['prerelease'] == true,
@@ -83,18 +110,22 @@ class UpdateChecker {
         await db.kvSet('update_available', jsonEncode({'v': u.version, 'n': u.notes, 'p': u.pageUrl, 'a': u.assets, 'pre': u.prerelease}));
         return u;
       }
-      await db.kvDelete('update_available');
     } on Object catch (e) {
-      Log.i('update', 'check failed: $e');
+      Log.i('update', 'unreadable release list: $e');
+      throw UpdateCheckFailed('$e');
     }
+    await db.kvDelete('update_available');
     return null;
   }
 
-  Future<AvailableUpdate?> _cached() async {
+  /// What the last successful check found, without asking GitHub.
+  Future<AvailableUpdate?> lastFound({bool beta = true}) async {
     final raw = await db.kvGet('update_available');
     if (raw == null) return null;
     final j = (jsonDecode(raw) as Map).cast<String, Object?>();
     if (compareVersions(j['v']! as String, currentVersion) <= 0) return null;
+    // A beta found earlier isn't an update once betas are turned off.
+    if (j['pre'] == true && !beta) return null;
     return AvailableUpdate(version: j['v']! as String, notes: j['n']! as String, pageUrl: j['p']! as String, assets: (j['a']! as Map).cast(), prerelease: j['pre'] == true);
   }
 

@@ -122,7 +122,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
 
     return lyrics.when(
       loading: () => const Padding(padding: EdgeInsets.all(Space.xl), child: SkeletonRows(count: 6)),
-      error: (e, _) => _NoLyrics(track: track, tint: t, onRetry: () => ref.invalidate(lyricsProvider(track))),
+      error: (e, _) => _NoLyrics(track: track, tint: t, failed: true, onRetry: () => ref.invalidate(lyricsProvider(track))),
       data: (l) {
         if (l == null) return _NoLyrics(track: track, tint: t, onRetry: () => ref.invalidate(lyricsProvider(track)));
         final actions = _LyricsActions(track: track, lyrics: l, tint: t);
@@ -407,7 +407,12 @@ class _LyricsActions extends ConsumerWidget {
             size: 20,
             color: tint.text2,
             onPressed: () async {
-              await s.lyrics.forTrack(track, refresh: true);
+              try {
+                await s.lyrics.forTrack(track, refresh: true);
+              } on Object {
+                showToast('Couldn’t reach the lyrics sites. The lyrics you have stay.');
+                return;
+              }
               ref.invalidate(lyricsProvider(track));
             },
           ),
@@ -432,10 +437,14 @@ class _LyricsActions extends ConsumerWidget {
 }
 
 class _NoLyrics extends ConsumerWidget {
-  const _NoLyrics({required this.track, required this.tint, required this.onRetry});
+  const _NoLyrics({required this.track, required this.tint, required this.onRetry, this.failed = false});
   final Track track;
   final Tint tint;
   final VoidCallback onRetry;
+
+  /// The lookup couldn't reach the lyrics sites (offline), as opposed to
+  /// finding none.
+  final bool failed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Center(
@@ -446,16 +455,24 @@ class _NoLyrics extends ConsumerWidget {
         children: [
           Icon(YIcons.lyrics, size: 40, color: tint.text2),
           const SizedBox(height: Space.l),
-          Text('No lyrics found for this song.', style: TypeScale.body.copyWith(color: tint.text2)),
+          Text(
+            failed ? 'Couldn’t load lyrics. Check your connection and try again.' : 'No lyrics found for this song.',
+            textAlign: TextAlign.center,
+            style: TypeScale.body.copyWith(color: tint.text2),
+          ),
           const SizedBox(height: Space.xl),
           Wrap(
             spacing: Space.s,
             children: [
               YButton(
-                label: 'Search again',
+                label: failed ? 'Try again' : 'Search again',
                 kind: YButtonKind.secondary,
                 onPressed: () async {
-                  await ref.read(servicesProvider).lyrics.forTrack(track, refresh: true);
+                  try {
+                    await ref.read(servicesProvider).lyrics.forTrack(track, refresh: true);
+                  } on Object {
+                    // The page shows the failure once it reloads.
+                  }
                   onRetry();
                 },
               ),

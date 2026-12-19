@@ -33,7 +33,7 @@ class HomeFeed {
   final List<ArtistSummary> popularArtists;
   final DateTime? fetchedAt;
 
-  bool get isEmpty => shelves.isEmpty && global.isEmpty && regional.isEmpty && newReleases.isEmpty && moods.isEmpty;
+  bool get isEmpty => shelves.isEmpty && quickPicks.isEmpty && global.isEmpty && regional.isEmpty && newReleases.isEmpty && popularArtists.isEmpty;
 
   Map<String, Object?> toJson() => {
     'shelves': [for (final s in shelves) s.toJson()],
@@ -87,8 +87,10 @@ class HomeService {
   /// cached value so Home never empties on a partial failure.
   Future<HomeFeed> refresh(String region, {List<Track> recent = const [], List<String> seedArtistIds = const []}) async {
     final old = await cached() ?? const HomeFeed();
+    Object? firstError;
     Future<T> safe<T>(Future<T> f, T fallback) => f.catchError((Object e) {
       Log.i('home', 'section failed: $e');
+      firstError ??= e;
       return fallback;
     });
 
@@ -96,7 +98,6 @@ class HomeService {
     final globalF = safe(yt.chart('ZZ'), ChartResult(title: '', tracks: old.global));
     final regionF = safe(yt.chart(region), ChartResult(title: old.regionTitle, tracks: old.regional, topArtists: old.popularArtists));
     final newF = safe(yt.newReleases(), old.newReleases);
-    final moodsF = safe(yt.moods(), old.moods);
     // Seed Quick picks from the recent song you like most, not just the last one.
     final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
     final seeds = [...recent.where((t) => t.videoId != null)]..sort((x, y) => profile.scoreOf(y).compareTo(profile.scoreOf(x)));
@@ -137,7 +138,6 @@ class HomeService {
       regional: regional.tracks.take(10).toList(),
       regionTitle: regional.title,
       newReleases: await newF,
-      moods: await moodsF,
       popularArtists: regional.topArtists.isNotEmpty
           ? regional.topArtists
           : global.topArtists.isNotEmpty
@@ -145,6 +145,9 @@ class HomeService {
           : _artistsOf([...regional.tracks, ...global.tracks]),
       fetchedAt: DateTime.now(),
     );
+    // Every section failed and nothing was cached (offline on first run):
+    // say so, instead of an empty Home that suggests searching.
+    if (feed.isEmpty && firstError != null) throw firstError!;
     if (!feed.isEmpty) await cache.putPage(_key, jsonEncode(feed.toJson()), const Duration(minutes: 30));
     return feed;
   }

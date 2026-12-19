@@ -484,7 +484,9 @@ List<Widget> groupSettings(List<Widget> children) {
   }
 
   for (final w in children) {
-    if (w is _Header || w is _Note || w is SizedBox || w is Divider || w is _DownloadsByAlbum) {
+    // Sections that group their own rows pass through, or they'd show as a
+    // card inside a card.
+    if (w is _Header || w is _Note || w is SizedBox || w is Divider || w is _DownloadsByAlbum || w is _Storage || w is _SyncSection || w is _LibrarySection || w is ResetSettings) {
       flush();
       if (w is! Divider) out.add(w);
     } else {
@@ -555,7 +557,7 @@ class _Storage extends ConsumerWidget {
           const Padding(padding: EdgeInsets.all(Space.l), child: SkeletonRows(count: 3))
         else ...[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.l),
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.xs),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: Row(

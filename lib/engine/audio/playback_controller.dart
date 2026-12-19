@@ -204,12 +204,16 @@ class PlaybackController {
     await playContext(QueueContext(type: 'radio', id: seed.id, title: seed.title), [seed]);
     final vid = seed.videoId;
     if (vid == null) return;
+    final ctx = queue.context;
     try {
       final radio = await yt.radio(vid);
+      // Something else started playing while the radio loaded: leave that
+      // queue alone instead of adding this radio's songs to it.
+      if (!identical(queue.context, ctx)) return;
       queue.addToQueue(radio.where((t) => t.id != seed.id).toList());
       _queueChanged();
     } on AppFailure catch (e) {
-      _errorCtrl.add(e);
+      if (identical(queue.context, ctx)) _errorCtrl.add(e);
     }
   }
 

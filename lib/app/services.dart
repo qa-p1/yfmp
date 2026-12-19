@@ -319,6 +319,7 @@ class AppServices {
     unawaited(remoteConfig.refresh());
     unawaited(downloads.init());
     unawaited(ArtworkStore.shared?.prune());
+    unawaited(cache.forgetOldLyricsMisses());
     unawaited(local.init());
     unawaited(() async {
       await sync.start();
