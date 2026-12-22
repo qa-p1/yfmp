@@ -50,10 +50,15 @@ final currentTrackProvider = Provider<Track?>((ref) => ref.watch(playbackProvide
 // ------------------------------------------------------------- settings
 
 /// Ticks on every settings change; read values with `settings.get`.
-final settingsTickProvider = StreamProvider<String>((ref) {
-  final s = ref.watch(servicesProvider).settings;
-  return _startWith('', s.changes);
-});
+final settingsTickProvider = StreamProvider<int>((ref) => settingsTicks(ref.watch(servicesProvider).settings.changes));
+
+/// A new number for every change. The changed key alone won't do: Riverpod
+/// skips a value equal to the last one, so changing the same setting twice in
+/// a row (light, then dark) would leave the app showing the first change.
+Stream<int> settingsTicks(Stream<String> changes) {
+  var n = 0;
+  return _startWith(0, changes.map((_) => ++n));
+}
 
 // --------------------------------------------------------------- library
 

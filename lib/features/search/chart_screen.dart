@@ -65,12 +65,13 @@ class ChartScreen extends ConsumerWidget {
                     width: 32,
                     child: Text(
                       '${i + 1}',
-                      style: TypeScale.headline.copyWith(color: c.text2, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
+                      style: TypeScale.headline.weight(600).copyWith(color: c.text2, fontFeatures: const [FontFeature.tabularFigures()]),
                     ),
                   ),
                   Expanded(
                     child: TrackRow(
                       track: tracks[i],
+                      inset: false,
                       onTap: () => s.player.playContext(ctx, tracks, startIndex: i),
                     ),
                   ),

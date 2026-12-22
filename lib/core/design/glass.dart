@@ -8,7 +8,7 @@ import 'theme.dart';
 /// Whether live backdrop blur is worth its cost here. Phones and Macs
 /// composite it cheaply; on Linux and Windows Impeller recomputes it every
 /// frame anything behind it moves, which made scrolling stutter, so those
-/// get a near-opaque fill instead.
+/// get a solid fill instead.
 bool get glassBlurSupported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.macOS);
 
 /// Frosted capsule used by the floating tab bar and mini player: a
@@ -28,9 +28,9 @@ class Glass extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final shape = BorderRadius.circular(radius);
-    final base = tone ?? (c.isDark ? const Color(0xFF2A2433) : c.surface1);
+    final base = tone ?? (c.isDark ? c.surface2 : c.surface1);
     final blurOn = glassBlurSupported && !MediaQuery.highContrastOf(context);
-    final fill = base.withValues(alpha: blurOn ? (c.isDark ? 0.64 : 0.72) : 0.97);
+    final fill = base.withValues(alpha: blurOn ? (c.isDark ? 0.64 : 0.72) : 1);
     final edge = (c.isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000)).withValues(alpha: c.isDark ? 0.08 : 0.06);
     Widget surface = DecoratedBox(
       decoration: BoxDecoration(

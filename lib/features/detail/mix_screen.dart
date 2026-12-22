@@ -43,7 +43,7 @@ class _MixBody extends ConsumerWidget {
     return DetailScaffold(
       title: mix.title,
       header: CollectionHeader(
-        eyebrow: 'Mix · made for you',
+        eyebrow: 'Made for you',
         title: mix.title,
         art: CoverCollage(urls: covers, size: collectionArtSize(w), radius: Radii.artLarge),
         artUrl: covers.firstOrNull,

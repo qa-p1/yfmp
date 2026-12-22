@@ -353,7 +353,7 @@ class _Entry extends StatelessWidget {
           onTap: onTap,
           onSecondaryTapUp: onMenu == null ? null : (d) => onMenu!(d.globalPosition),
           onLongPress: onMenu == null ? null : () => onMenu!(Offset.zero),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Radii.artLarge),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -363,7 +363,7 @@ class _Entry extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                style: TypeScale.bodyStrong.weight(650).copyWith(color: c.text1),
               ),
               Text(
                 subtitle,
@@ -381,7 +381,7 @@ class _Entry extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         onLongPress: onMenu == null ? null : () => onMenu!(Offset.zero),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Radii.control),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: 6),
           child: Row(
@@ -397,7 +397,7 @@ class _Entry extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                      style: TypeScale.bodyStrong.weight(650).copyWith(color: c.text1),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -442,7 +442,7 @@ class QuickTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Material(
-      color: c.text1.withValues(alpha: 0.08),
+      color: c.surface1,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -457,7 +457,7 @@ class QuickTile extends StatelessWidget {
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TypeScale.subhead.copyWith(color: c.text1, fontWeight: FontWeight.w700, height: 1.2),
+                style: TypeScale.subhead.weight(650).copyWith(color: c.text1, height: 1.2),
               ),
             ),
             const SizedBox(width: Space.s),
@@ -479,7 +479,7 @@ class _SmartRow extends StatelessWidget {
     return _Entry(
       art: (size) => SmartArt(icon: kind.icon, size: size, color: c.accent),
       title: kind.title,
-      subtitle: 'Playlist · ${plural(count, 'song')}',
+      subtitle: 'Playlist, ${plural(count, 'song')}',
       onTap: () => context.openSmart(kind.name),
       trailing: kind == SmartList.liked ? Icon(YIcons.pinned, size: 14, color: c.text2) : null,
     );
@@ -504,7 +504,7 @@ class _PlaylistRow extends ConsumerWidget {
             )
           : CoverCollage(urls: p.covers, size: size, radius: LibraryLook.radius(size)),
       title: p.row.name,
-      subtitle: 'Playlist · ${plural(p.count, 'song')}',
+      subtitle: 'Playlist, ${plural(p.count, 'song')}',
       onTap: () => context.openPlaylist(p.row.id),
       trailing: p.row.pinnedAt != null ? Icon(YIcons.pinned, size: 14, color: c.text2) : null,
       onMenu: (at) => showActionMenu(
@@ -535,7 +535,7 @@ class _AlbumRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => _Entry(
     art: (size) => ArtworkImage(url: a.artworkUrl, size: size, radius: LibraryLook.radius(size)),
     title: a.title,
-    subtitle: '${a.kind.label} · ${a.artistLine}',
+    subtitle: '${a.kind.label}, ${a.artistLine}',
     onTap: () => context.openAlbum(a.id),
     onMenu: (at) => showAlbumMenu(context, ref, a, at: at == Offset.zero ? null : at),
   );

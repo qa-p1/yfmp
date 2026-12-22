@@ -32,7 +32,7 @@ Future<String?> resolveAlbumId(YouTubeMusic yt, String title, String? artist) as
   return (r.albums.where((a) => a.title.trim().toLowerCase() == key).firstOrNull ?? r.albums.firstOrNull)?.id;
 }
 
-/// "Artist, Artist · Album" where every name opens its page (ANM parity).
+/// "Artist, Artist, Album" where every name opens its page (ANM parity).
 /// Credits without an id are looked up on tap and open the page directly,
 /// never a search screen. Taps on the names don't reach the row behind;
 /// only a tap on a name's own letters counts, anywhere else is the row's.
@@ -46,7 +46,7 @@ class CreditLine extends ConsumerStatefulWidget {
   final Color? linkColor;
   final bool hideAlbum;
 
-  /// Plain text before/after the credits (e.g. "Song · ").
+  /// Plain text before/after the credits (e.g. "Song, ").
   final String? prefix;
   final String? suffix;
   final int maxLines;
@@ -138,7 +138,7 @@ class _CreditLineState extends ConsumerState<CreditLine> {
     if (album != null) {
       final id = t.albumId != null && !t.albumId!.startsWith('local') ? t.albumId : null;
       spans
-        ..add(const TextSpan(text: ' · '))
+        ..add(const TextSpan(text: ', '))
         ..add(link(album, () => _open(album, id, () => resolveAlbumId(yt(), album, t.primaryArtist), context.openAlbum)));
     }
     if (widget.suffix != null) spans.add(TextSpan(text: widget.suffix));

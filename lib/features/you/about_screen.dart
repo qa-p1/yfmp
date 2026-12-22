@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart' show YfWordmark;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
@@ -30,7 +31,7 @@ class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   Future<void> _exportLogs(AppServices s) async {
-    final lines = ['YFMP ${s.version} on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}', ...Log.recent()].join('\n');
+    final lines = ['yfmp ${s.version} on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}', ...Log.recent()].join('\n');
     final path = Log.filePath;
     final full = path != null && File(path).existsSync() ? Log.redact(await File(path).readAsString()) : lines;
     final out = await FilePicker.saveFile(dialogTitle: 'Save logs', fileName: 'yfmp-logs.txt', mimeType: 'text/plain', bytes: utf8.encode(full));
@@ -71,7 +72,7 @@ class AboutScreen extends ConsumerWidget {
                 children: [
                   Text(
                     'Playback speed',
-                    style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                    style: TypeScale.title2.copyWith(color: c.text1),
                   ),
                   const SizedBox(height: Space.xs),
                   Text('Time from tap to sound for your last ${t.all.length} plays.', style: TypeScale.subhead.copyWith(color: c.text2)),
@@ -108,12 +109,9 @@ class AboutScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'YFMP',
-                  style: TypeScale.display.copyWith(color: c.text1, fontSize: 52, letterSpacing: -1.6, fontWeight: FontWeight.w800, height: 1),
-                ),
+                const YfWordmark('yfmp', size: 56),
                 const SizedBox(height: Space.xs),
-                Text('Your Fav Music Player · version ${s.version}', style: TypeScale.subhead.copyWith(color: c.text2)),
+                Text('Your fav music player, version ${s.version}', style: TypeScale.subhead.copyWith(color: c.text2)),
                 const SizedBox(height: Space.m),
                 Text(
                   'Free and open source. No accounts, no ads, no tracking. Music comes from YouTube Music; your library lives on your devices and, if you turn on sync, in your own Supabase project.',
@@ -192,7 +190,7 @@ class AboutScreen extends ConsumerWidget {
                 ),
                 SettingsTile(
                   title: 'Open-source licenses',
-                  onTap: () => showLicensePage(context: context, applicationName: 'YFMP', applicationVersion: s.version),
+                  onTap: () => showLicensePage(context: context, applicationName: 'yfmp', applicationVersion: s.version),
                 ),
               ],
             ),
@@ -205,7 +203,7 @@ class AboutScreen extends ConsumerWidget {
                   Icon(YIcons.info, size: 16, color: c.text3),
                   const SizedBox(width: Space.s),
                   Expanded(
-                    child: Text('YFMP isn’t affiliated with YouTube or Google.', style: TypeScale.footnote.copyWith(color: c.text3)),
+                    child: Text('yfmp isn’t affiliated with YouTube or Google.', style: TypeScale.footnote.copyWith(color: c.text3)),
                   ),
                 ],
               ),

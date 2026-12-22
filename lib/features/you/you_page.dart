@@ -60,8 +60,8 @@ class YouPage extends ConsumerWidget {
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor: c.text1,
-                    child: Icon(platformIcon(platformName()), color: c.bg),
+                    backgroundColor: c.accentSoft,
+                    child: Icon(platformIcon(platformName()), color: c.accentText),
                   ),
                   const SizedBox(width: Space.l),
                   Expanded(
@@ -70,7 +70,7 @@ class YouPage extends ConsumerWidget {
                       children: [
                         Text(
                           name,
-                          style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                          style: TypeScale.headline.weight(700).copyWith(color: c.text1),
                         ),
                         const SizedBox(height: 2),
                         Row(
@@ -79,7 +79,7 @@ class YouPage extends ConsumerWidget {
                             const SizedBox(width: Space.xs),
                             Flexible(
                               child: Text(
-                                sync.email != null && sync.phase == SyncPhase.idle ? '${sync.email} · ${syncStatusText(sync)}' : syncStatusText(sync),
+                                sync.email != null && sync.phase == SyncPhase.idle ? '${sync.email}, ${syncStatusText(sync)}' : syncStatusText(sync),
                                 maxLines: 2,
                                 style: TypeScale.subhead.copyWith(color: syncBad ? c.danger : c.text2),
                               ),
@@ -102,13 +102,13 @@ class YouPage extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.only(top: Space.m),
                 child: YouCard(
-                  color: c.accent.withValues(alpha: 0.18),
+                  color: c.accentSoft,
                   child: Row(
                     children: [
                       Icon(YIcons.download, color: c.accentText),
                       const SizedBox(width: Space.m),
                       Expanded(
-                        child: Text('YFMP ${update.version} is available', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
+                        child: Text('yfmp ${update.version} is available', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
                       ),
                       YButton(
                         label: 'Get it',
@@ -136,7 +136,7 @@ class YouPage extends ConsumerWidget {
                         children: [
                           Text(
                             'This week',
-                            style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                            style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
                           ),
                           const SizedBox(height: Space.xs),
                           Text(
@@ -144,7 +144,6 @@ class YouPage extends ConsumerWidget {
                             style: TypeScale.largeTitle.copyWith(
                               color: c.text1,
                               fontSize: 52,
-                              fontWeight: FontWeight.w800,
                               height: 1,
                               letterSpacing: -1.6,
                               fontFeatures: const [FontFeature.tabularFigures()],
@@ -157,8 +156,8 @@ class YouPage extends ConsumerWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(color: c.text1, shape: BoxShape.circle),
-                      child: Icon(YIcons.insights, color: c.bg, size: 22),
+                      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(Radii.art)),
+                      child: Icon(YIcons.insights, color: c.accentText, size: 22),
                     ),
                   ],
                 ),
@@ -182,7 +181,7 @@ class YouPage extends ConsumerWidget {
                 SettingsGroup(
                   children: [
                     row(YIcons.settings, 'Settings', null, () => context.openSettings()),
-                    row(YIcons.info, 'About YFMP', 'Version ${s.version}', () => context.goPath('/you/about')),
+                    row(YIcons.info, 'About yfmp', 'Version ${s.version}', () => context.goPath('/you/about')),
                   ],
                 ),
               ],
@@ -195,7 +194,7 @@ class YouPage extends ConsumerWidget {
   }
 }
 
-/// A rounded card in the new look: soft white fill on the dark base.
+/// A solid rounded card.
 class YouCard extends StatelessWidget {
   const YouCard({required this.child, this.color, this.onTap, super.key});
   final Widget child;
@@ -205,7 +204,7 @@ class YouCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = DecoratedBox(
-      decoration: BoxDecoration(color: color ?? context.colors.text1.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: color ?? context.colors.surface1, borderRadius: BorderRadius.circular(Radii.card)),
       child: Padding(padding: const EdgeInsets.all(Space.l), child: child),
     );
     if (onTap == null) return card;

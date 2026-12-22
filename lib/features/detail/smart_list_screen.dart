@@ -64,7 +64,7 @@ class SmartListScreen extends ConsumerWidget {
     return DetailScaffold(
       title: kind.title,
       header: CollectionHeader(
-        eyebrow: 'Playlist · automatic',
+        eyebrow: 'Automatic playlist',
         title: kind.title,
         art: SmartArt(icon: kind.icon, size: size, color: c.accent),
         glowColors: [c.accent, Color.lerp(c.accent, const Color(0xFF000000), 0.45)!],
@@ -95,17 +95,17 @@ class SmartArt extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size >= 120 ? Radii.artLarge : (size >= 56 ? 12 : 8)),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color.lerp(color, const Color(0xFFFFFFFF), 0.18)!, Color.lerp(color, const Color(0xFF000000), 0.35)!],
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Solid, like the kit's icon badges: a gradient here bands on Impeller.
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size >= 120 ? Radii.artLarge : Radii.art),
+        color: Color.lerp(c.surface1, color, c.isDark ? 0.24 : 0.34),
       ),
-    ),
-    child: Icon(icon, size: size * 0.4, color: const Color(0xFFFFFFFF)),
-  );
+      child: Icon(icon, size: size * 0.42, color: c.accentText),
+    );
+  }
 }

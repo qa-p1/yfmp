@@ -38,8 +38,8 @@ void main() {
   // Measure with the app's real font; the default test font draws every
   // letter as a full square and would overstate widths.
   setUpAll(() async {
-    final bytes = File('assets/fonts/ManropeVariable.ttf').readAsBytesSync();
-    await (FontLoader('Manrope')..addFont(Future.syncValue(ByteData.sublistView(bytes)))).load();
+    final bytes = File('packages/yf_kit/fonts/BricolageGrotesque.ttf').readAsBytesSync();
+    await (FontLoader('packages/yf_kit/Bricolage')..addFont(Future.syncValue(ByteData.sublistView(bytes)))).load();
   });
 
   // 3.1 is iOS's largest accessibility size; 2.0 is Android's largest.

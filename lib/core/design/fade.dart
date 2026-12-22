@@ -74,7 +74,7 @@ class _FadePainter extends CustomPainter {
   bool shouldRepaint(_FadePainter old) => old.image != image;
 }
 
-/// 1×256 straight-alpha RGBA ramp of [color], clear at the top and
+/// 1×256 premultiplied RGBA ramp of [color], clear at the top and
 /// [maxAlpha] at the bottom (or the other way with [reverse]). Pure, for
 /// tests.
 Uint8List fadePixels(Color color, double maxAlpha, {bool reverse = false}) {
@@ -84,9 +84,11 @@ Uint8List fadePixels(Color color, double maxAlpha, {bool reverse = false}) {
     final t = (reverse ? 255 - y : y) / 255;
     final a = t * t * (3 - 2 * t) * maxAlpha;
     final o = y * 4;
-    px[o] = ch(color.r);
-    px[o + 1] = ch(color.g);
-    px[o + 2] = ch(color.b);
+    // `decodeImageFromPixels` wants colour already multiplied by alpha; plain
+    // colour would brighten the picture even where the fade is clear.
+    px[o] = ch(color.r * a);
+    px[o + 1] = ch(color.g * a);
+    px[o + 2] = ch(color.b * a);
     px[o + 3] = ch(a);
   }
   return px;

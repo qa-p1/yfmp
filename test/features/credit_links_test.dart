@@ -40,8 +40,9 @@ void main() {
     expect(underlined('Ana'), isTrue);
     expect(underlined('Ben'), isTrue);
     expect(underlined('Record'), isTrue);
-    expect(underlined(', '), isFalse);
-    expect(underlined(' · '), isFalse);
+    // Between artists and before the album.
+    expect(spans.where((s) => s.text == ', '), hasLength(2));
+    expect(spans.where((s) => s.text == ', ' && s.style?.decoration == TextDecoration.underline), isEmpty);
   });
 
   testWidgets('song rows keep names plain until a pointer is over them', (t) async {

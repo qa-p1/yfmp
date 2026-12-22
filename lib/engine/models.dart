@@ -322,7 +322,7 @@ final class AlbumItem extends MediaItem {
   @override
   String get title => album.title;
   @override
-  String? get subtitle => [album.kind.label, if (album.artistLine.isNotEmpty) album.artistLine, if (album.year != null) '${album.year}'].join(' · ');
+  String? get subtitle => [album.kind.label, if (album.artistLine.isNotEmpty) album.artistLine, if (album.year != null) '${album.year}'].join(', ');
   @override
   String? get artworkUrl => album.artworkUrl;
   @override

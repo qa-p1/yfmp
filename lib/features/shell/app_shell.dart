@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart' show YfWordmark;
 
 import '../../app/providers.dart';
 import '../../core/design/colors.dart';
@@ -112,7 +113,10 @@ class AppShell extends ConsumerWidget {
       body = Row(
         children: [
           NavigationRail(
-            backgroundColor: c.surface1,
+            leading: const Padding(
+              padding: EdgeInsets.symmetric(vertical: Space.m),
+              child: YfWordmark('yfmp', size: 22),
+            ),
             selectedIndex: shell.currentIndex,
             onDestinationSelected: _go,
             labelType: NavigationRailLabelType.all,
@@ -202,7 +206,7 @@ class _FloatIn extends StatelessWidget {
   }
 }
 
-/// The floating glass tab bar: four tabs over a white pill that slides to
+/// The floating glass tab bar: four tabs over an accent pill that slides to
 /// the selected tab with a little overshoot.
 class FloatingTabBar extends StatelessWidget {
   const FloatingTabBar({required this.index, required this.onSelect, super.key});
@@ -212,11 +216,10 @@ class FloatingTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final on = c.isDark ? const Color(0xFFFFFFFF) : c.text1;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: Layout.barMaxTextScale,
       child: Glass(
-        radius: Layout.navHeight / 2,
+        radius: Radii.sheet,
         child: SizedBox(
           height: Layout.navHeight,
           child: LayoutBuilder(
@@ -233,8 +236,8 @@ class FloatingTabBar extends StatelessWidget {
                     width: cell,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
-                        borderRadius: BorderRadius.circular(27),
+                        color: c.accent,
+                        borderRadius: BorderRadius.circular(Radii.artLarge),
                       ),
                     ),
                   ),
@@ -260,7 +263,7 @@ class FloatingTabBar extends StatelessWidget {
                                   message: _labels[i],
                                   excludeFromSemantics: true,
                                   child: Center(
-                                    child: Icon(i == index ? _active[i] : _icons[i], size: 26, color: i == index ? on : on.withValues(alpha: 0.62)),
+                                    child: Icon(i == index ? _active[i] : _icons[i], size: 26, color: i == index ? c.onAccent : c.text2),
                                   ),
                                 ),
                               ),
@@ -352,7 +355,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
   Widget _navRow(YColors c, {required IconData icon, required String label, required bool selected, required VoidCallback onTap, Widget? badge}) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: 1),
     child: Material(
-      color: selected ? c.surface3 : Colors.transparent,
+      color: selected ? c.accent : Colors.transparent,
       borderRadius: BorderRadius.circular(Radii.control),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -360,23 +363,17 @@ class _SidebarState extends ConsumerState<_Sidebar> {
         child: Tooltip(
           message: widget.collapsed ? label : '',
           child: SizedBox(
-            height: 40,
+            height: 46,
             child: Row(
               children: [
-                // ANM: a short accent bar marks the current page.
-                Container(
-                  width: 3,
-                  height: 18,
-                  decoration: BoxDecoration(color: selected ? c.accentText : Colors.transparent, borderRadius: BorderRadius.circular(2)),
-                ),
-                const SizedBox(width: Space.m - 3),
-                Icon(icon, color: selected ? c.text1 : c.text2, size: 20),
+                const SizedBox(width: 14),
+                Icon(icon, color: selected ? c.onAccent : c.text1, size: 21),
                 if (!widget.collapsed) ...[
                   const SizedBox(width: Space.m),
                   Expanded(
                     child: Text(
                       label,
-                      style: TypeScale.callout.copyWith(fontSize: 15, color: selected ? c.text1 : c.text2, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+                      style: TypeScale.bodyStrong.copyWith(color: selected ? c.onAccent : c.text1),
                     ),
                   ),
                   if (badge != null)
@@ -421,36 +418,26 @@ class _SidebarState extends ConsumerState<_Sidebar> {
       decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(Radii.pill)),
       child: Text(
         text,
-        style: TypeScale.micro.copyWith(color: c.onAccent, fontWeight: FontWeight.w700),
+        style: TypeScale.micro.weight(650).copyWith(color: c.onAccent),
       ),
     );
 
     return Container(
       width: collapsed ? 72.0 : Layout.sidebarWidth,
-      decoration: BoxDecoration(
-        color: c.surface1,
-        border: Border(right: BorderSide(color: c.line)),
-      ),
+      color: c.bg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.s, Space.m),
+              padding: EdgeInsets.fromLTRB(collapsed ? Space.m : Space.x5 / 2 - 6, Space.l, Space.s, Space.m),
               child: Row(
                 children: [
                   if (!collapsed) ...[
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(10)),
-                      child: Icon(YIcons.waveform, size: 20, color: c.onAccent),
-                    ),
-                    const SizedBox(width: Space.m - 2),
                     Expanded(
-                      child: Text(
-                        'YFMP',
-                        style: TypeScale.headline.copyWith(fontSize: 18, color: c.text1, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: YfWordmark('yfmp', live: playing),
                       ),
                     ),
                     YIconButton(icon: YIcons.search, label: 'Quick find (Ctrl K)', size: 20, color: c.text2, onPressed: () => showCommandPalette(context)),
@@ -484,15 +471,15 @@ class _SidebarState extends ConsumerState<_Sidebar> {
             ),
             if (!collapsed) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.xs, Space.xs),
+                padding: const EdgeInsets.fromLTRB(22, Space.l, Space.xs, Space.xs),
                 child: Row(
                   children: [
                     Expanded(
                       child: InkWell(
                         onTap: () => context.goTab(2),
                         child: Text(
-                          'PLAYLISTS',
-                          style: TypeScale.micro.copyWith(color: c.text2, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                          'Playlists',
+                          style: TypeScale.headline.copyWith(color: c.text1),
                         ),
                       ),
                     ),
@@ -520,8 +507,6 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: 'Find a playlist…',
-                        filled: true,
-                        fillColor: c.surface2,
                         contentPadding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
                       ),
@@ -606,7 +591,7 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Material(
-        color: widget.selected ? c.surface3 : Colors.transparent,
+        color: widget.selected ? c.surface2 : Colors.transparent,
         borderRadius: BorderRadius.circular(Radii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.control),
@@ -625,7 +610,7 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
                         p.row.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TypeScale.callout.copyWith(color: widget.isSource ? c.accentText : c.text1, fontWeight: FontWeight.w600),
+                        style: TypeScale.callout.weight(600).copyWith(color: widget.isSource ? c.accentText : c.text1),
                       ),
                       if (widget.isSource)
                         Row(
@@ -634,7 +619,7 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
                             const SizedBox(width: Space.xs),
                             Text(
                               widget.playing ? 'Playing' : 'Paused',
-                              style: TypeScale.micro.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
+                              style: TypeScale.micro.weight(600).copyWith(color: c.accentText),
                             ),
                           ],
                         )

@@ -23,7 +23,7 @@ Future<void> showStudioSheet(BuildContext context) => showYSheet<void>(
   builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.78, child: const StudioPanel()),
 );
 
-/// Studio (spec 03 §9.5): Playback · Sound · Timer · Markers.
+/// Studio (spec 03 §9.5): Playback, Sound, Timer, Markers.
 class StudioPanel extends ConsumerStatefulWidget {
   const StudioPanel({super.key});
 
@@ -42,7 +42,7 @@ class _StudioPanelState extends ConsumerState<StudioPanel> {
         padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.m),
         child: Text(
           'Studio',
-          style: TypeScale.title2.copyWith(color: context.colors.text1, fontWeight: FontWeight.w800),
+          style: TypeScale.title2.copyWith(color: context.colors.text1),
         ),
       ),
       Padding(
@@ -419,7 +419,7 @@ class _MarkersTab extends ConsumerWidget {
                     decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(Radii.pill)),
                     child: Text(
                       formatClock(Duration(milliseconds: m.positionMs)),
-                      style: TypeScale.time.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                      style: TypeScale.time.weight(650).copyWith(color: c.text1),
                     ),
                   ),
                   const SizedBox(width: Space.m),

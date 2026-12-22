@@ -30,7 +30,7 @@ class PlayErrorBar extends StatelessWidget {
               widthFactor: 1,
               child: Text(
                 label,
-                style: TypeScale.callout.copyWith(color: color, fontWeight: FontWeight.w700),
+                style: TypeScale.callout.weight(650).copyWith(color: color),
               ),
             ),
           ),

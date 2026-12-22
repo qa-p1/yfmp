@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,13 +61,13 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 YButton(label: 'Play', icon: YIcons.play, onPressed: page.topSongs.isEmpty ? null : () => s.player.playContext(ctx, page.topSongs)),
-                YButton(label: 'Radio', icon: YIcons.radio, kind: YButtonKind.secondary, onPressed: page.topSongs.isEmpty ? null : () => s.player.startRadio(page.topSongs.first)),
                 YButton(
                   label: following ? 'Following' : 'Follow',
                   kind: YButtonKind.secondary,
                   icon: following ? YIcons.check : YIcons.add,
                   onPressed: () => s.library.setArtistFollowed(a, !following),
                 ),
+                YIconButton(icon: YIcons.radio, label: 'Artist radio', onPressed: page.topSongs.isEmpty ? null : () => s.player.startRadio(page.topSongs.first)),
                 DownloadAllButton(tracks: page.topSongs),
               ],
             ),
@@ -120,6 +122,7 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
                   for (final t in library.take(5))
                     TrackRow(
                       track: t,
+                      inset: false,
                       onTap: () => s.player.playContext(
                         QueueContext(type: 'liked', id: 'artist:${a.id}', title: a.name),
                         library,
@@ -189,7 +192,6 @@ class ArtistHero extends StatelessWidget {
     final w = MediaQuery.sizeOf(context).width;
     final h = artistHeroHeight(w);
     final g = Layout.gutter(w);
-    final side = w > h ? w : h;
     final nameSize = w < 360 ? 38.0 : 46.0;
     return SizedBox(
       height: h,
@@ -197,11 +199,18 @@ class ArtistHero extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ClipRect(
-            child: OverflowBox(
-              maxWidth: side,
-              maxHeight: side,
-              alignment: const Alignment(0, -0.35),
-              child: ArtworkImage(url: photoUrl, size: side, radius: 0),
+            child: LayoutBuilder(
+              builder: (_, box) {
+                final side = math.max(box.maxWidth, h);
+                // Artist photos are square with the face in the upper half, so a
+                // wide window keeps the top of the picture.
+                return OverflowBox(
+                  maxWidth: side,
+                  maxHeight: side,
+                  alignment: const Alignment(0, -0.7),
+                  child: ArtworkImage(url: photoUrl, size: side, radius: 0),
+                );
+              },
             ),
           ),
           // Shade at the top so the back button reads on bright photos.
@@ -209,7 +218,8 @@ class ArtistHero extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
+            // One pixel over the edge, so no line of the photo shows below it.
+            bottom: -1,
             height: h * 0.62,
             child: SoftFade(color: c.bg),
           ),
@@ -225,7 +235,7 @@ class ArtistHero extends StatelessWidget {
                   name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Manrope', fontSize: nameSize, height: 1.02, fontWeight: FontWeight.w800, letterSpacing: -nameSize * 0.03, color: c.text1),
+                  style: TypeScale.display.copyWith(fontSize: nameSize, height: 1.02, letterSpacing: -nameSize * 0.03, color: c.text1),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   const SizedBox(height: Space.xs),
@@ -233,7 +243,7 @@ class ArtistHero extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TypeScale.subhead.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+                    style: TypeScale.subhead.weight(600).copyWith(color: c.text2),
                   ),
                 ],
               ],
@@ -262,11 +272,11 @@ class RankedTrackRow extends StatelessWidget {
           child: Text(
             '$rank',
             textAlign: TextAlign.center,
-            style: TypeScale.headline.copyWith(color: c.text3, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()]),
+            style: TypeScale.headline.weight(700).copyWith(color: c.text3, fontFeatures: const [FontFeature.tabularFigures()]),
           ),
         ),
         Expanded(
-          child: TrackRow(track: track, onTap: onTap),
+          child: TrackRow(track: track, inset: false, onTap: onTap),
         ),
       ],
     );
@@ -321,7 +331,7 @@ class _LatestRelease extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TypeScale.headline.copyWith(color: c.text1),
                         ),
-                        Text('${album.kind.label} · ${album.year}', style: TypeScale.subhead.copyWith(color: c.text2)),
+                        Text('${album.kind.label}, ${album.year}', style: TypeScale.subhead.copyWith(color: c.text2)),
                       ],
                     ),
                   ),

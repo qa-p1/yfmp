@@ -15,7 +15,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(
       ProviderScope(
-        overrides: [glowColorsProvider.overrideWithValue(null), settingsTickProvider.overrideWith((ref) => const Stream<String>.empty())],
+        overrides: [glowColorsProvider.overrideWithValue(null), settingsTickProvider.overrideWith((ref) => const Stream<int>.empty())],
         child: MaterialApp(
           theme: buildTheme(YColors.dark(AccentChoice.values.first)),
           home: Scaffold(

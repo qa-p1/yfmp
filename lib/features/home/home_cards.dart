@@ -51,7 +51,7 @@ class SnapPhysics extends ScrollPhysics {
 }
 
 /// One big card on Home: a cover filling the card, a caption on a soft
-/// dark fade, and a white play button.
+/// dark fade, and the play button.
 class HeroEntry {
   const HeroEntry({required this.kick, required this.title, required this.art, required this.onOpen, required this.onPlay, this.why, this.onMenu, this.onPrev, this.onNext, this.id});
   final String kick;
@@ -129,7 +129,6 @@ class _HeroCardViewState extends State<_HeroCardView> {
   Widget build(BuildContext context) {
     final e = widget.entry;
     const white = Color(0xFFFFFFFF);
-    const ink = Color(0xFF141018);
     final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 380);
     return Semantics(
       button: true,
@@ -151,7 +150,7 @@ class _HeroCardViewState extends State<_HeroCardView> {
           duration: d,
           curve: YCurves.spring,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(Radii.sheet),
             child: SizedBox(
               width: widget.width,
               height: widget.height,
@@ -175,14 +174,14 @@ class _HeroCardViewState extends State<_HeroCardView> {
                             e.kick,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TypeScale.footnote.copyWith(color: white.withValues(alpha: 0.72), fontWeight: FontWeight.w700),
+                            style: TypeScale.footnote.weight(650).copyWith(color: white.withValues(alpha: 0.72)),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             e.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TypeScale.title1.copyWith(color: white, fontWeight: FontWeight.w800, height: 1.12),
+                            style: TypeScale.title1.copyWith(color: white, height: 1.12),
                           ),
                           if (e.why != null) ...[
                             const SizedBox(height: 6),
@@ -204,7 +203,7 @@ class _HeroCardViewState extends State<_HeroCardView> {
                       button: true,
                       label: 'Play ${e.title}',
                       child: Material(
-                        color: white,
+                        color: context.colors.accent,
                         shape: const CircleBorder(),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
@@ -212,13 +211,13 @@ class _HeroCardViewState extends State<_HeroCardView> {
                           child: SizedBox.square(
                             dimension: 50,
                             child: _starting
-                                ? const Padding(
-                                    padding: EdgeInsets.all(15),
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                                ? Padding(
+                                    padding: const EdgeInsets.all(15),
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: context.colors.onAccent),
                                   )
-                                : const Padding(
-                                    padding: EdgeInsets.only(left: 3),
-                                    child: Icon(YIcons.play, color: ink, size: 24),
+                                : Padding(
+                                    padding: const EdgeInsets.only(left: 3),
+                                    child: Icon(YIcons.play, color: context.colors.onAccent, size: 24),
                                   ),
                           ),
                         ),
@@ -373,7 +372,7 @@ class JumpTile extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                  style: TypeScale.callout.weight(650).copyWith(color: c.text1),
                 ),
                 if (subtitle != null)
                   Text(

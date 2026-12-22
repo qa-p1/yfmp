@@ -129,6 +129,8 @@ class TrackRow extends ConsumerWidget {
     this.dimmed = false,
     this.card = false,
     this.currentColor,
+    this.mutedColor,
+    this.inset = true,
     super.key,
   });
 
@@ -150,9 +152,19 @@ class TrackRow extends ConsumerWidget {
   /// player passes its own text colour.
   final Color? currentColor;
 
+  /// Colour of the subtitle and icons; the theme's second text colour by
+  /// default. Over a cover-tinted background the player passes its own.
+  final Color? mutedColor;
+
+  /// Leaves [Space.s] before the cover, so lists padded by `gutter - Space.s`
+  /// line up with their headings and the press highlight has room. Off where
+  /// the parent already applies the full gutter.
+  final bool inset;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
+    final muted = mutedColor ?? c.text2;
     final current = ref.watch(currentTrackProvider)?.id == track.id;
     final playing = ref.watch(playbackProvider.select((s) => s.value?.playing ?? false));
     final liked = ref.watch(likedIdsProvider.select((s) => s.value?.contains(track.id) ?? false));
@@ -167,12 +179,12 @@ class TrackRow extends ConsumerWidget {
       leading = Stack(
         alignment: Alignment.center,
         children: [
-          ArtworkImage(url: track.artworkUrl, size: art, radius: 10),
+          ArtworkImage(url: track.artworkUrl, size: art, radius: Radii.art),
           if (current)
             Container(
               width: art,
               height: art,
-              decoration: BoxDecoration(color: c.scrim, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: c.scrim, borderRadius: BorderRadius.circular(Radii.art)),
             ),
           if (current) GrooveMarker(playing: playing, color: const Color(0xFFFFFFFF)),
         ],
@@ -181,7 +193,7 @@ class TrackRow extends ConsumerWidget {
       leading = SizedBox(
         width: 28,
         child: Center(
-          child: current ? GrooveMarker(playing: playing) : Text('${index ?? ''}', style: TypeScale.time.copyWith(color: c.text2)),
+          child: current ? GrooveMarker(playing: playing) : Text('${index ?? ''}', style: TypeScale.time.copyWith(color: muted)),
         ),
       );
     }
@@ -202,14 +214,16 @@ class TrackRow extends ConsumerWidget {
               track: unavailable ? null : track,
               child: InkWell(
                 onTap: unavailable && !track.isLocal ? () => showToast('Needs internet. Download it to play offline.') : onTap,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Radii.art),
                 onLongPress: () {
                   HapticFeedback.lightImpact();
                   menu();
                 },
                 onSecondaryTapDown: (d) => menu(d.globalPosition),
                 child: Padding(
-                  padding: card ? const EdgeInsets.fromLTRB(Space.xs, Space.s - 2, 0, Space.s - 2) : EdgeInsets.symmetric(vertical: dense ? Space.xs : Space.s - 2),
+                  padding: card
+                      ? const EdgeInsets.fromLTRB(Space.xs, Space.s - 2, 0, Space.s - 2)
+                      : EdgeInsets.fromLTRB(inset ? Space.s : 0, dense ? Space.xs : Space.s - 2, 0, dense ? Space.xs : Space.s - 2),
                   child: Row(
                     children: [
                       leading,
@@ -226,7 +240,7 @@ class TrackRow extends ConsumerWidget {
                                     track.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TypeScale.bodyStrong.copyWith(color: current ? currentColor ?? c.accentText : c.text1, fontWeight: FontWeight.w700),
+                                    style: TypeScale.bodyStrong.weight(650).copyWith(color: current ? currentColor ?? c.accentText : c.text1),
                                   ),
                                 ),
                                 if (track.explicit) ...[const SizedBox(width: Space.xs), const YBadge('E')],
@@ -243,20 +257,20 @@ class TrackRow extends ConsumerWidget {
                                       child: CircularProgressIndicator(strokeWidth: 2, value: dl.progress == 0 ? null : dl.progress, color: c.accentText),
                                     ),
                                   ),
-                                if (track.isLocal) ...[Icon(YIcons.localFile, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
-                                if (!online && !track.isLocal && dl?.state != 'done') ...[Icon(YIcons.offline, size: 14, color: c.text2), const SizedBox(width: Space.xs)],
+                                if (track.isLocal) ...[Icon(YIcons.localFile, size: 14, color: muted), const SizedBox(width: Space.xs)],
+                                if (!online && !track.isLocal && dl?.state != 'done') ...[Icon(YIcons.offline, size: 14, color: muted), const SizedBox(width: Space.xs)],
                                 Expanded(
                                   child: subtitle != null
                                       ? Text(
                                           subtitle!,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TypeScale.subhead.copyWith(color: c.text2),
+                                          style: TypeScale.subhead.copyWith(color: muted),
                                         )
                                       : CreditLine(
                                           track: track,
                                           hideAlbum: index != null,
-                                          style: TypeScale.subhead.copyWith(color: c.text2),
+                                          style: TypeScale.subhead.copyWith(color: muted),
                                           linkColor: c.text1,
                                         ),
                                 ),
@@ -271,7 +285,7 @@ class TrackRow extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: Space.m),
                           child: Text(
                             formatClock(Duration(milliseconds: track.durationMs!)),
-                            style: TypeScale.time.copyWith(color: c.text2),
+                            style: TypeScale.time.copyWith(color: muted),
                           ),
                         ),
                       if (wide || liked)
@@ -280,7 +294,7 @@ class TrackRow extends ConsumerWidget {
                           label: liked ? 'Unlike' : 'Like',
                           haptic: true,
                           size: 20,
-                          color: liked ? c.accentText : c.text2,
+                          color: liked ? c.accentText : muted,
                           onPressed: () => ref.read(servicesProvider).library.setLiked(track, !liked),
                         ),
                       Builder(
@@ -288,7 +302,7 @@ class TrackRow extends ConsumerWidget {
                           icon: Theme.of(context).platform == TargetPlatform.android ? YIcons.moreVertical : YIcons.more,
                           label: 'More',
                           size: 20,
-                          color: c.text2,
+                          color: muted,
                           onPressed: () {
                             final box = ctx.findRenderObject()! as RenderBox;
                             menu(box.localToGlobal(box.size.center(Offset.zero)));
@@ -311,7 +325,7 @@ class TrackRow extends ConsumerWidget {
     // The new look has no boxed rows: just a rounded press highlight, and a
     // faint fill on the song that's playing.
     return Material(
-      color: current ? c.text1.withValues(alpha: 0.06) : Colors.transparent,
+      color: current ? c.surface1 : Colors.transparent,
       borderRadius: BorderRadius.circular(Radii.card),
       clipBehavior: Clip.antiAlias,
       child: child,

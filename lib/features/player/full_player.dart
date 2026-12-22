@@ -246,7 +246,7 @@ class _TopBar extends ConsumerWidget {
                     ctx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TypeScale.subhead.copyWith(color: tint.text1, fontWeight: FontWeight.w600),
+                    style: TypeScale.subhead.weight(600).copyWith(color: tint.text1),
                   ),
               ],
             ),
@@ -380,20 +380,20 @@ class _NowPlaying extends ConsumerWidget {
                               np.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TypeScale.title2.copyWith(color: t.text1, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                              style: TypeScale.title2.copyWith(color: t.text1, fontSize: 24, letterSpacing: -0.4),
                             ),
                             if (remote || np.track == null)
                               Text(
-                                remote ? '${np.artist} · Playing on ${np.remoteName}' : np.artist,
+                                remote ? '${np.artist}, Playing on ${np.remoteName}' : np.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
+                                style: TypeScale.headline.weight(520).copyWith(color: t.text2),
                               )
                             else
                               CreditLine(
                                 underlined: true,
                                 track: np.track!,
-                                style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
+                                style: TypeScale.headline.weight(520).copyWith(color: t.text2),
                                 linkColor: t.text1,
                               ),
                           ],
@@ -595,7 +595,7 @@ class _LyricsPreview extends ConsumerWidget {
               children: [
                 Text(
                   'Lyrics',
-                  style: TypeScale.footnote.copyWith(color: tint.text2, fontWeight: FontWeight.w700),
+                  style: TypeScale.footnote.weight(650).copyWith(color: tint.text2),
                 ),
                 const SizedBox(height: Space.xs),
                 AnimatedSwitcher(
@@ -618,7 +618,7 @@ class _LyricsPreview extends ConsumerWidget {
                           line,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TypeScale.headline.copyWith(color: n == 0 ? tint.text1 : tint.text2, fontSize: n == 0 ? 19 : 16, fontWeight: FontWeight.w800, height: 1.25),
+                          style: TypeScale.headline.weight(700).copyWith(color: n == 0 ? tint.text1 : tint.text2, fontSize: n == 0 ? 19 : 16, height: 1.25),
                         ),
                     ],
                   ),
@@ -723,19 +723,19 @@ class _PanelNowPlaying extends ConsumerWidget {
           np.title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TypeScale.title2.copyWith(color: tint.text1, fontWeight: FontWeight.w800),
+          style: TypeScale.title2.copyWith(color: tint.text1),
         ),
         if (np.track == null)
           Text(
             np.artist,
-            style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
+            style: TypeScale.headline.weight(520).copyWith(color: tint.text2),
           )
         else
           CreditLine(
             underlined: true,
             track: np.track!,
             maxLines: 2,
-            style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
+            style: TypeScale.headline.weight(520).copyWith(color: tint.text2),
             linkColor: tint.text1,
           ),
         if (next != null) ...[

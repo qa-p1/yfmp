@@ -149,14 +149,13 @@ class SettingsScreen extends ConsumerWidget {
           leading: back,
           title: Text(
             'Settings',
-            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+            style: TypeScale.title2.copyWith(color: c.text1),
           ),
         ),
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(width: 280, child: list(selected: sel)),
-            VerticalDivider(width: 1, color: c.line),
             Expanded(
               child: Align(
                 alignment: Alignment.topLeft,
@@ -237,7 +236,7 @@ class _SectionBody extends ConsumerWidget {
       ),
       SwitchTile(
         title: 'Resume where you left off',
-        subtitle: 'Restore the queue when YFMP opens (paused)',
+        subtitle: 'Restore the queue when yfmp opens (paused)',
         value: st.get(Settings.resumeOnLaunch),
         onChanged: (v) => st.set(Settings.resumeOnLaunch, v),
       ),
@@ -292,14 +291,14 @@ class _SectionBody extends ConsumerWidget {
       if (s.isDesktop)
         SettingsTile(
           title: 'Download folder',
-          subtitle: folder.isEmpty ? 'YFMP’s own folder' : folder,
+          subtitle: folder.isEmpty ? 'yfmp’s own folder' : folder,
           trailing: folder.isEmpty ? null : YIconButton(icon: YIcons.close, label: 'Use default', size: 18, onPressed: () => st.set(Settings.downloadFolder, '')),
           onTap: () async {
             final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Download folder');
             if (dir != null) await st.set(Settings.downloadFolder, dir);
           },
         ),
-      const _Note('Downloads are for playing in YFMP without internet. New downloads go to the folder above; existing ones stay where they are.'),
+      const _Note('Downloads are for playing in yfmp without internet. New downloads go to the folder above; existing ones stay where they are.'),
     ];
   }
 
@@ -314,7 +313,7 @@ class _SectionBody extends ConsumerWidget {
         child: Text('Accent', style: TypeScale.bodyStrong.copyWith(color: c.text1)),
       ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.l),
+        padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.l),
         child: Wrap(
           spacing: Space.m,
           runSpacing: Space.m,
@@ -333,11 +332,11 @@ class _SectionBody extends ConsumerWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: c.brightness == Brightness.dark ? a.dark : a.lightText,
+                        color: a.fill,
                         shape: BoxShape.circle,
                         border: Border.all(color: a == accent ? c.text1 : Colors.transparent, width: 3),
                       ),
-                      child: a == accent ? Icon(YIcons.check, size: 18, color: c.brightness == Brightness.dark ? Colors.black : Colors.white) : null,
+                      child: a == accent ? Icon(YIcons.check, size: 18, color: a.onAccent) : null,
                     ),
                   ),
                 ),
@@ -383,7 +382,7 @@ class _SectionBody extends ConsumerWidget {
   List<Widget> _auto(BuildContext context) => [
     SettingsTile(
       title: 'Android Auto',
-      subtitle: 'Show YFMP on your car’s screen',
+      subtitle: 'Show yfmp on your car’s screen',
       onTap: () => showYDialog<void>(
         context,
         builder: (ctx) => YDialog(
@@ -415,7 +414,7 @@ class _SectionBody extends ConsumerWidget {
       _Choice<bool>(
         title: 'When you close the window',
         value: st.get(Settings.closeToTray),
-        options: const {true: 'Keep playing in the tray', false: 'Quit YFMP'},
+        options: const {true: 'Keep playing in the tray', false: 'Quit yfmp'},
         onChanged: (v) => st.set(Settings.closeToTray, v),
       ),
       SwitchTile(
@@ -429,12 +428,12 @@ class _SectionBody extends ConsumerWidget {
       ),
       SwitchTile(
         title: 'Global shortcuts',
-        subtitle: 'Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous/next, even when YFMP isn’t focused',
+        subtitle: 'Ctrl+Alt+Space play/pause, Ctrl+Alt+← / → previous/next, even when yfmp isn’t focused',
         value: st.get(Settings.globalHotkeys),
         onChanged: (v) => st.set(Settings.globalHotkeys, v),
       ),
       SwitchTile(title: 'Show what you’re playing in Discord', value: st.get(Settings.discord), onChanged: (v) => st.set(Settings.discord, v)),
-      const _Note('Media keys and your system’s media controls always work while YFMP is running.'),
+      const _Note('Media keys and your system’s media controls always work while yfmp is running.'),
     ];
   }
 
@@ -467,7 +466,7 @@ class _SectionBody extends ConsumerWidget {
           }
         },
       ),
-      const _Note('YFMP has no analytics and no account. YouTube sees the songs you stream, like any player. If you turn on sync, your library is stored in your own Supabase project.'),
+      const _Note('yfmp has no analytics and no account. YouTube sees the songs you stream, like any player. If you turn on sync, your library is stored in your own Supabase project.'),
     ];
   }
 }
@@ -486,7 +485,17 @@ List<Widget> groupSettings(List<Widget> children) {
   for (final w in children) {
     // Sections that group their own rows pass through, or they'd show as a
     // card inside a card.
-    if (w is _Header || w is _Note || w is SizedBox || w is Divider || w is _DownloadsByAlbum || w is _Storage || w is _SyncSection || w is _LibrarySection || w is ResetSettings) {
+    if (w is _Header ||
+        w is _Note ||
+        w is SizedBox ||
+        w is Divider ||
+        w is YButton ||
+        w is Padding && w.child is YButton ||
+        w is _DownloadsByAlbum ||
+        w is _Storage ||
+        w is _SyncSection ||
+        w is _LibrarySection ||
+        w is ResetSettings) {
       flush();
       if (w is! Divider) out.add(w);
     } else {
@@ -639,7 +648,7 @@ class _Storage extends ConsumerWidget {
               final n = await s.backup.restore(bytes, replace: replace);
               showToast('Restored ${plural(n, 'item')}');
             } on Object {
-              showToast('That file isn’t a YFMP backup, or it’s damaged.');
+              showToast('That file isn’t a yfmp backup, or it’s damaged.');
             }
           },
         ),
@@ -743,7 +752,7 @@ class _SyncSection extends ConsumerWidget {
           title: 'Delete cloud data',
           danger: true,
           onTap: () async {
-            if (await confirm(context, title: 'Delete your cloud data?', message: 'Every YFMP row in your Supabase project is deleted. Each device keeps its own library.', typeToConfirm: 'DELETE')) {
+            if (await confirm(context, title: 'Delete your cloud data?', message: 'Every yfmp row in your Supabase project is deleted. Each device keeps its own library.', typeToConfirm: 'DELETE')) {
               await s.connect.stop();
               await s.sync.deleteCloudData();
               showToast('Cloud data deleted');
@@ -787,7 +796,7 @@ class _LibrarySection extends ConsumerWidget {
           ),
         SettingsTile(
           title: 'Import files',
-          subtitle: Platform.isIOS ? 'Files are copied into YFMP' : null,
+          subtitle: Platform.isIOS ? 'Files are copied into yfmp' : null,
           onTap: () async {
             final files = await FilePicker.pickFiles(dialogTitle: 'Import music', type: FileType.audio);
             final paths = [for (final f in files) ?f.path];
@@ -804,7 +813,7 @@ class _LibrarySection extends ConsumerWidget {
               showToast('Folders rescanned');
             },
           ),
-        if (s.isDesktop) const _Note('You can also drop files or folders onto the YFMP window.'),
+        if (s.isDesktop) const _Note('You can also drop files or folders onto the yfmp window.'),
       ]),
     );
   }
@@ -824,7 +833,7 @@ class ResetSettings extends ConsumerWidget {
           title: 'Reset app',
           subtitle: 'Caches, this device’s settings and sync sign-in. Keeps your library and downloads.',
           onTap: () async {
-            if (!await confirm(context, title: 'Reset YFMP?', message: 'Your library and downloads stay. You’ll go through setup again.', action: 'Reset')) return;
+            if (!await confirm(context, title: 'Reset yfmp?', message: 'Your library and downloads stay. You’ll go through setup again.', action: 'Reset')) return;
             await s.resetApp();
             if (context.mounted) context.go('/onboarding');
           },

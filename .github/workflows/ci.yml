@@ -45,6 +45,8 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Layer and style rules
         run: dart run tool/check_imports.dart
+      - name: Shared kit
+        run: dart run packages/yf_kit/tool/kit.dart check
       - name: Tests
         env:
           # The deck tests run real libmpv; the runner has no sound card.

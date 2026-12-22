@@ -95,14 +95,14 @@ class MoodHeader extends StatelessWidget {
               children: [
                 Text(
                   'Mood and genre',
-                  style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                  style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
                 ),
                 const SizedBox(height: Space.xs),
                 Text(
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.largeTitle.copyWith(color: c.text1, fontSize: w < 360 ? 38 : 46, fontWeight: FontWeight.w800, height: 1.02, letterSpacing: -1.2),
+                  style: TypeScale.largeTitle.copyWith(color: c.text1, fontSize: w < 360 ? 38 : 46, height: 1.02, letterSpacing: -1.2),
                 ),
               ],
             ),

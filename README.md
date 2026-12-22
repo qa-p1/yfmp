@@ -1,8 +1,8 @@
-# YFMP
+# yfmp
 
 A free, ad-free, account-free YouTube Music player for **iOS, Android, Windows, macOS and Linux**,
-built with Flutter. Minimal, calm design in the spirit of Apple Music: the cover sets the mood,
-everything else stays out of the way.
+built with Flutter. Part of the yf series: it shares its look (`packages/yf_kit`) with
+[yfdm](https://github.com/qa-p1/yfdm). The cover sets the mood, everything else stays out of the way.
 
 ## Download
 
@@ -65,6 +65,7 @@ secrets when they are set; otherwise APKs are debug-signed.
 ## Project layout
 
 ```
+packages/yf_kit  the look every yf app shares (a copy: change it in yfdm)
 lib/core       design system, widgets, errors, logging, settings
 lib/data       drift database and repositories
 lib/engine     YouTube (InnerTube), audio, lyrics, downloads, local files, sync, insights, platform

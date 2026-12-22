@@ -55,7 +55,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         SliverToBoxAdapter(
           child: Gutter(
             child: SegmentedTabs(
-              labels: ['Queue${queue.isEmpty ? '' : ' · ${queue.length}'}', 'Downloaded', 'Failed${failed.isEmpty ? '' : ' · ${failed.length}'}'],
+              labels: ['Queue${queue.isEmpty ? '' : ' ${queue.length}'}', 'Downloaded', 'Failed${failed.isEmpty ? '' : ' ${failed.length}'}'],
               index: _tab,
               onChanged: (i) => setState(() => _tab = i),
             ),
@@ -69,7 +69,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text('${plural(done.length, 'song')} · ${formatBytes(bytes)}', style: TypeScale.subhead.copyWith(color: c.text2)),
+                      child: Text('${plural(done.length, 'song')}, ${formatBytes(bytes)}', style: TypeScale.subhead.copyWith(color: c.text2)),
                     ),
                     YIconButton(
                       icon: YIcons.shuffle,
@@ -129,7 +129,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                       'paused' when d.retries > 0 => 'Retrying shortly',
                       'paused' => 'Paused',
                       'queued' => 'Waiting',
-                      _ => 'Downloading · ${(d.progress * 100).round()}%${d.bytesTotal == null ? '' : ' of ${formatBytes(d.bytesTotal!)}'}',
+                      _ => 'Downloading, ${(d.progress * 100).round()}%${d.bytesTotal == null ? '' : ' of ${formatBytes(d.bytesTotal!)}'}',
                     },
                     trailing: DownloadRing(progress: d.state == 'running' ? d.progress : null, onCancel: () => s.downloads.remove(d.trackId)),
                   ),

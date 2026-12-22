@@ -8,7 +8,11 @@ and why. Update it whenever a new deviation is made.
 | Delivery | Milestones M0–M5 with spikes and a beta per milestone (09) | Built in one pass; the first public build is `0.1.0-beta.1` | The owner asked for the whole app at once. Spikes S2, S3, S8 and S10 (device checks) still need a real iPhone and Android phone. |
 | State | Riverpod with `riverpod_generator` | Riverpod 3.5 providers written by hand | Fewer generated files and faster builds; codegen can still be added per feature. |
 | Models | `freezed` | Plain immutable classes with `copyWith` | Avoids another code generator; sealed classes are still used for failures and states. |
-| Icons | `phosphor_flutter` package | Phosphor TTFs bundled under `assets/fonts` and an `YIcons` map | Exact control over weights and tree-shaking. |
+| Look (yf series) | Own tokens, Inter, white or crimson buttons (02) | Colours, type, shapes and the wordmark come from `packages/yf_kit`, the kit every yf app shares; `lib/core/design` maps them to yfmp's token names. Marigold is the default accent | The yf apps should look like one family. The kit is a copy: change it in yfdm's `packages/yf_kit` and copy it over (`tool/kit.dart check` fails CI when a copy was edited). |
+| Player and lyrics | n/a | Kept their own layout and cover colours, only the font, corners and accent changed | The owner likes them as they are. |
+| Mini player progress | A line along the edge | A wave of the cover's colour that fills the card as the song plays | It's the kit's progress shape, also used for downloads in yfdm. |
+| Name in the app | YFMP | "yfmp" on every screen; bundle ids, file names of builds and the macOS app name stay as they were | Matches the wordmark; changing ids or the app's file name would break updates. |
+| Icons | `phosphor_flutter` package | The kit's Phosphor fonts and an `YIcons` map | Exact control over weights and tree-shaking, one copy for every yf app. |
 | Insights chart | Chart package | Custom painter | One small chart did not justify a dependency. |
 | Database file | App documents dir | Application support dir | Keeps the DB out of user-visible Documents and iCloud/Files. |
 | Pinned searches | Own table | Synced setting | They are a short list and sync for free as a setting. |

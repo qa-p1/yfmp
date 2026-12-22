@@ -76,7 +76,7 @@ class _YfmpAppState extends ConsumerState<YfmpApp> {
     };
     final motion = settings.get(Settings.reduceMotion);
     return MaterialApp.router(
-      title: 'YFMP',
+      title: 'yfmp',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(YColors.light(accent)),
       darkTheme: buildTheme(YColors.dark(accent)),

@@ -48,9 +48,9 @@ class BackupService {
   Map<String, Object?> _decode(List<int> bytes) {
     final doc = jsonDecode(utf8.decode(gzip.decode(bytes)));
     if (doc is! Map || doc['app'] != 'yfmp' || doc['format'] is! int) {
-      throw const FormatException('Not a YFMP backup');
+      throw const FormatException('Not a yfmp backup');
     }
-    if ((doc['format'] as int) > formatVersion) throw const FormatException('Backup from a newer YFMP');
+    if ((doc['format'] as int) > formatVersion) throw const FormatException('Backup from a newer yfmp');
     return doc.cast();
   }
 

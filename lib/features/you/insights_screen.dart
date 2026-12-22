@@ -86,7 +86,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final top = [for (final t in i.topTracks) t.track];
     Widget card(Widget child) => Container(
       padding: const EdgeInsets.all(Space.xl),
-      decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(color: c.surface1, borderRadius: BorderRadius.circular(Radii.card)),
       child: child,
     );
     return [
@@ -102,11 +102,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   const SizedBox(height: Space.xs),
                   Text(
                     formatLength(Duration(milliseconds: i.totalMs)),
-                    style: TypeScale.display.copyWith(color: c.text1, fontSize: 44, letterSpacing: -1.2, fontWeight: FontWeight.w800),
+                    style: TypeScale.display.copyWith(color: c.text1, fontSize: 44, letterSpacing: -1.2),
                   ),
                   const SizedBox(height: Space.xxs),
                   Text(
-                    [if (delta != null) '${delta >= 0 ? '+' : ''}$delta% vs the previous ${_period.label.toLowerCase()}', if (i.streakDays > 1) '${i.streakDays}-day streak'].join(' · '),
+                    [if (delta != null) '${delta >= 0 ? '+' : ''}$delta% vs the previous ${_period.label.toLowerCase()}', if (i.streakDays > 1) '${i.streakDays}-day streak'].join(', '),
                     style: TypeScale.subhead.copyWith(color: c.text2),
                   ),
                   if (i.dailyMinutes.length > 1) ...[
@@ -130,8 +130,9 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 for (final (n, t) in i.topTracks.take(10).indexed)
                   TrackRow(
                     track: t.track,
+                    inset: false,
                     index: n + 1,
-                    subtitle: '${t.track.artistLine} · ${plural(t.plays, 'play')}',
+                    subtitle: '${t.track.artistLine}, ${plural(t.plays, 'play')}',
                     onTap: () => s.player.playContext(
                       const QueueContext(type: 'mix', id: 'insights-top', title: 'Your top songs'),
                       top,
@@ -169,7 +170,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       ),
       if (i.newTracks.isNotEmpty) ...[
         SliverToBoxAdapter(
-          child: Gutter(child: SectionHeader(title: 'New to you · ${i.newTracks.length}')),
+          child: Gutter(child: SectionHeader(title: 'New to you, ${i.newTracks.length}')),
         ),
         SliverToBoxAdapter(
           child: Gutter(
@@ -178,6 +179,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 for (final (n, t) in i.newTracks.take(8).indexed)
                   TrackRow(
                     track: t,
+                    inset: false,
                     onTap: () => s.player.playContext(
                       const QueueContext(type: 'mix', id: 'insights-new', title: 'New to you'),
                       i.newTracks,
@@ -266,15 +268,15 @@ class _DayBarsState extends State<DayBars> {
     final peak = values.indexed.fold<(int, int)>((0, -1), (best, e) => e.$2 > best.$2 ? e : best).$1;
     final shown = _picked ?? peak;
     final (day, mins) = days[shown];
-    final label = '${MaterialLocalizations.of(context).formatMediumDate(day)} · ${plural(mins, 'min')}';
+    final label = '${MaterialLocalizations.of(context).formatMediumDate(day)}, $mins min';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          _picked == null ? 'Most on $label' : label,
+          days[peak].$2 == 0 && _picked == null ? 'Nothing played yet' : (_picked == null ? 'Most on $label' : label),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+          style: TypeScale.footnote.weight(600).copyWith(color: c.text2),
         ),
         const SizedBox(height: Space.s),
         SizedBox(

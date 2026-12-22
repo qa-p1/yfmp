@@ -10,6 +10,7 @@ import 'app/providers.dart';
 import 'app/services.dart';
 import 'core/design/colors.dart';
 import 'core/design/theme.dart';
+import 'core/design/tokens.dart';
 import 'core/logging/log.dart';
 import 'engine/platform/desktop/desktop_integration.dart';
 
@@ -24,7 +25,7 @@ void main(List<String> args) {
     };
     // Bundled fonts aren't packages, so their licences are registered here.
     LicenseRegistry.addLicense(() async* {
-      yield LicenseEntryWithLineBreaks(['Manrope'], await rootBundle.loadString('assets/licenses/Manrope-OFL.txt'));
+      yield LicenseEntryWithLineBreaks(['Bricolage Grotesque'], await rootBundle.loadString('assets/licenses/BricolageGrotesque-OFL.txt'));
       yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/Phosphor-MIT.txt'));
     });
     if (isDesktop) await DesktopIntegration.prepareWindow(hidden: args.contains('--minimized'));
@@ -74,20 +75,20 @@ class BootFailure extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'YFMP couldn’t start',
-                    style: TextStyle(color: c.text1, fontSize: 24, fontWeight: FontWeight.w700),
+                    'yfmp couldn’t start',
+                    style: TypeScale.title1.copyWith(color: c.text1),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Something went wrong while opening your library. Restart YFMP; if this keeps happening, report it with the log file below.',
-                    style: TextStyle(color: c.text2, fontSize: 15, height: 1.4),
+                    'Something went wrong while opening your library. Restart yfmp; if this keeps happening, report it with the log file below.',
+                    style: TypeScale.body.copyWith(color: c.text2),
                   ),
                   const SizedBox(height: 16),
                   SelectableText(
                     '$error',
                     style: TextStyle(color: c.text2, fontSize: 12, fontFamily: 'monospace'),
                   ),
-                  if (Log.filePath != null) ...[const SizedBox(height: 12), SelectableText('Log: ${Log.filePath}', style: TextStyle(color: c.text3, fontSize: 12))],
+                  if (Log.filePath != null) ...[const SizedBox(height: 12), SelectableText('Log: ${Log.filePath}', style: TypeScale.footnote.copyWith(color: c.text3))],
                 ],
               ),
             ),

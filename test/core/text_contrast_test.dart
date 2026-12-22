@@ -23,4 +23,15 @@ void main() {
       expect(_ratio(c.text3, c.surface1), lessThan(_ratio(c.text2, c.surface1)));
     });
   }
+
+  for (final a in AccentChoice.values) {
+    for (final (name, c) in [('dark', YColors.dark(a)), ('light', YColors.light(a))]) {
+      test('${a.name}, $name: accent text and buttons are readable', () {
+        for (final bg in [c.bg, c.surface1, c.surface2, c.accentSoft]) {
+          expect(_ratio(c.accentText, bg), greaterThanOrEqualTo(4.5), reason: 'accent text ${c.accentText} on $bg');
+        }
+        expect(_ratio(c.onAccent, c.accent), greaterThanOrEqualTo(4.5), reason: 'label on a filled button');
+      });
+    }
+  }
 }

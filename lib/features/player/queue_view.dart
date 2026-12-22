@@ -70,7 +70,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
     final totalMs = up.fold<int>(0, (a, u) => a + (u.track.durationMs ?? 0));
 
     Widget header(String title, {Widget? trailing}) => Padding(
-      padding: const EdgeInsets.fromLTRB(Space.l, Space.xl, Space.s, Space.xs),
+      padding: const EdgeInsets.fromLTRB(Space.l, Space.xl, Space.l, Space.xs),
       child: Row(
         children: [
           Expanded(
@@ -78,7 +78,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.title2.copyWith(color: t.text1, fontWeight: FontWeight.w800),
+              style: TypeScale.title2.copyWith(color: t.text1),
             ),
           ),
           ?trailing,
@@ -134,7 +134,9 @@ class _QueueViewState extends ConsumerState<QueueView> {
             child: TrackRow(
               track: item.track,
               dense: true,
+              inset: false,
               currentColor: t.text1,
+              mutedColor: t.text2,
               onTap: () => s.player.skipTo(item),
               trailing: ReorderableDragStartListener(
                 index: i,
@@ -206,7 +208,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.xs),
             child: Text(
-              '${[plural(up.length, 'song'), if (totalMs > 0) formatLength(Duration(milliseconds: totalMs))].join(' · ')} coming up',
+              '${[plural(up.length, 'song'), if (totalMs > 0) formatLength(Duration(milliseconds: totalMs))].join(', ')} coming up',
               style: TypeScale.subhead.copyWith(color: t.text2),
             ),
           ),
@@ -233,14 +235,14 @@ class _QueueViewState extends ConsumerState<QueueView> {
           for (final u in matches)
             Padding(
               padding: const EdgeInsets.only(left: Space.l),
-              child: TrackRow(track: u.track, dense: true, currentColor: t.text1, onTap: () => s.player.skipTo(u)),
+              child: TrackRow(track: u.track, dense: true, inset: false, currentColor: t.text1, mutedColor: t.text2, onTap: () => s.player.skipTo(u)),
             ),
         ] else ...[
           if (current != null) ...[
             header('Now playing'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.l),
-              child: TrackRow(track: current, currentColor: t.text1, onTap: () {}),
+              child: TrackRow(track: current, inset: false, currentColor: t.text1, mutedColor: t.text2, onTap: () {}),
             ),
           ],
           if (upNext.isNotEmpty) ...[
@@ -376,7 +378,7 @@ class QueuePill extends StatelessWidget {
                   if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs + 2)],
                   Text(
                     label,
-                    style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                    style: TypeScale.callout.weight(650).copyWith(color: fg),
                   ),
                 ],
               ),

@@ -46,7 +46,7 @@ class DevicesPanel extends ConsumerWidget {
           children: [
             Text(
               'Play on your other devices',
-              style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+              style: TypeScale.title2.copyWith(color: c.text1),
             ),
             const SizedBox(height: Space.s),
             Text('Set up sync to see your other devices here, control them, and move playback between them.', style: TypeScale.body.copyWith(color: c.text2)),
@@ -87,7 +87,7 @@ class DevicesPanel extends ConsumerWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                      style: TypeScale.bodyStrong.weight(650).copyWith(color: c.text1),
                     ),
                     const SizedBox(height: Space.xxs),
                     Text(
@@ -112,7 +112,7 @@ class DevicesPanel extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.s),
           child: Text(
             'Devices',
-            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+            style: TypeScale.title2.copyWith(color: c.text1),
           ),
         ),
         tile(
@@ -129,7 +129,7 @@ class DevicesPanel extends ConsumerWidget {
           tile(
             icon: platformIcon(d.platform),
             name: d.name,
-            status: d.track == null ? 'Idle' : '${d.playing ? 'Playing' : 'Paused'} · ${d.track!['title']} · ${formatClock(d.position)}',
+            status: d.track == null ? 'Idle' : '${d.playing ? 'Playing' : 'Paused'}, ${d.track!['title']}, ${formatClock(d.position)}',
             art: d.track?['art'] as String?,
             selected: target == d.id,
             onTap: () async {

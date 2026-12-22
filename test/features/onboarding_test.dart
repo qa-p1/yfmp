@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yfmp/app/providers.dart';
 import 'package:yfmp/core/design/colors.dart';
 import 'package:yfmp/core/design/theme.dart';
 import 'package:yfmp/engine/models.dart';
+import 'package:yfmp/features/common/art_glow.dart';
 import 'package:yfmp/features/onboarding/onboarding_screen.dart';
 
 class _FakeActions implements OnboardingActions {
@@ -42,6 +44,9 @@ Future<_FakeActions> _pump(WidgetTester tester, {AsyncValue<List<ArtistSummary>>
       overrides: [
         onboardingActionsProvider.overrideWithValue(actions),
         onboardingArtistsProvider.overrideWithValue(popular),
+        // The page glow follows the playing song; nothing plays here.
+        glowColorsProvider.overrideWithValue(null),
+        playbackProvider.overrideWith((ref) => const Stream.empty()),
       ],
       child: MaterialApp.router(theme: buildTheme(YColors.dark(AccentChoice.values.first)), routerConfig: router),
     ),

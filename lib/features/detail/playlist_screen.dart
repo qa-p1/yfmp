@@ -109,7 +109,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         YIconButton(icon: YIcons.more, label: 'More', onPressed: more),
       ],
       header: CollectionHeader(
-        eyebrow: row.sourceRef != null ? 'Playlist · from YouTube' : 'Playlist',
+        eyebrow: row.sourceRef != null ? 'Playlist from YouTube' : 'Playlist',
         title: row.name,
         art: CoverCollage(urls: covers, size: artSize, radius: Radii.artLarge),
         artUrl: covers.firstOrNull,
@@ -242,6 +242,7 @@ class _SuggestedState extends ConsumerState<_Suggested> {
             for (final t in picks)
               TrackRow(
                 track: t,
+                inset: false,
                 onTap: () => s.player.playTrack(t),
                 trailing: YIconButton(
                   icon: YIcons.add,

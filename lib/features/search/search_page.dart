@@ -372,7 +372,7 @@ class _CoverCard extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Radii.card),
             child: LayoutBuilder(
               builder: (context, box) => Stack(
                 fit: StackFit.expand,
@@ -387,7 +387,7 @@ class _CoverCard extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.headline.copyWith(color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w800, height: 1.15),
+                      style: TypeScale.headline.weight(700).copyWith(color: const Color(0xFFFFFFFF), height: 1.15),
                     ),
                   ),
                 ],
@@ -648,7 +648,7 @@ class _ItemRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final (art, sub, circle) = switch (item) {
-      AlbumItem(:final album) => (album.artworkUrl, [album.kind.label, album.artistLine, if (album.year != null) '${album.year}'].join(' · '), false),
+      AlbumItem(:final album) => (album.artworkUrl, [album.kind.label, album.artistLine, if (album.year != null) '${album.year}'].join(', '), false),
       ArtistItem(:final artist) => (artist.thumbnailUrl, artist.subtitle ?? 'Artist', true),
       PlaylistItem(:final playlist) => (playlist.artworkUrl, playlist.subtitle ?? 'Playlist', false),
       TrackItem(:final track) => (track.artworkUrl, track.artistLine, false),
@@ -677,7 +677,7 @@ class _ItemRow extends ConsumerWidget {
                       item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                      style: TypeScale.bodyStrong.weight(650).copyWith(color: c.text1),
                     ),
                     Text(
                       sub,
@@ -706,14 +706,14 @@ class _TopResult extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final (art, sub, circle) = switch (item) {
-      AlbumItem(:final album) => (album.artworkUrl, '${album.kind.label} · ${album.artistLine}', false),
+      AlbumItem(:final album) => (album.artworkUrl, '${album.kind.label}, ${album.artistLine}', false),
       ArtistItem(:final artist) => (artist.thumbnailUrl, artist.subtitle ?? 'Artist', true),
       PlaylistItem(:final playlist) => (playlist.artworkUrl, playlist.subtitle ?? 'Playlist', false),
-      TrackItem(:final track) => (track.artworkUrl, 'Song · ${track.artistLine}', false),
+      TrackItem(:final track) => (track.artworkUrl, 'Song, ${track.artistLine}', false),
     };
     return Material(
-      color: c.text1.withValues(alpha: 0.07),
-      borderRadius: BorderRadius.circular(22),
+      color: c.surface1,
+      borderRadius: BorderRadius.circular(Radii.card),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -732,7 +732,7 @@ class _TopResult extends ConsumerWidget {
                       item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                      style: TypeScale.title2.copyWith(color: c.text1),
                     ),
                     const SizedBox(height: Space.xs),
                     Text(

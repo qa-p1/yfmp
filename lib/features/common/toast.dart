@@ -102,9 +102,9 @@ class _ToastLayerState extends State<ToastLayer> with SingleTickerProviderStateM
     final w = MediaQuery.sizeOf(context).width;
     final side = w < Layout.compactMax ? Space.l : ((w - 440) / 2).clamp(Space.l, double.infinity);
     final pill = Material(
-      color: c.isDark ? c.surface3 : c.text1,
+      color: c.text1,
       elevation: 0,
-      shape: const StadiumBorder(),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(Space.xl, Space.xs, t.onUndo == null ? Space.xl : Space.xs, Space.xs),
         child: ConstrainedBox(
@@ -116,7 +116,7 @@ class _ToastLayerState extends State<ToastLayer> with SingleTickerProviderStateM
                   t.message,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.callout.copyWith(color: c.isDark ? c.text1 : c.bg, fontWeight: FontWeight.w600),
+                  style: TypeScale.callout.weight(600).copyWith(color: c.bg),
                 ),
               ),
               if (t.onUndo != null)
@@ -133,10 +133,10 @@ class _ToastLayerState extends State<ToastLayer> with SingleTickerProviderStateM
                       margin: const EdgeInsets.only(left: Space.s),
                       padding: const EdgeInsets.symmetric(horizontal: Space.l),
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.isDark ? c.text1 : c.bg, borderRadius: BorderRadius.circular(Radii.pill)),
+                      decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(12)),
                       child: Text(
                         t.undoLabel,
-                        style: TypeScale.callout.copyWith(color: c.isDark ? c.bg : c.text1, fontWeight: FontWeight.w800),
+                        style: TypeScale.callout.weight(700).copyWith(color: c.onAccent),
                       ),
                     ),
                   ),
@@ -173,7 +173,7 @@ class _ToastLayerState extends State<ToastLayer> with SingleTickerProviderStateM
           },
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Radii.pill),
+              borderRadius: BorderRadius.circular(Radii.control),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: c.isDark ? 0.5 : 0.18),

@@ -72,7 +72,7 @@ class HistoryScreen extends ConsumerWidget {
             child: Gutter(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
-                decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(18)),
+                decoration: BoxDecoration(color: c.surface1, borderRadius: BorderRadius.circular(Radii.card)),
                 child: Row(
                   children: [
                     Icon(YIcons.pause, size: 18, color: c.text1),
@@ -80,7 +80,7 @@ class HistoryScreen extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'History is paused. New plays aren’t saved.',
-                        style: TypeScale.subhead.copyWith(color: c.text1, fontWeight: FontWeight.w600),
+                        style: TypeScale.subhead.weight(600).copyWith(color: c.text1),
                       ),
                     ),
                   ],
@@ -112,10 +112,10 @@ class HistoryScreen extends ConsumerWidget {
                           padding: EdgeInsets.fromLTRB(Space.s, i == 0 ? Space.s : Space.xl, Space.s, Space.xs),
                           child: Text(
                             dayLabel(at, now),
-                            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                            style: TypeScale.title2.copyWith(color: c.text1),
                           ),
                         ),
-                      if (track != null) TrackRow(track: track, subtitle: '${track.artistLine} · ${DateFormat.jm().format(at)}', onTap: () => s.player.playTrack(track)),
+                      if (track != null) TrackRow(track: track, subtitle: '${track.artistLine}, ${DateFormat.jm().format(at)}', onTap: () => s.player.playTrack(track)),
                     ],
                   );
                 },

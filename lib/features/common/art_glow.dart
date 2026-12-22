@@ -41,14 +41,17 @@ List<Color> glowFromSeed(int seed, double chroma) {
 }
 
 /// Soft light in the playing cover's colours at the top of a page: two
-/// blurred blobs that drift slowly and fade into the page background.
+/// blurred blobs that drift slowly while music plays and fade into the page
+/// background.
 ///
 /// Like the player backdrop, the glow is a small opaque image computed once
 /// per colour pair (no alpha gradients: Impeller bands them), so each frame
 /// is a single scaled image draw. Static with reduced motion.
 class ArtGlow extends ConsumerStatefulWidget {
   const ArtGlow({this.height = 470, this.colors, super.key});
-  final double height;
+
+  /// Null fills the parent.
+  final double? height;
 
   /// Fixed colours instead of the playing cover's (first run, no track).
   final List<Color>? colors;
@@ -92,13 +95,17 @@ class _ArtGlowState extends ConsumerState<ArtGlow> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final colors = widget.colors ?? ref.watch(glowColorsProvider) ?? [c.accent, Color.lerp(c.accent, const Color(0xFF6C4BFF), 0.6)!];
+    // With nothing playing the page stays calm: a faint warm tint, not a glow.
+    final cover = widget.colors ?? ref.watch(glowColorsProvider);
+    final colors = cover ?? [Color.lerp(c.bg, c.accent, 0.3)!, Color.lerp(c.bg, c.accent, 0.12)!];
     if (!listEquals(colors, _built) || c.bg != _base) {
       _built = colors;
       _base = c.bg;
       unawaited(_build(colors, c.bg));
     }
-    final animate = !context.reduceMotion && TickerMode.valuesOf(context).enabled;
+    // Drifts only while music plays: a still page costs no battery.
+    final playing = ref.watch(playbackProvider.select((v) => v.value?.playing ?? false));
+    final animate = playing && !context.reduceMotion && TickerMode.valuesOf(context).enabled;
     if (animate && !_clock.isAnimating) {
       _clock.repeat(reverse: true);
     } else if (!animate && _clock.isAnimating) {

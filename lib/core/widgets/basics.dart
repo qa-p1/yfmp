@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart' show YfBrand, YfWordmark;
 
 import '../design/glass.dart';
 import '../design/icons.dart';
@@ -15,7 +16,8 @@ import 'rise_in.dart';
 
 enum YButtonKind { primary, secondary, tertiary, destructive, outline }
 
-/// Pill button (spec 02 §8 `YButton`). Loading keeps its width.
+/// The kit's button shape in this app's sizes (spec 02 §8 `YButton`).
+/// Loading keeps its width.
 class YButton extends StatelessWidget {
   const YButton({required this.label, required this.onPressed, this.kind = YButtonKind.primary, this.icon, this.loading = false, this.compact = false, super.key});
 
@@ -29,17 +31,17 @@ class YButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Dark mode (the default look): a white pill for the main action and a
-    // frosted one beside it, as on the artist and album pages.
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    // One accent button per screen; the rest are quiet. The dark one is
+    // see-through because it often sits on a cover's glow.
     final (bg, fg) = switch (kind) {
-      YButtonKind.primary => dark ? (c.text1, c.bg) : (c.accent, c.onAccent),
-      YButtonKind.secondary => dark ? (c.text1.withValues(alpha: 0.12), c.text1) : (c.surface2, c.text1),
+      YButtonKind.primary => (c.accent, c.onAccent),
+      YButtonKind.secondary => (c.isDark ? c.text1.withValues(alpha: 0.12) : c.surface2, c.text1),
       YButtonKind.tertiary => (Colors.transparent, c.accentText),
-      YButtonKind.destructive => dark ? (c.danger, Colors.white) : (c.surface2, c.danger),
+      YButtonKind.destructive => (c.dangerSoft, c.danger),
       YButtonKind.outline => (Colors.transparent, c.text1),
     };
-    final h = compact ? 38.0 : 48.0;
+    final h = compact ? 40.0 : 50.0;
+    final radius = BorderRadius.circular(compact ? Radii.chip : Radii.control);
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -49,7 +51,7 @@ class YButton extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+            style: TypeScale.callout.weight(650).copyWith(color: fg),
           ),
         ),
       ],
@@ -64,7 +66,10 @@ class YButton extends StatelessWidget {
           haptic: kind == YButtonKind.primary,
           child: Material(
             color: bg,
-            shape: kind == YButtonKind.outline ? StadiumBorder(side: BorderSide(color: c.line)) : const StadiumBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: kind == YButtonKind.outline ? BorderSide(color: c.line, width: 1.5) : BorderSide.none,
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: loading ? null : onPressed,
@@ -151,9 +156,7 @@ class PlayButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Dark mode: white circle, dark glyph (the new look); light keeps accent.
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = dark ? (c.text1, c.bg) : (c.accent, c.onAccent);
+    final (bg, fg) = (c.accent, c.onAccent);
     return Semantics(
       button: true,
       label: playing ? 'Pause' : 'Play',
@@ -211,7 +214,7 @@ class SectionHeader extends StatelessWidget {
   final double top;
   final Widget? trailing;
 
-  /// Small uppercase accent label above the title (ANM shelves).
+  /// Small accent label above the title.
   final String? eyebrow;
 
   /// Optional icon in a tinted badge left of the title.
@@ -225,7 +228,7 @@ class SectionHeader extends StatelessWidget {
       title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: (wide ? TypeScale.title1.copyWith(fontSize: 26) : TypeScale.title2.copyWith(fontSize: 22)).copyWith(color: c.text1, fontWeight: FontWeight.w800),
+      style: (wide ? TypeScale.title1 : TypeScale.title2).copyWith(color: c.text1),
     );
     return Padding(
       padding: EdgeInsets.only(top: top, bottom: Space.l),
@@ -235,7 +238,7 @@ class SectionHeader extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(Radii.control)),
+              decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(Radii.art)),
               child: Icon(icon, size: 20, color: c.accentText),
             ),
             const SizedBox(width: Space.m),
@@ -265,10 +268,10 @@ class SectionHeader extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          eyebrow!.toUpperCase(),
+                          eyebrow!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TypeScale.micro.copyWith(color: c.accentText, letterSpacing: 1.6, fontWeight: FontWeight.w700),
+                          style: TypeScale.footnote.weight(650).copyWith(color: c.accentText),
                         ),
                         const SizedBox(height: 2),
                         titleText,
@@ -408,8 +411,7 @@ class YChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = dark ? (selected ? c.text1 : c.text1.withValues(alpha: 0.08), selected ? c.bg : c.text1) : (selected ? c.accent : c.surface2, selected ? c.onAccent : c.text1);
+    final (bg, fg) = selected ? (c.accent, c.onAccent) : (c.surface1, c.text1);
     return Semantics(
       selected: selected,
       button: true,
@@ -417,22 +419,23 @@ class YChip extends StatelessWidget {
         child: Material(
           color: bg,
           animationDuration: const Duration(milliseconds: 220),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.chip)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
               onTap();
             },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 15),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs)],
+                  if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 7)],
                   AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 220),
-                    style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                    style: TypeScale.callout.weight(650).copyWith(color: fg),
                     child: Text(label),
                   ),
                 ],
@@ -454,7 +457,7 @@ class ChipBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 40,
+    height: 44,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: padding,
@@ -465,7 +468,7 @@ class ChipBar extends StatelessWidget {
   );
 }
 
-/// Pill-indicator tabs (Downloads, Studio).
+/// Two to four choices that swap what's below them (Downloads, Studio).
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({required this.labels, required this.index, required this.onChanged, this.background, this.thumb, super.key});
   final List<String> labels;
@@ -479,12 +482,10 @@ class SegmentedTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Dark default: a frosted track with a white chip under the choice.
-    final white = thumb == null && Theme.of(context).brightness == Brightness.dark;
     return Container(
-      height: 42,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: background ?? (white ? c.text1.withValues(alpha: 0.1) : c.surface2), borderRadius: BorderRadius.circular(Radii.pill)),
+      height: 48,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: background ?? (c.isDark ? c.surface1 : c.surface2), borderRadius: BorderRadius.circular(Radii.control)),
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / labels.length;
@@ -498,7 +499,7 @@ class SegmentedTabs extends StatelessWidget {
                 bottom: 0,
                 width: w,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: thumb ?? (white ? c.text1 : c.surface3), borderRadius: BorderRadius.circular(Radii.pill)),
+                  decoration: BoxDecoration(color: thumb ?? (c.isDark ? c.line : c.surface1), borderRadius: BorderRadius.circular(12)),
                 ),
               ),
               Row(
@@ -519,7 +520,7 @@ class SegmentedTabs extends StatelessWidget {
                             child: AnimatedDefaultTextStyle(
                               duration: const Duration(milliseconds: 220),
                               curve: Curves.easeOut,
-                              style: TypeScale.callout.copyWith(color: i == index ? (white ? c.bg : c.text1) : c.text2, fontWeight: FontWeight.w700),
+                              style: TypeScale.callout.weight(650).copyWith(color: i == index ? c.text1 : c.text2),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: Space.s),
                                 child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -539,7 +540,7 @@ class SegmentedTabs extends StatelessWidget {
   }
 }
 
-/// What a page shows when it has nothing yet: a soft icon disc, a short
+/// What a page shows when it has nothing yet: a tinted icon, a short
 /// title, a line on what to do, and the button that does it. Rises in
 /// gently so an empty page doesn't just pop.
 class EmptyState extends StatelessWidget {
@@ -561,17 +562,17 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.07), shape: BoxShape.circle),
-              child: Icon(icon, size: 30, color: c.text1.withValues(alpha: 0.82)),
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(22)),
+              child: Icon(icon, size: 32, color: c.accentText),
             ),
             const SizedBox(height: Space.l),
             if (title != null) ...[
               Text(
                 title!,
                 textAlign: TextAlign.center,
-                style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                style: TypeScale.title2.copyWith(color: c.text1),
               ),
               const SizedBox(height: Space.xs),
             ],
@@ -623,8 +624,8 @@ class OfflineBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.xs),
         child: Container(
           width: double.infinity,
-          decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(Radii.pill)),
-          padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+          decoration: BoxDecoration(color: c.surface1, borderRadius: BorderRadius.circular(Radii.control)),
+          padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
           child: Row(
             children: [
               Icon(YIcons.offline, size: 16, color: c.text1),
@@ -634,7 +635,7 @@ class OfflineBanner extends StatelessWidget {
                   "You're offline. Showing downloaded music.",
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.subhead.copyWith(color: c.text1, fontWeight: FontWeight.w600),
+                  style: TypeScale.subhead.weight(600).copyWith(color: c.text1),
                 ),
               ),
             ],
@@ -781,7 +782,7 @@ class SettingsTile extends StatelessWidget {
   /// Marks the open section in a two-pane list (wide Settings).
   final bool selected;
 
-  /// Optional glyph shown in a small rounded square before the title.
+  /// Optional glyph shown on a tinted rounded square before the title.
   final IconData? icon;
 
   /// Horizontal padding; off when the parent already pads (Studio).
@@ -791,8 +792,8 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool danger;
 
-  /// Side of the [icon] square; groups indent their hairlines past it.
-  static const double iconBox = 30;
+  /// Side of the [icon] square.
+  static const double iconBox = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -801,8 +802,8 @@ class SettingsTile extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        color: selected ? c.text1.withValues(alpha: 0.08) : Colors.transparent,
-        constraints: const BoxConstraints(minHeight: 56),
+        color: selected ? c.surface2 : Colors.transparent,
+        constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: inset ? Space.l : 0, vertical: Space.m),
           child: Row(
@@ -811,8 +812,8 @@ class SettingsTile extends StatelessWidget {
                 Container(
                   width: SettingsTile.iconBox,
                   height: SettingsTile.iconBox,
-                  decoration: BoxDecoration(color: selected ? c.accent : (danger ? c.danger : c.text1).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                  child: Icon(icon, size: 18, color: selected ? c.onAccent : (danger ? c.danger : c.text1)),
+                  decoration: BoxDecoration(color: selected ? c.accent : (danger ? c.dangerSoft : c.accentSoft), borderRadius: BorderRadius.circular(Radii.art)),
+                  child: Icon(icon, size: 20, color: selected ? c.onAccent : (danger ? c.danger : c.accentText)),
                 ),
                 const SizedBox(width: Space.m),
               ],
@@ -848,7 +849,7 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// The new look's toggle: a 52×32 pill whose white knob springs across.
+/// The toggle: a 52×32 pill whose white knob springs across.
 class YSwitch extends StatelessWidget {
   const YSwitch({required this.value, required this.onChanged, super.key});
   final bool value;
@@ -897,8 +898,8 @@ class YSwitch extends StatelessWidget {
   }
 }
 
-/// Rounded box that holds a run of settings rows, with hairlines between
-/// them (the new look's grouped lists).
+/// A solid card that holds a run of settings rows. Space tells the rows
+/// apart, not lines.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({required this.children, super.key});
   final List<Widget> children;
@@ -906,24 +907,15 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // Hairlines start where the text does, past any leading icon square.
-    final iconned = children.any((w) => w is SettingsTile && w.icon != null && w.inset);
-    final indent = iconned ? Space.l + SettingsTile.iconBox + Space.m : Space.l;
-    final hair = MediaQuery.devicePixelRatioOf(context) >= 2 ? 0.5 : 1.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs),
       child: Material(
-        color: c.text1.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
+        color: c.surface1,
+        borderRadius: BorderRadius.circular(Radii.card),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, w) in children.indexed) ...[
-              if (i > 0) Divider(height: hair, thickness: hair, indent: indent, color: c.line),
-              w,
-            ],
-          ],
+          children: children,
         ),
       ),
     );
@@ -952,8 +944,15 @@ class SwitchTile extends StatelessWidget {
 
 /// Large-title page scaffold used by the four tab roots (spec 03 §3).
 class LargeTitlePage extends StatefulWidget {
-  const LargeTitlePage({required this.title, required this.slivers, this.actions = const [], this.onRefresh, this.controller, this.background, super.key});
+  const LargeTitlePage({required this.title, this.wordmark = false, this.live = false, required this.slivers, this.actions = const [], this.onRefresh, this.controller, this.background, super.key});
   final String title;
+
+  /// Puts the app's name above the title. It makes way for the title once
+  /// the page scrolls.
+  final bool wordmark;
+
+  /// The dot of the name breathes, while music plays.
+  final bool live;
 
   /// Painted behind the page and scrolled away with it (the art glow).
   final Widget? background;
@@ -985,10 +984,11 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
     final g = Layout.gutter(w);
-    final big = w >= Layout.expandedMin;
-    final expanded = big ? 132.0 : 108.0;
     final canPop = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
-    final bigTitle = big ? TypeScale.display.copyWith(fontSize: 50, height: 1.05, letterSpacing: -1.2, fontWeight: FontWeight.w800) : TypeScale.largeTitle;
+    final big = w >= Layout.expandedMin;
+    final mark = widget.wordmark && !canPop;
+    final expanded = big ? 132.0 : (mark ? 120.0 : 108.0);
+    final bigTitle = big ? TypeScale.display : TypeScale.largeTitle;
     final scroll = CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       controller: _controller,
@@ -1019,6 +1019,16 @@ class _LargeTitlePageState extends State<LargeTitlePage> {
                   // once collapsed so content scrolls under it, with a
                   // hairline to mark the edge.
                   Positioned.fill(child: _FrostBar(amount: 1 - t)),
+                  if (mark)
+                    Positioned(
+                      left: g,
+                      top: top,
+                      height: kToolbarHeight,
+                      child: Opacity(
+                        opacity: ((t - 0.5) * 2).clamp(0.0, 1.0),
+                        child: Center(child: YfWordmark(YfBrand.yfmp.name, live: widget.live)),
+                      ),
+                    ),
                   Positioned(
                     left: canPop ? g + 40 * (1 - t) : g,
                     right: g + 56.0 * actions.length * (1 - t),
@@ -1188,7 +1198,7 @@ class _BackToTopState extends State<BackToTop> {
                           const SizedBox(width: Space.s),
                           Text(
                             'Back to top',
-                            style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                            style: TypeScale.callout.weight(650).copyWith(color: c.text1),
                           ),
                         ],
                       ),

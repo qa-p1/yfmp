@@ -213,6 +213,8 @@ class HomePage extends ConsumerWidget {
     return LargeTitlePage(
       background: const ArtGlow(),
       title: 'Listen now',
+      wordmark: !wide,
+      live: ref.watch(playbackProvider.select((v) => v.value?.playing ?? false)),
       onRefresh: refresh,
       actions: [
         if (sync?.enabled ?? false)
@@ -261,7 +263,7 @@ class HomePage extends ConsumerWidget {
                 width: 30,
                 child: Text(
                   '${i + 1}',
-                  style: TypeScale.headline.copyWith(color: c.text2, fontWeight: FontWeight.w600),
+                  style: TypeScale.headline.weight(600).copyWith(color: c.text2),
                 ),
               ),
               Expanded(
@@ -332,7 +334,7 @@ class _HeroState extends ConsumerState<_Hero> {
       if (pick != null)
         HeroEntry(
           id: 'pick:${pick.item.id}',
-          kick: picks.length > 1 ? "Today's pick · ${i + 1} of ${picks.length}" : "Today's pick",
+          kick: picks.length > 1 ? "Today's pick, ${i + 1} of ${picks.length}" : "Today's pick",
           title: pick.item.title,
           why: pick.why,
           art: (size) => ArtworkImage(url: pick.item.artworkUrl, size: size, radius: 0),
@@ -448,7 +450,7 @@ class _Continue extends ConsumerWidget {
         items.add(
           JumpTile(
             title: t.albumTitle ?? t.title,
-            subtitle: 'Album · ${t.artistLine}',
+            subtitle: 'Album, ${t.artistLine}',
             art: t.artworkUrl,
             onTap: () => context.openAlbum(t.albumId!),
             onMenu: itemMenu(context, ref, album),
@@ -541,7 +543,7 @@ class MoodTile extends StatelessWidget {
       width: width,
       child: Material(
         color: fill,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Radii.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.openMood(mood),
@@ -564,7 +566,7 @@ class MoodTile extends StatelessWidget {
                   mood.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.headline.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15),
+                  style: TypeScale.headline.weight(700).copyWith(color: Colors.white, height: 1.15),
                 ),
               ),
             ],

@@ -54,7 +54,7 @@ class SheetRow extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.body.copyWith(color: fg, fontWeight: FontWeight.w600),
+                  style: TypeScale.body.weight(600).copyWith(color: fg),
                 ),
               ),
               ?trailing,
@@ -118,7 +118,7 @@ class YDialog extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800, height: 1.2),
+                      style: TypeScale.title2.copyWith(color: c.text1, height: 1.2),
                     ),
                     if (message != null) ...[
                       const SizedBox(height: Space.s),
@@ -171,7 +171,7 @@ Future<T?> pickOne<T>(BuildContext context, {required String title, required T v
           padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.m),
           child: Text(
             title,
-            style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+            style: TypeScale.title2.copyWith(color: c.text1),
           ),
         ),
         Flexible(
@@ -218,14 +218,14 @@ class ChoiceRow extends StatelessWidget {
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TypeScale.body.copyWith(color: c.text1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+                    style: TypeScale.body.weight(selected ? 650 : 480).copyWith(color: c.text1),
                   ),
                 ),
                 AnimatedScale(
                   scale: selected ? 1 : 0,
                   duration: const Duration(milliseconds: 360),
                   curve: selected ? YCurves.spring : Curves.easeIn,
-                  child: Icon(YIcons.check, size: 20, color: c.accent),
+                  child: Icon(YIcons.check, size: 20, color: c.accentText),
                 ),
               ],
             ),

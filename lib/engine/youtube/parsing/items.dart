@@ -61,12 +61,12 @@ class RawItem {
 
   AlbumRef toAlbumRef() => AlbumRef(id: 'yt:$id', title: title, artists: artists, year: year, kind: AlbumKind.parse(subtitleTexts.isEmpty ? null : subtitleTexts.first), artworkUrl: thumbnail);
 
-  ArtistSummary toArtist() => ArtistSummary(id: 'yt:$id', name: title, thumbnailUrl: thumbnail, subtitle: subtitleTexts.where((t) => t.toLowerCase() != 'artist').join(' · ').ifEmpty());
+  ArtistSummary toArtist() => ArtistSummary(id: 'yt:$id', name: title, thumbnailUrl: thumbnail, subtitle: subtitleTexts.where((t) => t.toLowerCase() != 'artist').join(', ').ifEmpty());
 
   PlaylistRef toPlaylistRef() {
     var pid = id;
     if (pid.startsWith('VL')) pid = pid.substring(2);
-    return PlaylistRef(id: 'ytpl:$pid', title: title, subtitle: subtitleTexts.join(' · ').ifEmpty(), artworkUrl: thumbnail);
+    return PlaylistRef(id: 'ytpl:$pid', title: title, subtitle: subtitleTexts.join(', ').ifEmpty(), artworkUrl: thumbnail);
   }
 
   MediaItem? toMediaItem() => switch (kind) {

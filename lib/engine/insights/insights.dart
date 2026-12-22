@@ -142,6 +142,9 @@ class _Crunched {
 // Top level so the isolate closure can't capture the service's `this`.
 Future<_Crunched> _crunchInIsolate(List<_H> rows, int since, int? prevSince, int now, int tz) => Isolate.run(() => _crunch(rows, since, prevSince, now, tz));
 
+/// Whole minutes, rounded down like the total, but never 0 for a day or hour that had music.
+int _minutes(int ms) => ms <= 0 ? 0 : (ms ~/ 60000).clamp(1, 1 << 31);
+
 _Crunched _crunch(List<_H> rows, int since, int? prevSince, int now, int tz) {
   const day = 86400000;
   int dayOf(int ms) => (ms + tz) ~/ day;
@@ -150,7 +153,9 @@ _Crunched _crunch(List<_H> rows, int since, int? prevSince, int now, int tz) {
   final plays = <String, int>{};
   final ms = <String, int>{};
   final perDay = <int, int>{};
-  final clock = List.generate(7, (_) => List.filled(24, 0));
+  // Summed in milliseconds and turned into minutes once at the end: rounding
+  // every play down first lost up to a minute per song.
+  final clockMs = List.generate(7, (_) => List.filled(24, 0));
   final firstHeard = <String, int>{};
   final activeDays = <int>{};
   for (final (id, at, played, counted) in rows) {
@@ -162,7 +167,7 @@ _Crunched _crunch(List<_H> rows, int since, int? prevSince, int now, int tz) {
       if (counted) plays[id] = (plays[id] ?? 0) + 1;
       perDay[dayOf(at)] = (perDay[dayOf(at)] ?? 0) + played;
       final local = DateTime.fromMillisecondsSinceEpoch(at + tz, isUtc: true);
-      clock[local.weekday - 1][local.hour] += played ~/ 60000;
+      clockMs[local.weekday - 1][local.hour] += played;
     } else if (prevSince != null && at >= prevSince) {
       prev = prev! + played;
     }
@@ -180,8 +185,10 @@ _Crunched _crunch(List<_H> rows, int since, int? prevSince, int now, int tz) {
     streak,
     [for (final e in ranked.take(50)) (e.key, e.value, ms[e.key] ?? 0)],
     [for (final e in ranked) (e.key, e.value)],
-    [for (var d = start; d <= dayOf(now); d++) (d * day - tz, (perDay[d] ?? 0) ~/ 60000)],
-    clock,
+    [for (var d = start; d <= dayOf(now); d++) (d * day - tz, _minutes(perDay[d] ?? 0))],
+    [
+      for (final hours in clockMs) [for (final v in hours) _minutes(v)],
+    ],
     [
       for (final e in firstHeard.entries)
         if (e.value >= since && since > 0) e.key,

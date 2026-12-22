@@ -94,7 +94,7 @@ Widget _menuHeader(BuildContext context, String? art, String title, String? subt
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+              style: TypeScale.headline.weight(650).copyWith(color: c.text1),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: Space.xxs),
@@ -303,7 +303,7 @@ Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> 
     context,
     header: Text(
       'Add to playlist',
-      style: TypeScale.title2.copyWith(color: context.colors.text1, fontWeight: FontWeight.w800),
+      style: TypeScale.title2.copyWith(color: context.colors.text1),
     ),
     actions: [
       MenuAction('New playlist', YIcons.add, () async {

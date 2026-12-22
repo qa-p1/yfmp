@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart' show YfWordmark;
 
 import '../../app/providers.dart';
 import '../../core/design/icons.dart';
@@ -40,8 +41,13 @@ class _ServiceOnboarding implements OnboardingActions {
     for (final a in picks) {
       await s.library.setArtistFollowed(a, true);
     }
-    // The rebuild outlives the screen; this provider's ref lives on.
-    if (picks.isNotEmpty) unawaited(s.mixes.rebuild().then((_) => ref.invalidate(mixesProvider)));
+    // The rebuilds outlive the screen; this provider's ref lives on. Home was
+    // loaded before anything was picked, so it starts over from the picks.
+    if (picks.isNotEmpty) {
+      unawaited(s.mixes.rebuild().then((_) => ref.invalidate(mixesProvider)));
+      unawaited(ref.read(homeProvider.notifier).refresh(silent: true));
+      ref.invalidate(personalHomeProvider);
+    }
     await s.db.kvSet('onboarded', '1');
   }
 }
@@ -141,7 +147,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       backgroundColor: c.bg,
       body: Stack(
         children: [
-          Positioned(left: 0, right: 0, top: 0, child: ArtGlow(colors: [c.accent, Color.lerp(c.accent, const Color(0xFF6C4BFF), 0.7)!])),
+          Positioned(left: 0, right: 0, top: 0, child: const ArtGlow()),
           SafeArea(
             bottom: false,
             child: Center(
@@ -155,7 +161,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         padding: EdgeInsets.fromLTRB(g, Space.s, g - Space.s, 0),
                         child: Row(
                           children: [
-                            Icon(YIcons.waveform, size: 22, color: c.text1),
+                            const YfWordmark('yfmp'),
                             const Spacer(),
                             YButton(
                               key: const ValueKey('onboarding-skip'),
@@ -258,7 +264,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             left: g,
             right: g,
             bottom: bottomInset + Space.l,
-            child: _ContinueBar(count: _picked.length, saving: _saving, onContinue: () => _finish(skip: false)),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 760 - g * 2),
+                child: _ContinueBar(count: _picked.length, saving: _saving, onContinue: () => _finish(skip: false)),
+              ),
+            ),
           ),
         ],
       ),
@@ -291,20 +302,20 @@ class _SearchField extends StatelessWidget {
               )
             : null,
         filled: true,
-        fillColor: c.text1.withValues(alpha: 0.08),
+        fillColor: c.isDark ? c.surface2 : c.surface1,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(borderRadius: r, borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: r, borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: r,
-          borderSide: BorderSide(color: c.text1.withValues(alpha: 0.4)),
+          borderSide: BorderSide(color: c.accent, width: 2),
         ),
       ),
     );
   }
 }
 
-/// A round artist photo that, when picked, gains a white ring and a check
+/// A round artist photo that, when picked, gains an accent ring and a check
 /// badge that pops in with a little overshoot.
 class _ArtistChoice extends StatelessWidget {
   const _ArtistChoice({required this.artist, required this.picked, required this.onTap});
@@ -343,7 +354,7 @@ class _ArtistChoice extends StatelessWidget {
                             curve: YCurves.glide,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              border: Border.all(color: picked ? c.text1 : c.text1.withValues(alpha: 0), width: 3),
+                              border: Border.all(color: picked ? c.accent : c.accent.withValues(alpha: 0), width: 3),
                             ),
                           ),
                         ),
@@ -358,11 +369,11 @@ class _ArtistChoice extends StatelessWidget {
                               width: 30,
                               height: 30,
                               decoration: BoxDecoration(
-                                color: c.text1,
+                                color: c.accent,
                                 shape: BoxShape.circle,
                                 border: Border.all(color: c.bg, width: 3),
                               ),
-                              child: Icon(YIcons.check, size: 15, color: c.bg),
+                              child: Icon(YIcons.check, size: 15, color: c.onAccent),
                             ),
                           ),
                         ),
@@ -375,7 +386,7 @@ class _ArtistChoice extends StatelessWidget {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: TypeScale.callout.copyWith(color: picked ? c.text1 : c.text2, fontWeight: FontWeight.w700),
+                    style: TypeScale.callout.weight(650).copyWith(color: picked ? c.text1 : c.text2),
                   ),
                 ],
               );
@@ -387,7 +398,7 @@ class _ArtistChoice extends StatelessWidget {
   }
 }
 
-/// White pill that slides up once something is picked. With nothing
+/// The accent button that slides up once something is picked. With nothing
 /// picked, the Skip at the top is the way on.
 class _ContinueBar extends StatelessWidget {
   const _ContinueBar({required this.count, required this.saving, required this.onContinue});
@@ -412,18 +423,18 @@ class _ContinueBar extends StatelessWidget {
           child: SizedBox(
             height: 56,
             child: Material(
-              color: c.text1,
-              shape: const StadiumBorder(),
+              color: c.accent,
+              borderRadius: BorderRadius.circular(Radii.control),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: saving ? null : onContinue,
                 child: Center(
                   child: saving
-                      ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: c.bg))
+                      ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent))
                       : (shown
                             ? Text(
                                 'Continue with $count',
-                                style: TypeScale.headline.copyWith(color: c.bg, fontWeight: FontWeight.w800),
+                                style: TypeScale.headline.copyWith(color: c.onAccent),
                               )
                             : null),
                 ),

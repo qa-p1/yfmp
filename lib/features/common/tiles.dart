@@ -130,7 +130,7 @@ class QuickTile extends ConsumerWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TypeScale.subhead.copyWith(color: c.text1, fontWeight: FontWeight.w600),
+                  style: TypeScale.subhead.weight(600).copyWith(color: c.text1),
                 ),
               ),
               const SizedBox(width: Space.s),
@@ -306,7 +306,7 @@ class HeroCard extends ConsumerWidget {
           meta,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: (wide ? TypeScale.headline.copyWith(fontWeight: FontWeight.w400) : TypeScale.callout).copyWith(color: c.text2),
+          style: (wide ? TypeScale.headline.weight(430) : TypeScale.callout).copyWith(color: c.text2),
         ),
         SizedBox(height: wide ? Space.xxl : Space.l),
         buttons,
@@ -457,7 +457,7 @@ class CollectionHeader extends ConsumerWidget {
       children: [
         Text(
           eyebrow,
-          style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+          style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
         ),
         const SizedBox(height: Space.xs),
         Text(
@@ -465,7 +465,7 @@ class CollectionHeader extends ConsumerWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: textAlign,
-          style: (wide && w >= 600 ? TypeScale.display : TypeScale.title1).copyWith(color: c.text1, fontWeight: FontWeight.w800, height: 1.1),
+          style: (wide && w >= 600 ? TypeScale.display : TypeScale.title1).copyWith(color: c.text1, height: 1.08),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: Space.xs),
@@ -475,7 +475,7 @@ class CollectionHeader extends ConsumerWidget {
               subtitle!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.headline.copyWith(color: onSubtitle == null ? c.text2 : t.accent, fontWeight: FontWeight.w700),
+              style: TypeScale.headline.weight(650).copyWith(color: onSubtitle == null ? c.text2 : t.accent),
             ),
           ),
         ],
@@ -505,7 +505,9 @@ class CollectionHeader extends ConsumerWidget {
       children: [
         // The cover's own colours glow behind it (an image, not a gradient:
         // Impeller bands alpha fades).
-        Positioned(left: 0, right: 0, top: 0, child: ArtGlow(height: 520, colors: glow)),
+        // As tall as the header, so it has faded out where the header ends: a
+        // taller one was cut off in a hard line on wide windows.
+        Positioned.fill(child: ArtGlow(height: null, colors: glow)),
         // Full width: a Stack gives its child loose constraints, and without
         // this the column shrank to its widest child and sat left of centre.
         SizedBox(
@@ -676,7 +678,7 @@ class _ProgressBarState extends State<ProgressBar> {
                             top: -20,
                             child: Text(
                               formatClock(_at(f)),
-                              style: TypeScale.time.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                              style: TypeScale.time.weight(650).copyWith(color: c.text1),
                             ),
                           ),
                       ],

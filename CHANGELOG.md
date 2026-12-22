@@ -3,6 +3,19 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.5.0 - 2026-12-22
+
+- **A new look**: yfmp now shares its design with the other yf apps: the yfmp. wordmark, the Bricolage typeface, orange buttons, rounder cards and calmer colours in both light and dark. The player and lyrics keep their layout.
+- **See the song move**: The mini player fills with a wave in the cover's colour as the song plays.
+- **Orange by default**: Marigold is the standard accent; crimson and the others are still in Settings, Appearance.
+- **Home knows your artists right away**: Picking artists on first run now reloads Home at once instead of showing random songs for up to half an hour.
+- **Settings change every time**: Changing the same setting twice in a row, like light and then back to dark, now takes effect both times.
+- **Right numbers in Insights**: Listening time by day and hour no longer loses up to a minute per song, and the busiest day is never one with 0 minutes.
+- **No empty albums**: When YouTube sends an empty page, yfmp asks again and then says what happened, instead of opening an album with 0 songs and remembering it for hours.
+- **Artist photos look right**: Photos no longer have a line across them, aren't washed out in light mode, and show the face in wide windows.
+- **Readable queue**: Artist names and icons in the queue are readable on bright covers.
+- **Lists line up**: Songs in playlists, history and search start at the same edge as their headings.
+
 ## 0.4.0 - 2026-12-19
 
 First stable release. Everything from the 0.3 betas, plus a full bug hunt:

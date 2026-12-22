@@ -225,7 +225,7 @@ void showShortcutHelp(BuildContext context) {
                       padding: EdgeInsets.only(top: gi == 0 ? 0 : Space.l, bottom: Space.xs),
                       child: Text(
                         g.key,
-                        style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                        style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
                       ),
                     ),
                     for (final sc in g.value)
@@ -237,7 +237,7 @@ void showShortcutHelp(BuildContext context) {
                               width: 130,
                               child: Text(
                                 mac ? sc.keys.replaceAll('Ctrl', '⌘') : sc.keys,
-                                style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                                style: TypeScale.callout.weight(650).copyWith(color: c.text1),
                               ),
                             ),
                             Expanded(
@@ -353,8 +353,8 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
         if (!mounted || gen != _gen) return;
         setState(() {
           _online = [
-            for (final t in r.songs.take(5)) _Cmd(t.title, YIcons.note, () => s.player.startRadio(t), subtitle: 'Song · ${t.artistLine}', art: t.artworkUrl, track: t),
-            for (final a in r.albums.take(3)) _Cmd(a.title, YIcons.notes, () => context.openAlbum(a.id), subtitle: '${a.kind.label} · ${a.artistLine}', art: a.artworkUrl),
+            for (final t in r.songs.take(5)) _Cmd(t.title, YIcons.note, () => s.player.startRadio(t), subtitle: 'Song, ${t.artistLine}', art: t.artworkUrl, track: t),
+            for (final a in r.albums.take(3)) _Cmd(a.title, YIcons.notes, () => context.openAlbum(a.id), subtitle: '${a.kind.label}, ${a.artistLine}', art: a.artworkUrl),
             for (final a in r.artists.take(3)) _Cmd(a.name, YIcons.artist, () => context.openArtist(a.id), subtitle: 'Artist', art: a.thumbnailUrl),
           ];
         });
@@ -380,7 +380,7 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
             t,
             context: const QueueContext(type: 'search', id: 'palette', title: 'Search'),
           ),
-          subtitle: 'In your library · ${t.artistLine}',
+          subtitle: 'In your library, ${t.artistLine}',
           art: t.artworkUrl,
           track: t,
           boost: 150,
@@ -445,7 +445,7 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
                             cursorColor: c.accentText,
                             decoration: InputDecoration(
                               hintText: 'Songs, playlists or commands',
-                              hintStyle: TypeScale.headline.copyWith(color: c.text3, fontWeight: FontWeight.w400),
+                              hintStyle: TypeScale.headline.weight(430).copyWith(color: c.text3),
                               filled: false,
                               border: InputBorder.none,
                               enabledBorder: InputBorder.none,
@@ -579,7 +579,7 @@ class _KeyHint extends StatelessWidget {
           decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(5)),
           child: Text(
             keys,
-            style: TypeScale.micro.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+            style: TypeScale.micro.weight(650).copyWith(color: c.text2),
           ),
         ),
         const SizedBox(width: Space.xs + 2),

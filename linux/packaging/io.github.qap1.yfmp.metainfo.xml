@@ -3,7 +3,7 @@
   <id>io.github.qap1.yfmp</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>YFMP</name>
+  <name>yfmp</name>
   <summary>Your music, everywhere you are</summary>
   <description>
     <p>A calm music player for YouTube Music and your own files, with synced lyrics,

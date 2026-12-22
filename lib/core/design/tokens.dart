@@ -1,5 +1,8 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
+import 'package:yf_kit/yf_kit.dart' show YfRadii, YfType;
+
+export 'package:yf_kit/yf_kit.dart' show YfTypeWeight;
 
 /// Spacing scale (spec 02 §4), 4-pt grid.
 abstract final class Space {
@@ -15,17 +18,20 @@ abstract final class Space {
   static const double x5 = 56;
 }
 
-/// Corner radii (spec 02 §4).
+/// Corner radii: the kit's, plus three sizes for covers.
 abstract final class Radii {
-  static const double artSmall = 6;
-  static const double art = 10;
-  static const double artLarge = 14;
-  static const double card = 14;
-  static const double sheet = 22;
+  static const double artSmall = 10;
+  static const double art = 14;
+  static const double artLarge = 20;
+  static const double card = YfRadii.card;
+  static const double sheet = YfRadii.picture;
 
   /// Bottom sheets and dialogs that rise over the page.
-  static const double modal = 28;
-  static const double control = 12;
+  static const double modal = YfRadii.sheet;
+
+  /// Buttons, fields, list rows.
+  static const double control = YfRadii.quiet;
+  static const double chip = YfRadii.chip;
   static const double pill = 999;
 }
 
@@ -80,31 +86,26 @@ abstract final class Motion {
   static const Curve exitCurve = Cubic(0.3, 0, 1, 1);
 }
 
-TextStyle _type(double size, double height, int weight, {double tracking = 0, bool tabular = false}) => TextStyle(
-  fontFamily: 'Manrope',
-  fontSize: size,
-  height: height / size,
-  fontWeight: FontWeight.values[(weight ~/ 100) - 1],
-  fontVariations: [FontVariation.weight(weight.toDouble())],
-  letterSpacing: size * tracking,
-  fontFeatures: tabular ? const [FontFeature.tabularFigures()] : null,
-  leadingDistribution: TextLeadingDistribution.even,
-);
+TextStyle _type(double size, double height, double weight, {double width = 100, double tracking = 0, bool tabular = false}) =>
+    YfType.make(size, weight, width: width, height: height / size, tracking: size * tracking, tabular: tabular).copyWith(leadingDistribution: TextLeadingDistribution.even);
 
-/// Type scale (spec 02 §3). Colours are applied by the theme / widgets.
+/// Type scale: the family's font, narrow and heavy at display sizes, wide
+/// and light at reading sizes. Colours are applied by the theme / widgets;
+/// change a weight with `.weight(700)`, never `copyWith(fontWeight:)`, which
+/// the font ignores.
 abstract final class TypeScale {
-  static final TextStyle display = _type(40, 44, 800, tracking: -0.015);
-  static final TextStyle largeTitle = _type(34, 40, 800, tracking: -0.02);
-  static final TextStyle title1 = _type(24, 30, 700, tracking: -0.008);
-  static final TextStyle title2 = _type(20, 26, 700, tracking: -0.005);
-  static final TextStyle headline = _type(17, 22, 600, tracking: -0.003);
-  static final TextStyle body = _type(15, 22, 400);
-  static final TextStyle bodyStrong = _type(15, 22, 600);
-  static final TextStyle callout = _type(14, 20, 500);
-  static final TextStyle subhead = _type(13, 18, 500);
-  static final TextStyle footnote = _type(12, 16, 500, tracking: 0.002);
+  static final TextStyle display = _type(44, 46, 760, width: 78, tracking: -0.027);
+  static final TextStyle largeTitle = _type(36, 40, 760, width: 79, tracking: -0.025);
+  static final TextStyle title1 = _type(26, 29, 710, width: 82, tracking: -0.02);
+  static final TextStyle title2 = _type(22, 26, 690, width: 84, tracking: -0.018);
+  static final TextStyle headline = _type(18, 22, 650, width: 90, tracking: -0.01);
+  static final TextStyle body = _type(15, 22, 430);
+  static final TextStyle bodyStrong = _type(15, 21, 600);
+  static final TextStyle callout = _type(14, 20, 520);
+  static final TextStyle subhead = _type(13, 18, 460, tracking: 0.004);
+  static final TextStyle footnote = _type(12, 16, 520, tracking: 0.006);
   static final TextStyle micro = _type(11, 14, 600, tracking: 0.01);
-  static final TextStyle lyricPhone = _type(28, 36, 700, tracking: -0.01);
-  static final TextStyle lyricDesktop = _type(34, 44, 700, tracking: -0.01);
-  static final TextStyle time = _type(12, 16, 500, tabular: true);
+  static final TextStyle lyricPhone = _type(28, 36, 720, width: 88, tracking: -0.012);
+  static final TextStyle lyricDesktop = _type(34, 44, 720, width: 88, tracking: -0.012);
+  static final TextStyle time = _type(12, 16, 520, tabular: true);
 }

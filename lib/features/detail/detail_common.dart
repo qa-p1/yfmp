@@ -149,7 +149,7 @@ class DetailBar extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+                      style: TypeScale.headline.weight(700).copyWith(color: c.text1),
                     ),
                   ),
                 ),
@@ -543,7 +543,7 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
               padding: const EdgeInsets.fromLTRB(Space.s, Space.l, 0, Space.xs),
               child: Text(
                 'Disc ${tracks[i].discNo ?? 1}',
-                style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
               ),
             )
           : null;
@@ -624,7 +624,7 @@ class DetailLoading extends StatelessWidget {
 
 String collectionStats(List<Track> tracks, {int? year, String? kind}) {
   final ms = tracks.fold<int>(0, (a, t) => a + (t.durationMs ?? 0));
-  return [?kind, if (year != null) '$year', plural(tracks.length, 'song'), if (ms > 0) formatLength(Duration(milliseconds: ms))].join(' · ');
+  return [?kind, if (year != null) '$year', plural(tracks.length, 'song'), if (ms > 0) formatLength(Duration(milliseconds: ms))].join(', ');
 }
 
 /// Calls [f], swallowing errors into a toast.

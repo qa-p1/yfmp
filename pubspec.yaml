@@ -1,13 +1,17 @@
 name: yfmp
 description: "YFMP: Your Fav Music Player. A free, fast music player for every platform."
 publish_to: 'none'
-version: 0.4.0+8
+version: 0.5.0+9
 
 environment:
   sdk: ^3.14.2
   flutter: ">=3.50.2"
 
 dependencies:
+  # The YF apps' shared look: colours, font, icons, components. Edit it in
+  # yfdm and copy it here (tool/kit.dart), never in place.
+  yf_kit:
+    path: packages/yf_kit
   app_links: ^7.2.2
   audio_metadata_reader: ^1.8.1
   audio_service: ^0.18.19
@@ -65,21 +69,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
-  fonts:
-    - family: Manrope
-      fonts:
-        - asset: assets/fonts/ManropeVariable.ttf
-    # Phosphor Icons (MIT), bundled directly: phosphor_flutter 2.1.0 extends
-    # IconData, which is final since Flutter 3.50 (see docs/decisions.md).
-    - family: PhosphorRegular
-      fonts:
-        - asset: assets/fonts/Phosphor-Regular.ttf
-    - family: PhosphorFill
-      fonts:
-        - asset: assets/fonts/Phosphor-Fill.ttf
-    - family: PhosphorBold
-      fonts:
-        - asset: assets/fonts/Phosphor-Bold.ttf
   assets:
     - assets/icon/
     - assets/licenses/

@@ -118,7 +118,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       'l' => 1.2,
       _ => 1.0,
     };
-    final style = base.copyWith(fontSize: base.fontSize! * scale * 1.07, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.2);
+    final style = base.copyWith(fontSize: base.fontSize! * scale * 1.07, letterSpacing: -0.6, height: 1.2);
 
     return lyrics.when(
       loading: () => const Padding(padding: EdgeInsets.all(Space.xl), child: SkeletonRows(count: 6)),
@@ -140,7 +140,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                       const SizedBox(height: Space.m),
                       SelectableText(
                         l.plain ?? '',
-                        style: style.copyWith(color: t.text1.withValues(alpha: 0.88), fontSize: style.fontSize! * 0.75, fontWeight: FontWeight.w700),
+                        style: style.copyWith(color: t.text1.withValues(alpha: 0.88), fontSize: style.fontSize! * 0.75),
                       ),
                     ],
                   ),
@@ -541,7 +541,7 @@ class _LyricsEditorState extends ConsumerState<LyricsEditor> {
       appBar: AppBar(
         title: Text(
           'Edit lyrics',
-          style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w800),
+          style: TypeScale.headline.weight(700).copyWith(color: c.text1),
         ),
         actions: [
           if (widget.initial?.userEdited ?? false)
@@ -628,7 +628,7 @@ class _LyricsEditorState extends ConsumerState<LyricsEditor> {
                                   padding: const EdgeInsets.symmetric(vertical: Space.s),
                                   child: Text(
                                     _lines[i],
-                                    style: TypeScale.body.copyWith(color: c.text1, fontWeight: i == _next ? FontWeight.w700 : FontWeight.w400),
+                                    style: TypeScale.body.weight(i == _next ? 650 : 430).copyWith(color: c.text1),
                                   ),
                                 ),
                               ),

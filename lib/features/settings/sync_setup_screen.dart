@@ -127,7 +127,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
   String _authMessage(AuthException e) {
     final m = e.message.toLowerCase();
     if (m.contains('invalid login') || m.contains('invalid credentials')) return 'That email and password didn’t match.';
-    if (m.contains('already registered') || m.contains('already exists')) return 'There’s already a login on this project. Use “I already use YFMP sync” to sign in.';
+    if (m.contains('already registered') || m.contains('already exists')) return 'There’s already a login on this project. Use “I already use yfmp sync” to sign in.';
     if (m.contains('signups not allowed') || m.contains('signup is disabled')) return 'New logins are turned off on this project. Sign in with the login you made.';
     if (m.contains('password')) return 'Use a password with at least 10 characters.';
     return e.message;
@@ -244,7 +244,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           ),
           title: Text(
             'Sync',
-            style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+            style: TypeScale.headline.weight(650).copyWith(color: c.text1),
           ),
         ),
         body: Stack(
@@ -271,7 +271,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
                       children: [
                         Text(
                           title,
-                          style: TypeScale.largeTitle.copyWith(color: c.text1, fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.1),
+                          style: TypeScale.largeTitle.copyWith(color: c.text1, letterSpacing: -0.8, height: 1.1),
                         ),
                         const SizedBox(height: Space.l),
                         ...body,
@@ -345,9 +345,9 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Keep everything in sync',
           [
             _p('Sync keeps your library, playlists, likes, history and settings the same on all your devices, and lets them control each other.'),
-            _p('It uses your own free Supabase project, so your data stays yours. No YFMP account, no servers of ours.'),
+            _p('It uses your own free Supabase project, so your data stays yours. No yfmp account, no servers of ours.'),
             _what(
-              'Supabase is a hosted database with a free plan. YFMP stores your library in your project and nowhere else. A free project pauses after a week without use; YFMP keeps it awake while you listen, and you can restore it with your data intact.',
+              'Supabase is a hosted database with a free plan. yfmp stores your library in your project and nowhere else. A free project pauses after a week without use; yfmp keeps it awake while you listen, and you can restore it with your data intact.',
             ),
             _primary('Continue', () => _go(_Step.choose)),
           ],
@@ -355,13 +355,13 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       case _Step.choose:
         return (
           'Is this your first device?',
-          [_primary('Set up sync for the first time', () => _go(_Step.createProject)), _secondary('I already use YFMP sync', () => _go(_Step.pair), icon: YIcons.qr)],
+          [_primary('Set up sync for the first time', () => _go(_Step.createProject)), _secondary('I already use yfmp sync', () => _go(_Step.pair), icon: YIcons.qr)],
         );
       case _Step.createProject:
         return (
           'Create a Supabase project',
           [
-            _p('Sign up at Supabase (free) and create a project. Any name and a region near you is fine. Save the database password somewhere; YFMP won’t need it.'),
+            _p('Sign up at Supabase (free) and create a project. Any name and a region near you is fine. Save the database password somewhere; yfmp won’t need it.'),
             _what('New projects take a minute or two to start. You can continue while it starts.'),
             _secondary('Open Supabase', () => launchUrl(Uri.parse('https://supabase.com/dashboard/new'), mode: LaunchMode.externalApplication), icon: YIcons.share),
             _primary('I’ve made one', () => _go(_Step.token)),
@@ -376,7 +376,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Create an access token',
           [
             _p('In Supabase, open Account › Access Tokens and generate a token. Paste it here.'),
-            _what('YFMP uses the token once to create its tables and login settings in your project, then forgets it. It is never saved on this device.'),
+            _what('yfmp uses the token once to create its tables and login settings in your project, then forgets it. It is never saved on this device.'),
             _secondary('Open token page', () => launchUrl(Uri.parse('https://supabase.com/dashboard/account/tokens'), mode: LaunchMode.externalApplication), icon: YIcons.share),
             const SizedBox(height: Space.l),
             TextField(
@@ -470,7 +470,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
         return (
           'Set up by hand',
           [
-            _p('1. In your project’s SQL editor, run the YFMP setup SQL.'),
+            _p('1. In your project’s SQL editor, run the yfmp setup SQL.'),
             _secondary('Copy setup SQL', () async {
               final sql = await loadAssetText('supabase/migrations/0001_init.sql');
               await Clipboard.setData(ClipboardData(text: sql));
@@ -536,7 +536,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
         );
       case _Step.login:
         return (
-          _newAccount ? 'Create your YFMP login' : 'Sign in',
+          _newAccount ? 'Create your yfmp login' : 'Sign in',
           [
             if (!_newAccount) _p('Project: ${Uri.tryParse(_url ?? '')?.host ?? _url}'),
             if (_newAccount) _p('Use any email you own. Nothing is sent to it; it’s just your login for this project.'),
@@ -585,7 +585,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       case _Step.done:
         return (
           'Sync is on',
-          [_p('Your library is syncing now. Add your other devices: open YFMP there and scan this code, or paste the text code.'), const PairCodeCard(), _primary('Done', () => context.pop())],
+          [_p('Your library is syncing now. Add your other devices: open yfmp there and scan this code, or paste the text code.'), const PairCodeCard(), _primary('Done', () => context.pop())],
         );
     }
   }
@@ -713,7 +713,7 @@ class _DisclosureState extends State<_Disclosure> {
                 children: [
                   Text(
                     widget.title,
-                    style: TypeScale.callout.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
+                    style: TypeScale.callout.weight(600).copyWith(color: c.accentText),
                   ),
                   const SizedBox(width: Space.xs),
                   AnimatedRotation(
