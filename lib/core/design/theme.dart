@@ -37,7 +37,7 @@ ThemeData buildTheme(YColors c) {
     labelLarge: TypeScale.callout,
     labelMedium: TypeScale.subhead,
     labelSmall: TypeScale.micro,
-  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Inter');
+  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Manrope');
 
   final scheme = ColorScheme(
     brightness: c.brightness,
@@ -67,10 +67,16 @@ ThemeData buildTheme(YColors c) {
     colorScheme: scheme,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    fontFamily: 'Inter',
+    fontFamily: 'Manrope',
     textTheme: text,
     extensions: [YColorsExt(c)],
-    splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
+    // A press is a soft tint that fades fast, like an iOS list row. A
+    // ripple or sparkle stays lit while the next page slides in.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: c.text1.withValues(alpha: c.isDark ? 0.07 : 0.06),
+    hoverColor: c.text1.withValues(alpha: 0.04),
+    focusColor: c.text1.withValues(alpha: 0.08),
     visualDensity: VisualDensity.standard,
     // Selected tab: a soft accent pill with an accent icon. A solid accent
     // pill under an accent icon made the selected icon invisible.
@@ -139,13 +145,13 @@ ThemeData buildTheme(YColors c) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.surface2,
+      fillColor: c.text1.withValues(alpha: 0.08),
       hintStyle: TypeScale.body.copyWith(color: c.text2),
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-        borderSide: BorderSide(color: c.accentText, width: 2),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: c.text1.withValues(alpha: 0.35), width: 1.5),
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -153,21 +159,38 @@ ThemeData buildTheme(YColors c) {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : c.surface3),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    sliderTheme: SliderThemeData(activeTrackColor: c.accentText, inactiveTrackColor: c.surface3, thumbColor: c.accentText, overlayColor: c.accent.withValues(alpha: 0.12), trackHeight: 4),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accentText, linearTrackColor: c.surface3),
+    // Dark: a white track and knob like the player's scrubber; light keeps the accent.
+    sliderTheme: SliderThemeData(
+      activeTrackColor: c.isDark ? c.text1 : c.accentText,
+      inactiveTrackColor: c.text1.withValues(alpha: 0.14),
+      thumbColor: c.isDark ? c.text1 : c.accentText,
+      overlayColor: c.text1.withValues(alpha: 0.08),
+      trackHeight: 4,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8, pressedElevation: 2),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.onDrag,
+      valueIndicatorColor: c.surface3,
+      valueIndicatorTextStyle: TypeScale.footnote.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.isDark ? c.text1 : c.accentText, linearTrackColor: c.text1.withValues(alpha: 0.14), circularTrackColor: Colors.transparent),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface1,
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: c.surface1,
       showDragHandle: true,
-      dragHandleColor: c.text3,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
+      dragHandleColor: c.text1.withValues(alpha: 0.22),
+      dragHandleSize: const Size(36, 5),
+      elevation: 0,
+      modalElevation: 0,
+      modalBarrierColor: const Color(0x99000000),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.modal))),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface1,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sheet)),
-      titleTextStyle: TypeScale.title2.copyWith(color: c.text1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.modal)),
+      titleTextStyle: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
       contentTextStyle: TypeScale.body.copyWith(color: c.text2),
     ),
     popupMenuTheme: PopupMenuThemeData(

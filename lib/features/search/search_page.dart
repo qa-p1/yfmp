@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/design/fade.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
@@ -12,10 +13,13 @@ import '../../core/errors/messages.dart';
 import '../../core/utils/links.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/pressable.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../../engine/youtube/youtube_music.dart';
+import '../common/art_glow.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
 import '../common/open_link.dart';
@@ -23,6 +27,8 @@ import '../common/tiles.dart';
 import '../common/track_row.dart';
 import '../home/home_page.dart';
 import '../shell/shortcuts.dart' show appShortcutsFocus;
+import 'chart_screen.dart';
+import 'search_recent.dart';
 
 const List<(String, SearchFilter)> _filters = [
   ('All', SearchFilter.all),
@@ -33,7 +39,8 @@ const List<(String, SearchFilter)> _filters = [
   ('Videos', SearchFilter.videos),
 ];
 
-/// Search (spec 03 §6): idle shows recent searches and moods; typing shows
+/// Search (spec 03 §6): idle shows recent searches, your artists and charts
+/// as cover cards; typing shows
 /// suggestions and library matches; submitting shows results by type.
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key});
@@ -63,7 +70,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   void initState() {
     super.initState();
     searchFocusRequests.addListener(_focusField);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focusField());
     _text.addListener(() {
       if (_text.text != _typed) {
         setState(() {
@@ -121,46 +127,55 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     };
     return Scaffold(
       backgroundColor: c.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(g, Space.m, g, Space.s),
-              child: Shortcuts(
-                shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
-                child: Actions(
-                  actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _text.clear())},
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    // Clicking elsewhere hands keys back to the app shortcuts.
-                    onTapOutside: (_) => appShortcutsFocus.requestFocus(),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: _submit,
-                    style: TypeScale.body.copyWith(color: c.text1),
-                    decoration: InputDecoration(
-                      hintText: 'Songs, albums, artists, or a link',
-                      prefixIcon: Icon(YIcons.search, color: c.text2),
-                      suffixIcon: _typed.isEmpty ? null : YIconButton(icon: YIcons.close, label: 'Clear', size: 18, color: c.text2, onPressed: _text.clear),
-                      filled: true,
-                      fillColor: c.surface2,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+      body: Stack(
+        children: [
+          const Positioned(left: 0, right: 0, top: 0, child: ArtGlow(height: 420)),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(g, Space.l, g, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Search', style: TypeScale.largeTitle.copyWith(color: c.text1)),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(g, Space.m, g, Space.s),
+                  child: Shortcuts(
+                    shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
+                    child: Actions(
+                      actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _text.clear())},
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        // Clicking elsewhere hands keys back to the app shortcuts.
+                        onTapOutside: (_) => appShortcutsFocus.requestFocus(),
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submit,
+                        style: TypeScale.body.copyWith(color: c.text1),
+                        decoration: InputDecoration(
+                          hintText: 'Songs, albums, artists, or a link',
+                          prefixIcon: Icon(YIcons.search, color: c.text2),
+                          suffixIcon: _typed.isEmpty ? null : YIconButton(icon: YIcons.close, label: 'Clear', size: 18, color: c.text2, onPressed: _text.clear),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                if (_submitted != null)
+                  ChipBar(
+                    labels: [for (final f in _filters) f.$1],
+                    selected: _filter,
+                    onSelect: (i) => setState(() => _filter = i ?? 0),
+                    padding: EdgeInsets.symmetric(horizontal: g),
+                  ),
+                Expanded(child: body),
+              ],
             ),
-            if (_submitted != null)
-              ChipBar(
-                labels: [for (final f in _filters) f.$1],
-                selected: _filter,
-                onSelect: (i) => setState(() => _filter = i ?? 0),
-                padding: EdgeInsets.symmetric(horizontal: g),
-              ),
-            Expanded(child: body),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -174,79 +189,55 @@ class _Idle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final s = ref.read(servicesProvider);
-    ref.watch(settingsTickProvider);
-    final pins = s.settings.get(Settings.pinnedSearches).split(',').where((e) => e.isNotEmpty).toList();
     final all = ref.watch(searchHistoryProvider).value ?? const [];
-    // Pinned first (in pin order), then the most recent others.
-    final history = [for (final id in pins) ?all.where((h) => h.id == id).firstOrNull, ...all.where((h) => !pins.contains(h.id)).take(12)];
-    void togglePin(String id) {
-      final next = pins.contains(id) ? (pins..remove(id)) : [id, ...pins];
-      s.settings.set(Settings.pinnedSearches, next.take(20).join(','));
-    }
-
-    final moods = ref.watch(moodsProvider).value ?? const <MoodCategory>[];
+    final history = dedupeRecentSearches(all, label: (h) => h.label, isQuery: (h) => h.kind == 'query');
+    final feed = ref.watch(homeProvider).value;
+    final artists = yourArtists(ref.watch(followedArtistsProvider).value ?? const [], ref.watch(recentTracksProvider).value ?? const []);
     final w = MediaQuery.sizeOf(context).width;
     final g = Layout.gutter(w);
     final cols = w >= Layout.expandedMin ? 4 : (w >= Layout.compactMax ? 3 : 2);
+    final charts = [
+      if (feed != null && feed.global.isNotEmpty) ('global', feed.global),
+      if (feed != null && feed.regional.isNotEmpty) ('region', feed.regional),
+    ];
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (history.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Gutter(
               child: SectionHeader(
-                title: 'Recent searches',
+                title: 'Recent',
                 top: Space.l,
                 trailing: YButton(
                   label: 'Clear',
                   kind: YButtonKind.tertiary,
                   compact: true,
-                  onPressed: () => s.library.clearSearches(keep: pins.toSet()),
+                  onPressed: () async {
+                    await s.settings.set(Settings.pinnedSearches, '');
+                    await s.library.clearSearches();
+                  },
                 ),
               ),
             ),
           ),
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: g - Space.s),
-            sliver: SliverList.builder(
-              itemCount: history.length,
-              itemBuilder: (_, i) {
-                final h = history[i];
-                return ListTile(
-                  leading: Icon(switch (h.kind) {
-                    'album' => YIcons.library,
-                    'artist' => YIcons.artist,
-                    'playlist' => YIcons.addToPlaylist,
-                    'track' => YIcons.note,
-                    _ => YIcons.history,
-                  }, color: c.text2),
-                  title: Text(
-                    h.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TypeScale.body.copyWith(color: c.text1),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      YIconButton(
-                        icon: pins.contains(h.id) ? YIcons.pinned : YIcons.pin,
-                        label: pins.contains(h.id) ? 'Unpin' : 'Pin',
-                        size: 18,
-                        color: pins.contains(h.id) ? c.accentText : c.text2,
-                        onPressed: () => togglePin(h.id),
-                      ),
-                      YIconButton(
-                        icon: YIcons.close,
-                        label: 'Remove',
-                        size: 18,
-                        color: c.text2,
-                        onPressed: () {
-                          if (pins.contains(h.id)) togglePin(h.id);
-                          s.library.removeSearch(h);
-                        },
-                      ),
-                    ],
-                  ),
+          SliverList.builder(
+            itemCount: history.length,
+            itemBuilder: (_, i) {
+              final h = history[i];
+              return Dismissible(
+                key: ValueKey(h.id),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  color: c.danger.withValues(alpha: 0.16),
+                  alignment: Alignment.centerRight,
+                  padding: EdgeInsets.symmetric(horizontal: g),
+                  child: Icon(YIcons.delete, color: c.danger),
+                ),
+                onDismissed: (_) => s.library.removeSearch(h),
+                child: _RecentRow(
+                  kind: h.kind,
+                  label: h.label,
                   onTap: () async {
                     switch (h.kind) {
                       case 'album':
@@ -262,31 +253,149 @@ class _Idle extends ConsumerWidget {
                         onQuery(h.value);
                     }
                   },
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ],
-        if (moods.isNotEmpty) ...[
+        if (artists.isNotEmpty) ...[
           const SliverToBoxAdapter(
-            child: Gutter(child: SectionHeader(title: 'Browse moods & genres')),
+            child: Gutter(child: SectionHeader(title: 'Your artists')),
+          ),
+          SliverToBoxAdapter(
+            child: MediaShelf(items: [for (final a in artists) ArtistItem(a)], onOpen: context.openItem),
+          ),
+        ],
+        if (charts.isNotEmpty) ...[
+          const SliverToBoxAdapter(
+            child: Gutter(child: SectionHeader(title: 'Charts')),
           ),
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: g),
             sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisExtent: 72, mainAxisSpacing: Space.s, crossAxisSpacing: Space.s),
-              itemCount: moods.length,
-              itemBuilder: (_, i) => MoodTile(mood: moods[i], width: double.infinity),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: Space.m, crossAxisSpacing: Space.m),
+              itemCount: charts.length,
+              itemBuilder: (_, i) => _CoverCard(
+                title: chartTitle(charts[i].$1, s.region),
+                urls: [for (final t in charts[i].$2.take(4)) t.artworkUrl],
+                onTap: () => context.openChart(charts[i].$1),
+              ),
             ),
           ),
         ],
-        if (history.isEmpty && moods.isEmpty)
+        if (history.isEmpty && artists.isEmpty && charts.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: EmptyState(icon: YIcons.search, message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
+            child: EmptyState(icon: YIcons.search, title: 'Search', message: 'Find songs, albums and artists. You can also paste a YouTube link.'),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: Layout.miniPlayerHeight + Space.x3)),
+        const SliverToBoxAdapter(child: SizedBox(height: Layout.scrollEnd)),
       ],
+    );
+  }
+}
+
+/// Artists you follow first, then the ones you've played lately, once each.
+List<ArtistSummary> yourArtists(List<ArtistSummary> followed, List<Track> recent, {int limit = 16}) {
+  final seen = <String>{};
+  return [
+    for (final a in followed)
+      if (seen.add(a.id)) a,
+    for (final t in recent)
+      for (final a in t.artists.take(1))
+        if (a.id != null && seen.add(a.id!)) ArtistSummary(id: a.id!, name: a.name),
+  ].take(limit).toList();
+}
+
+/// One recent search: a quiet icon by kind and the name. Swipe to remove.
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.kind, required this.label, required this.onTap});
+  final String kind;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (icon, what) = switch (kind) {
+      'album' => (YIcons.library, 'Album'),
+      'artist' => (YIcons.artist, 'Artist'),
+      'playlist' => (YIcons.addToPlaylist, 'Playlist'),
+      'track' => (YIcons.note, 'Song'),
+      _ => (YIcons.history, null),
+    };
+    return Semantics(
+      button: true,
+      label: what == null ? 'Search again for $label' : '$what, $label',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Gutter(
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: c.text2),
+                const SizedBox(width: Space.l),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TypeScale.body.copyWith(color: c.text1),
+                  ),
+                ),
+                if (what != null) Text(what, style: TypeScale.footnote.copyWith(color: c.text2)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A square card of four covers under a dark fade, with its name.
+class _CoverCard extends StatelessWidget {
+  const _CoverCard({required this.title, required this.urls, required this.onTap});
+  final String title;
+  final List<String?> urls;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: Pressable(
+        child: GestureDetector(
+          onTap: onTap,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (urls.every((u) => u == null)) ColoredBox(color: c.surface2) else CoverCollage(urls: urls, size: box.maxWidth, radius: 0),
+                  const Positioned(left: 0, right: 0, bottom: 0, height: 110, child: SoftFade(color: Color(0xFF000000), maxAlpha: 0.78)),
+                  Positioned(
+                    left: Space.m,
+                    right: Space.m,
+                    bottom: Space.m,
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.headline.copyWith(color: const Color(0xFFFFFFFF), fontWeight: FontWeight.w800, height: 1.15),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -306,33 +415,24 @@ class _Typing extends ConsumerWidget {
     final mine = link != null ? const <Track>[] : ref.watch(librarySearchProvider(query)).value ?? const <Track>[];
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.symmetric(horizontal: g - Space.s),
       children: [
         if (link != null)
-          ListTile(
-            leading: Icon(YIcons.playCircle, color: c.accentText),
-            title: Text(switch (link) {
+          _SuggestionRow(
+            icon: YIcons.playCircle,
+            strong: true,
+            text: switch (link) {
               SongLink() => 'Play this song',
               AlbumLink() => 'Open album',
               ArtistLink() => 'Open artist',
               PlaylistLink() => 'Open playlist',
               PairLink() => 'Pair this device',
-            }, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-            subtitle: Text(
-              query,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TypeScale.subhead.copyWith(color: c.text2),
-            ),
+            },
+            detail: query,
             onTap: () => openLink(context, ref, link),
           ),
-        for (final q in suggestions.take(8))
-          ListTile(
-            leading: Icon(YIcons.search, color: c.text2),
-            title: Text(q, style: TypeScale.body.copyWith(color: c.text1)),
-            trailing: Icon(YIcons.chevronRight, color: c.text2, size: 18),
-            onTap: () => onQuery(q),
-          ),
+        for (final q in suggestions.take(8)) _SuggestionRow(text: q, onTap: () => onQuery(q)),
         if (mine.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(Space.s, Space.l, Space.s, Space.xs),
@@ -381,15 +481,19 @@ class _ResultsState extends ConsumerState<_Results> {
 
   Future<void> _loadMore() async {
     if (_loadingMore || _cont == null) return;
+    final asked = _key;
     setState(() => _loadingMore = true);
     try {
-      final r = await ref.read(servicesProvider).yt.search(widget.query, filter: widget.filter, continuation: _cont);
+      final r = await ref.read(servicesProvider).yt.search(asked.query, filter: asked.filter, continuation: _cont);
+      // Gone, or the search changed while this page loaded: drop it rather
+      // than add another search's results to this list.
+      if (!mounted || asked != _key) return;
       setState(() {
         _more.addAll(_items(r));
         _cont = r.continuation;
       });
     } on Object {
-      _cont = null;
+      if (asked == _key) _cont = null;
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -429,7 +533,7 @@ class _ResultsState extends ConsumerState<_Results> {
     final g = Layout.gutter(MediaQuery.sizeOf(context).width);
     return switch (async) {
       AsyncError(:final error) => ErrorState(message: userMessage(error), onRetry: () => ref.invalidate(searchProvider(_key))),
-      AsyncData(:final value) when value.isEmpty => EmptyState(icon: YIcons.search, message: 'No results for “${widget.query}”. Check the spelling or try fewer words.'),
+      AsyncData(:final value) when value.isEmpty => EmptyState(icon: YIcons.search, title: 'No results', message: 'Nothing for “${widget.query}”. Check the spelling or try fewer words.'),
       AsyncData(:final value) => widget.filter == SearchFilter.all ? _all(value, g) : _list(value, g),
       _ => Padding(
         padding: EdgeInsets.symmetric(horizontal: g),
@@ -442,6 +546,7 @@ class _ResultsState extends ConsumerState<_Results> {
     final c = context.colors;
     final top = r.top;
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (top != null)
           SliverToBoxAdapter(
@@ -482,7 +587,7 @@ class _ResultsState extends ConsumerState<_Results> {
           ],
         SliverToBoxAdapter(
           child: SizedBox(
-            height: Layout.miniPlayerHeight + Space.x3,
+            height: Layout.scrollEnd,
             child: ColoredBox(color: c.bg),
           ),
         ),
@@ -500,26 +605,35 @@ class _ResultsState extends ConsumerState<_Results> {
       for (final i in items)
         if (i is TrackItem) i.track,
     ];
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.extentAfter < 600) unawaited(_loadMore());
-        return false;
-      },
-      child: ListView.builder(
-        padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.miniPlayerHeight + Space.x3),
-        itemCount: items.length + (_loadingMore ? 1 : 0),
-        itemBuilder: (_, i) {
-          if (i >= items.length) {
-            return const Padding(
-              padding: EdgeInsets.all(Space.l),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          return switch (items[i]) {
-            TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i], songs)),
-            final other => _ItemRow(item: other, onTap: () => _open(other, songs)),
-          };
+    return RiseScope(
+      key: ObjectKey(r),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.extentAfter < 600) unawaited(_loadMore());
+          return false;
         },
+        child: ListView.builder(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(g - Space.s, Space.s, g - Space.s, Layout.scrollEnd),
+          itemCount: items.length + (_loadingMore ? 1 : 0),
+          itemBuilder: (_, i) {
+            if (i >= items.length) {
+              return const Padding(
+                padding: EdgeInsets.all(Space.l),
+                child: Center(
+                  child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+                ),
+              );
+            }
+            return RiseIn(
+              index: i,
+              child: switch (items[i]) {
+                TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i], songs)),
+                final other => _ItemRow(item: other, onTap: () => _open(other, songs)),
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -539,23 +653,46 @@ class _ItemRow extends ConsumerWidget {
       PlaylistItem(:final playlist) => (playlist.artworkUrl, playlist.subtitle ?? 'Playlist', false),
       TrackItem(:final track) => (track.artworkUrl, track.artistLine, false),
     };
-    return ListTile(
-      onTap: onTap,
-      onLongPress: () => showItemMenu(context, ref, item),
-      leading: ArtworkImage(url: art, size: Layout.rowArt, circle: circle),
-      title: Text(
-        item.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TypeScale.bodyStrong.copyWith(color: c.text1),
+    return Pressable(
+      scale: PressScale.card,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        onLongPress: () {
+          unawaited(HapticFeedback.lightImpact());
+          showItemMenu(context, ref, item);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.s - 2),
+          child: Row(
+            children: [
+              ArtworkImage(url: art, size: Layout.rowArt, circle: circle),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.subhead.copyWith(color: c.text2),
+                    ),
+                  ],
+                ),
+              ),
+              YIconButton(icon: YIcons.more, label: 'More', size: 20, color: c.text2, onPressed: () => showItemMenu(context, ref, item)),
+            ],
+          ),
+        ),
       ),
-      subtitle: Text(
-        sub,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TypeScale.subhead.copyWith(color: c.text2),
-      ),
-      trailing: YIconButton(icon: YIcons.more, label: 'More', color: c.text2, onPressed: () => showItemMenu(context, ref, item)),
     );
   }
 }
@@ -575,8 +712,8 @@ class _TopResult extends ConsumerWidget {
       TrackItem(:final track) => (track.artworkUrl, 'Song · ${track.artistLine}', false),
     };
     return Material(
-      color: c.surface1,
-      borderRadius: BorderRadius.circular(Radii.card),
+      color: c.text1.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -585,7 +722,7 @@ class _TopResult extends ConsumerWidget {
           padding: const EdgeInsets.all(Space.l),
           child: Row(
             children: [
-              ArtworkImage(url: art, size: 96, circle: circle, radius: Radii.art),
+              ArtworkImage(url: art, size: 100, circle: circle, radius: Radii.artLarge),
               const SizedBox(width: Space.l),
               Expanded(
                 child: Column(
@@ -595,7 +732,7 @@ class _TopResult extends ConsumerWidget {
                       item.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TypeScale.title2.copyWith(color: c.text1),
+                      style: TypeScale.title2.copyWith(color: c.text1, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: Space.xs),
                     Text(
@@ -607,8 +744,63 @@ class _TopResult extends ConsumerWidget {
                   ],
                 ),
               ),
-              PlayButton(playing: false, size: 48, onPressed: () => playItem(ref, item)),
+              PlayButton(playing: false, size: 52, onPressed: () => playItem(ref, item)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of the type-ahead: a search suggestion or a pasted link.
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({required this.text, required this.onTap, this.icon = YIcons.search, this.detail, this.strong = false});
+  final String text;
+  final String? detail;
+  final IconData icon;
+  final bool strong;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Pressable(
+      scale: PressScale.card,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.s),
+            child: Row(
+              children: [
+                SizedBox(width: 24, child: Icon(icon, size: 20, color: strong ? c.accentText : c.text2)),
+                const SizedBox(width: Space.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: (strong ? TypeScale.bodyStrong : TypeScale.body).copyWith(color: c.text1),
+                      ),
+                      if (detail != null)
+                        Text(
+                          detail!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.subhead.copyWith(color: c.text2),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

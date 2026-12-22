@@ -5,6 +5,8 @@ import '../../core/logging/log.dart';
 import '../../data/repositories/cache_repository.dart';
 import '../models.dart';
 import '../youtube/youtube_music.dart';
+import 'taste.dart';
+import 'taste_service.dart';
 
 /// Everything Home shows from YouTube Music, cached for instant paint and
 /// offline use (spec 03 §5: refresh on open if older than 30 min).
@@ -31,7 +33,7 @@ class HomeFeed {
   final List<ArtistSummary> popularArtists;
   final DateTime? fetchedAt;
 
-  bool get isEmpty => shelves.isEmpty && global.isEmpty && regional.isEmpty && newReleases.isEmpty && moods.isEmpty;
+  bool get isEmpty => shelves.isEmpty && quickPicks.isEmpty && global.isEmpty && regional.isEmpty && newReleases.isEmpty && popularArtists.isEmpty;
 
   Map<String, Object?> toJson() => {
     'shelves': [for (final s in shelves) s.toJson()],
@@ -62,9 +64,10 @@ class HomeFeed {
 }
 
 class HomeService {
-  HomeService(this.yt, this.cache);
+  HomeService(this.yt, this.cache, {this.taste});
   final YouTubeMusic yt;
   final CacheRepository cache;
+  final TasteService? taste;
 
   static const _key = 'home_feed_v1';
 
@@ -82,10 +85,12 @@ class HomeService {
 
   /// Fetches every section in parallel; a section that fails keeps its
   /// cached value so Home never empties on a partial failure.
-  Future<HomeFeed> refresh(String region, {List<Track> recent = const []}) async {
+  Future<HomeFeed> refresh(String region, {List<Track> recent = const [], List<String> seedArtistIds = const []}) async {
     final old = await cached() ?? const HomeFeed();
+    Object? firstError;
     Future<T> safe<T>(Future<T> f, T fallback) => f.catchError((Object e) {
       Log.i('home', 'section failed: $e');
+      firstError ??= e;
       return fallback;
     });
 
@@ -93,8 +98,13 @@ class HomeService {
     final globalF = safe(yt.chart('ZZ'), ChartResult(title: '', tracks: old.global));
     final regionF = safe(yt.chart(region), ChartResult(title: old.regionTitle, tracks: old.regional, topArtists: old.popularArtists));
     final newF = safe(yt.newReleases(), old.newReleases);
-    final moodsF = safe(yt.moods(), old.moods);
-    final quickF = recent.isEmpty ? Future.syncValue(<Track>[]) : safe(yt.related(recent.first.videoId ?? ''), old.quickPicks);
+    // Seed Quick picks from the recent song you like most, not just the last one.
+    final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+    final seeds = [...recent.where((t) => t.videoId != null)]..sort((x, y) => profile.scoreOf(y).compareTo(profile.scoreOf(x)));
+    final seed = seeds.firstOrNull;
+    // Nothing played yet: start from the artists you follow or picked, a
+    // different three each day, so Quick picks isn't empty on day one.
+    final quickF = seed != null ? safe(yt.related(seed.videoId!), old.quickPicks) : _fromArtists(seedArtistIds, safe);
     final shelves = await homeF;
     final global = await globalF;
     final regional = await regionF;
@@ -107,17 +117,19 @@ class HomeService {
           if (i is TrackItem) i.track,
       ];
     }
-    if (quick.isEmpty && recent.isNotEmpty) {
-      final seed = recent.first.videoId ?? '';
-      quick = await safe(yt.radio(seed), const <Track>[]);
+    if (quick.isEmpty && seed != null) {
+      quick = await safe(yt.radio(seed.videoId!), const <Track>[]);
       quick = [
         for (final t in quick)
-          if (t.videoId != seed) t,
+          if (t.videoId != seed.videoId) t,
       ];
     }
     // Last resort: chart songs below the ten Trending already shows, so the
     // two sections never repeat each other.
     if (quick.isEmpty) quick = global.tracks.skip(10).take(20).toList();
+    // Ranked by your taste with artists spread out, minus what you played
+    // this morning (plan D2).
+    quick = rankTracks(quick, profile, skipPlayedWithin: const Duration(hours: 12));
 
     final feed = HomeFeed(
       shelves: shelves.where((s) => s.key != 'quick-picks').toList(),
@@ -126,7 +138,6 @@ class HomeService {
       regional: regional.tracks.take(10).toList(),
       regionTitle: regional.title,
       newReleases: await newF,
-      moods: await moodsF,
       popularArtists: regional.topArtists.isNotEmpty
           ? regional.topArtists
           : global.topArtists.isNotEmpty
@@ -134,8 +145,34 @@ class HomeService {
           : _artistsOf([...regional.tracks, ...global.tracks]),
       fetchedAt: DateTime.now(),
     );
+    // Every section failed and nothing was cached (offline on first run):
+    // say so, instead of an empty Home that suggests searching.
+    if (feed.isEmpty && firstError != null) throw firstError!;
     if (!feed.isEmpty) await cache.putPage(_key, jsonEncode(feed.toJson()), const Duration(minutes: 30));
     return feed;
+  }
+
+  Future<List<Track>> _fromArtists(List<String> ids, Future<T> Function<T>(Future<T>, T) safe) async {
+    if (ids.isEmpty) return const [];
+    final day = DateTime.now().day;
+    final pick = [for (var i = 0; i < ids.length && i < 3; i++) ids[(day * 3 + i) % ids.length]];
+    final pages = await Future.wait([
+      for (final id in pick) safe<ArtistPage?>(yt.artist(id.startsWith('yt:') ? id.substring(3) : id), null),
+    ]);
+    final tops = [
+      for (final p in pages)
+        if (p != null) ...p.topSongs.take(4),
+    ];
+    final first = tops.where((t) => t.videoId != null).firstOrNull;
+    if (first == null) return tops;
+    final related = await safe(yt.related(first.videoId!), const <Track>[]);
+    // Their own songs and songs like them, interleaved.
+    final out = <Track>[];
+    for (var i = 0; i < tops.length || i < related.length; i++) {
+      if (i < tops.length) out.add(tops[i]);
+      if (i < related.length) out.add(related[i]);
+    }
+    return out;
   }
 
   /// Distinct artists of chart songs, most frequent first (charts don't

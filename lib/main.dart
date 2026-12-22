@@ -24,7 +24,7 @@ void main(List<String> args) {
     };
     // Bundled fonts aren't packages, so their licences are registered here.
     LicenseRegistry.addLicense(() async* {
-      yield LicenseEntryWithLineBreaks(['Inter'], await rootBundle.loadString('assets/licenses/Inter-OFL.txt'));
+      yield LicenseEntryWithLineBreaks(['Manrope'], await rootBundle.loadString('assets/licenses/Manrope-OFL.txt'));
       yield LicenseEntryWithLineBreaks(['Phosphor Icons'], await rootBundle.loadString('assets/licenses/Phosphor-MIT.txt'));
     });
     if (isDesktop) await DesktopIntegration.prepareWindow(hidden: args.contains('--minimized'));
@@ -41,6 +41,7 @@ void main(List<String> args) {
     }
     runApp(
       ProviderScope(
+        retry: providerRetry,
         overrides: [servicesProvider.overrideWithValue(services)],
         child: YfmpApp(onboarded: onboarded),
       ),

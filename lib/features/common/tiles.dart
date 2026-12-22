@@ -12,6 +12,7 @@ import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/models.dart';
+import 'art_glow.dart';
 import 'menus.dart';
 
 double tileSize(BuildContext context) => MediaQuery.sizeOf(context).width >= Layout.expandedMin ? Layout.tileExpanded : Layout.tileCompact;
@@ -35,7 +36,7 @@ class MediaTile extends ConsumerWidget {
         button: true,
         label: '${item.title}${item.subtitle == null ? '' : ', ${item.subtitle}'}',
         child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.art),
+          borderRadius: BorderRadius.circular(Radii.artLarge),
           onTap: onTap,
           onLongPress: () {
             HapticFeedback.lightImpact();
@@ -45,7 +46,7 @@ class MediaTile extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: circle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              artOverride ?? ArtworkImage(url: item.artworkUrl, size: s, radius: Radii.art, circle: circle),
+              artOverride ?? ArtworkImage(url: item.artworkUrl, size: s, radius: Radii.artLarge, circle: circle),
               const SizedBox(height: Space.s),
               Text(
                 item.title,
@@ -398,10 +399,28 @@ class HeroCard extends ConsumerWidget {
 }
 
 /// Tinted hero for album/playlist/mix pages (spec 02 §8 `CollectionHeader`).
+/// Cover size on album and playlist pages for a screen [width].
+double collectionArtSize(double width) => width >= Layout.expandedMin ? 260 : 236;
+
 class CollectionHeader extends ConsumerWidget {
-  const CollectionHeader({required this.title, required this.eyebrow, required this.actions, this.art, this.artUrl, this.subtitle, this.onSubtitle, this.stats, this.description, super.key});
+  const CollectionHeader({
+    required this.title,
+    required this.eyebrow,
+    required this.actions,
+    this.art,
+    this.artUrl,
+    this.subtitle,
+    this.onSubtitle,
+    this.stats,
+    this.description,
+    this.glowColors,
+    super.key,
+  });
   final String title;
   final String eyebrow;
+
+  /// Glow colours for art that isn't a cover, like the smart lists' tiles.
+  final List<Color>? glowColors;
   final Widget? art;
   final String? artUrl;
   final String? subtitle;
@@ -417,26 +436,36 @@ class CollectionHeader extends ConsumerWidget {
     final wide = w >= Layout.compactMax;
     final g = Layout.gutter(w);
     ref.watch(settingsTickProvider);
-    final tintOn = ref.read(servicesProvider).settings.get(Settings.coverTint);
-    final palette = artUrl == null || !tintOn ? null : ref.watch(paletteProvider(artUrl!)).value;
+    final tintOn = artUrl != null && ref.read(servicesProvider).settings.get(Settings.coverTint);
+    final palette = tintOn ? ref.watch(paletteProvider(artUrl!)).value : null;
     final t = Tint.from(palette, c);
-    final artSize = w >= Layout.expandedMin ? 280.0 : 240.0;
-    final artWidget = art ?? ArtworkImage(url: artUrl, size: artSize, radius: Radii.artLarge);
+    final glow = glowColors ?? (artUrl == null ? null : ref.watch(coverGlowProvider(artUrl!)));
+    final artSize = collectionArtSize(w);
+    // The cover floats on the page's glow with a deep soft shadow.
+    final artWidget = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.artLarge),
+        boxShadow: const [BoxShadow(color: Color(0x8C000000), blurRadius: 40, spreadRadius: -8, offset: Offset(0, 20))],
+      ),
+      child: art ?? ArtworkImage(url: artUrl, size: artSize, radius: Radii.artLarge),
+    );
+    final align = wide ? CrossAxisAlignment.start : CrossAxisAlignment.center;
+    final textAlign = wide ? TextAlign.start : TextAlign.center;
     final text = Column(
-      crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      crossAxisAlignment: align,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          eyebrow.toUpperCase(),
-          style: TypeScale.micro.copyWith(color: c.text2, letterSpacing: 1.2, fontWeight: FontWeight.w600),
+          eyebrow,
+          style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: Space.xs),
         Text(
           title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          textAlign: wide ? TextAlign.start : TextAlign.center,
-          style: (wide && w >= 600 ? TypeScale.display : TypeScale.title1).copyWith(color: c.text1),
+          textAlign: textAlign,
+          style: (wide && w >= 600 ? TypeScale.display : TypeScale.title1).copyWith(color: c.text1, fontWeight: FontWeight.w800, height: 1.1),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: Space.xs),
@@ -446,49 +475,62 @@ class CollectionHeader extends ConsumerWidget {
               subtitle!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.headline.copyWith(color: onSubtitle == null ? c.text2 : t.accent),
+              style: TypeScale.headline.copyWith(color: onSubtitle == null ? c.text2 : t.accent, fontWeight: FontWeight.w700),
             ),
           ),
         ],
-        if (stats != null) ...[const SizedBox(height: Space.xs), Text(stats!, style: TypeScale.subhead.copyWith(color: c.text2))],
+        if (stats != null) ...[
+          const SizedBox(height: Space.xs),
+          Text(
+            stats!,
+            textAlign: textAlign,
+            style: TypeScale.subhead.copyWith(color: c.text2),
+          ),
+        ],
         if (description != null && description!.isNotEmpty) ...[
           const SizedBox(height: Space.s),
           Text(
             description!,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            textAlign: wide ? TextAlign.start : TextAlign.center,
+            textAlign: textAlign,
             style: TypeScale.subhead.copyWith(color: c.text2),
           ),
         ],
         const SizedBox(height: Space.l),
-        Wrap(spacing: Space.s, runSpacing: Space.s, alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+        Wrap(spacing: Space.s, runSpacing: Space.s, alignment: wide ? WrapAlignment.start : WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
       ],
     );
-    // No blurred cover fading into the page: Impeller draws alpha fades as
-    // hard bands. The art itself carries the colour.
     return Stack(
       children: [
-        SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(g, 56, g, Space.xl),
-            child: wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      artWidget,
-                      const SizedBox(width: Space.xxl),
-                      Expanded(child: text),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      artWidget,
-                      const SizedBox(height: Space.xl),
-                      text,
-                    ],
-                  ),
+        // The cover's own colours glow behind it (an image, not a gradient:
+        // Impeller bands alpha fades).
+        Positioned(left: 0, right: 0, top: 0, child: ArtGlow(height: 520, colors: glow)),
+        // Full width: a Stack gives its child loose constraints, and without
+        // this the column shrank to its widest child and sat left of centre.
+        SizedBox(
+          width: double.infinity,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(g, 60, g, Space.xl),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        artWidget,
+                        const SizedBox(width: Space.xxl),
+                        Expanded(child: text),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        artWidget,
+                        const SizedBox(height: Space.xl),
+                        text,
+                      ],
+                    ),
+            ),
           ),
         ),
       ],

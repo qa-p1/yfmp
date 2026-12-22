@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -9,15 +10,18 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/widgets/artwork.dart';
+import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 import '../player/controls.dart';
 import '../player/devices_sheet.dart';
 import '../search/search_page.dart' show searchFocusRequests;
+import '../settings/settings_screen.dart' show SettingsSection;
 import 'app_shell.dart';
 
 class _Intent extends Intent {
@@ -122,8 +126,11 @@ class AppShortcuts extends ConsumerWidget {
       },
       'help': () => showShortcutHelp(context),
       'close': () => ref.read(rightPanelProvider.notifier).set(null),
+      // Pages open inside each tab's own navigator, which this context sits
+      // above; the router knows the whole stack.
       'back': () {
-        if (Navigator.of(context).canPop()) Navigator.of(context).maybePop();
+        final r = GoRouter.of(context);
+        if (r.canPop()) r.pop();
       },
     };
     final map = <ShortcutActivator, _Intent>{};
@@ -200,35 +207,37 @@ void showShortcutHelp(BuildContext context) {
     (groups[sc.group] ??= []).add(sc);
   }
   unawaited(
-    showDialog<void>(
-      context: context,
+    showYDialog<void>(
+      context,
       builder: (ctx) {
         final c = ctx.colors;
-        return AlertDialog(
-          backgroundColor: c.surface1,
-          title: Text('Keyboard shortcuts', style: TypeScale.headline.copyWith(color: c.text1)),
-          content: SizedBox(
-            width: 420,
+        return YDialog(
+          title: 'Keyboard shortcuts',
+          content: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.6),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final g in groups.entries) ...[
+                  for (final (gi, g) in groups.entries.indexed) ...[
                     Padding(
-                      padding: const EdgeInsets.only(top: Space.m, bottom: Space.xs),
-                      child: Text(g.key.toUpperCase(), style: TypeScale.micro.copyWith(color: c.text2, letterSpacing: 0.8)),
+                      padding: EdgeInsets.only(top: gi == 0 ? 0 : Space.l, bottom: Space.xs),
+                      child: Text(
+                        g.key,
+                        style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                      ),
                     ),
                     for (final sc in g.value)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        padding: const EdgeInsets.symmetric(vertical: Space.xs),
                         child: Row(
                           children: [
                             SizedBox(
                               width: 130,
                               child: Text(
                                 mac ? sc.keys.replaceAll('Ctrl', '⌘') : sc.keys,
-                                style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w600),
+                                style: TypeScale.callout.copyWith(color: c.text1, fontWeight: FontWeight.w700),
                               ),
                             ),
                             Expanded(
@@ -242,7 +251,7 @@ void showShortcutHelp(BuildContext context) {
               ),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+          actions: [YButton(label: 'Done', onPressed: () => Navigator.pop(ctx))],
         );
       },
     ),
@@ -281,7 +290,7 @@ class _Cmd {
   final FutureOr<void> Function() run;
 }
 
-Future<void> showCommandPalette(BuildContext context) => showDialog<void>(context: context, barrierColor: context.colors.scrim, builder: (_) => const _CommandPalette());
+Future<void> showCommandPalette(BuildContext context) => showYDialog<void>(context, builder: (_) => const _CommandPalette());
 
 class _CommandPalette extends ConsumerStatefulWidget {
   const _CommandPalette();
@@ -320,8 +329,8 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
       _Cmd('Go to Library', YIcons.library, () => nav.goTab(2)),
       _Cmd('Go to Downloads', YIcons.download, () => nav.goPath('/you/downloads')),
       _Cmd('Go to Insights', YIcons.insights, () => nav.goPath('/you/insights')),
-      for (final sec in const ['playback', 'audio', 'downloads', 'storage', 'appearance', 'home', 'sync', 'library', 'desktop', 'privacy', 'updates'])
-        _Cmd('Open settings: ${sec[0].toUpperCase()}${sec.substring(1)}', YIcons.settings, () => nav.openSettings(sec)),
+      for (final sec in SettingsSection.values.where((s) => s.visible)) _Cmd('Open settings: ${sec.title}', YIcons.settings, () => nav.openSettings(sec.name)),
+      _Cmd('Open About and updates', YIcons.info, () => nav.goPath('/you/about')),
       _Cmd('Toggle theme', YIcons.settings, () {
         final cur = s.settings.get(Settings.themeMode);
         s.settings.set(Settings.themeMode, cur == 'dark' ? 'light' : 'dark');
@@ -400,72 +409,182 @@ class _CommandPaletteState extends ConsumerState<_CommandPalette> {
 
     return Align(
       alignment: const Alignment(0, -0.6),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640, maxHeight: 520),
-        child: Material(
-          color: c.surface1,
-          borderRadius: BorderRadius.circular(Radii.card),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(() => _sel = sel + 1),
-                  const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(() => _sel = (sel - 1).clamp(0, 999)),
-                  const SingleActivator(LogicalKeyboardKey.enter): () {
-                    if (items.isNotEmpty) unawaited(run(items[sel]));
-                  },
-                  const SingleActivator(LogicalKeyboardKey.enter, shift: true): () {
-                    if (items.isNotEmpty) unawaited(run(items[sel], queue: true));
-                  },
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(Space.m),
-                  child: TextField(
-                    controller: _q,
-                    autofocus: true,
-                    decoration: const InputDecoration(prefixIcon: Icon(YIcons.search), hintText: 'Search songs, playlists and commands'),
-                    onChanged: (v) {
-                      setState(() => _sel = 0);
-                      _search(v);
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.l),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 520),
+          child: Material(
+            color: c.surface1,
+            borderRadius: BorderRadius.circular(Radii.modal),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(() => _sel = (sel + 1).clamp(0, items.isEmpty ? 0 : items.length - 1)),
+                    const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(() => _sel = (sel - 1).clamp(0, 999)),
+                    const SingleActivator(LogicalKeyboardKey.enter): () {
+                      if (items.isNotEmpty) unawaited(run(items[sel]));
                     },
+                    const SingleActivator(LogicalKeyboardKey.enter, shift: true): () {
+                      if (items.isNotEmpty) unawaited(run(items[sel], queue: true));
+                    },
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.xl, Space.s, Space.l, Space.s),
+                    child: Row(
+                      children: [
+                        Icon(YIcons.search, size: 22, color: c.text2),
+                        const SizedBox(width: Space.m),
+                        Expanded(
+                          child: TextField(
+                            controller: _q,
+                            autofocus: true,
+                            style: TypeScale.headline.copyWith(color: c.text1),
+                            cursorColor: c.accentText,
+                            decoration: InputDecoration(
+                              hintText: 'Songs, playlists or commands',
+                              hintStyle: TypeScale.headline.copyWith(color: c.text3, fontWeight: FontWeight.w400),
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(vertical: Space.l),
+                            ),
+                            onChanged: (v) {
+                              setState(() => _sel = 0);
+                              _search(v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                Divider(height: 1, thickness: 1, color: c.line),
+                Flexible(
+                  child: items.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(Space.xxl),
+                          child: Text('Nothing for “${_q.text}”', style: TypeScale.body.copyWith(color: c.text2)),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          padding: const EdgeInsets.all(Space.s),
+                          itemCount: items.length,
+                          itemBuilder: (_, i) => _PaletteRow(cmd: items[i], selected: i == sel, onTap: () => run(items[i]), onHover: () => setState(() => _sel = i)),
+                        ),
+                ),
+                Divider(height: 1, thickness: 1, color: c.line),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.s + 2),
+                  child: Row(
+                    children: [
+                      _KeyHint(keys: '↵', label: 'Open'),
+                      const SizedBox(width: Space.l),
+                      _KeyHint(keys: '⇧ ↵', label: 'Add to queue'),
+                      const Spacer(),
+                      _KeyHint(keys: 'Esc', label: 'Close'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaletteRow extends StatelessWidget {
+  const _PaletteRow({required this.cmd, required this.selected, required this.onTap, required this.onHover});
+  final _Cmd cmd;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onHover;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MouseRegion(
+      onEnter: (_) => onHover(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
+          decoration: BoxDecoration(color: selected ? c.text1.withValues(alpha: 0.08) : Colors.transparent, borderRadius: BorderRadius.circular(Radii.control)),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 36,
+                child: cmd.art != null
+                    ? ArtworkImage(url: cmd.art, size: 36)
+                    : DecoratedBox(
+                        decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(Radii.artSmall)),
+                        child: Icon(cmd.icon, size: 18, color: c.text1),
+                      ),
               ),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  itemBuilder: (_, i) {
-                    final it = items[i];
-                    return ListTile(
-                      selected: i == sel,
-                      selectedTileColor: c.surface3,
-                      leading: it.art != null ? ArtworkImage(url: it.art, size: 36) : Icon(it.icon, color: c.text2),
-                      title: Text(
-                        it.label,
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      cmd.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.bodyStrong.copyWith(color: c.text1),
+                    ),
+                    if (cmd.subtitle != null)
+                      Text(
+                        cmd.subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TypeScale.body.copyWith(color: c.text1),
+                        style: TypeScale.subhead.copyWith(color: c.text2),
                       ),
-                      subtitle: it.subtitle == null
-                          ? null
-                          : Text(
-                              it.subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TypeScale.subhead.copyWith(color: c.text2),
-                            ),
-                      onTap: () => run(it),
-                    );
-                  },
+                  ],
                 ),
+              ),
+              AnimatedOpacity(
+                opacity: selected ? 1 : 0,
+                duration: const Duration(milliseconds: 140),
+                child: Icon(YIcons.chevronRight, size: 16, color: c.text3),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _KeyHint extends StatelessWidget {
+  const _KeyHint({required this.keys, required this.label});
+  final String keys;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(5)),
+          child: Text(
+            keys,
+            style: TypeScale.micro.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: Space.xs + 2),
+        Text(label, style: TypeScale.footnote.copyWith(color: c.text3)),
+      ],
     );
   }
 }

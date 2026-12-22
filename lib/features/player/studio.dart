@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
@@ -13,16 +15,12 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/filter_chain.dart';
 import '../common/menus.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 
-Future<void> showStudioSheet(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: context.colors.surface1,
-  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
-  builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.8, child: const StudioPanel()),
+Future<void> showStudioSheet(BuildContext context) => showYSheet<void>(
+  context,
+  builder: (ctx) => SizedBox(height: MediaQuery.sizeOf(ctx).height * 0.78, child: const StudioPanel()),
 );
 
 /// Studio (spec 03 §9.5): Playback · Sound · Timer · Markers.
@@ -38,22 +36,45 @@ class _StudioPanelState extends ConsumerState<StudioPanel> {
 
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.m),
+        child: Text(
+          'Studio',
+          style: TypeScale.title2.copyWith(color: context.colors.text1, fontWeight: FontWeight.w800),
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Space.l),
         child: SegmentedTabs(labels: const ['Playback', 'Sound', 'Timer', 'Markers'], index: _tab, onChanged: (i) => setState(() => _tab = i)),
       ),
       Expanded(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.x3),
-          children: [
-            switch (_tab) {
-              0 => const _PlaybackTab(),
-              1 => const _SoundTab(),
-              2 => const _TimerTab(),
-              _ => const _MarkersTab(),
-            },
-          ],
+        // Each tab fades and drifts in from the side it sits on.
+        child: AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+          switchInCurve: YCurves.glide,
+          switchOutCurve: Curves.easeIn,
+          layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(a),
+              child: child,
+            ),
+          ),
+          child: ListView(
+            key: ValueKey(_tab),
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.l, Space.l, Space.x3),
+            children: [
+              switch (_tab) {
+                0 => const _PlaybackTab(),
+                1 => const _SoundTab(),
+                2 => const _TimerTab(),
+                _ => const _MarkersTab(),
+              },
+            ],
+          ),
         ),
       ),
     ],
@@ -235,14 +256,16 @@ class _SoundTab extends ConsumerWidget {
             ),
           ),
         ),
-        _Label('Balance', snd.balance == 0 ? 'Centre' : (snd.balance < 0 ? 'L ${(-snd.balance * 100).round()}' : 'R ${(snd.balance * 100).round()}')),
-        Slider(
-          value: snd.balance,
-          min: -1,
-          max: 1,
-          divisions: 20,
-          onChanged: (v) => set(snd.copyWith(balance: v)),
-        ),
+        if (FilterSupport.current(isLinux: Platform.isLinux).has('pan')) ...[
+          _Label('Balance', snd.balance == 0 ? 'Centre' : (snd.balance < 0 ? 'L ${(-snd.balance * 100).round()}' : 'R ${(snd.balance * 100).round()}')),
+          Slider(
+            value: snd.balance,
+            min: -1,
+            max: 1,
+            divisions: 20,
+            onChanged: (v) => set(snd.copyWith(balance: v)),
+          ),
+        ],
         SwitchTile(
           inset: false,
           title: 'Mono',
@@ -384,15 +407,34 @@ class _MarkersTab extends ConsumerWidget {
         ),
         const SizedBox(height: Space.s),
         for (final m in marks)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Text(
-              formatClock(Duration(milliseconds: m.positionMs)),
-              style: TypeScale.time.copyWith(color: c.accentText),
-            ),
-            title: Text(m.label ?? 'Bookmark', style: TypeScale.body.copyWith(color: c.text1)),
+          InkWell(
+            borderRadius: BorderRadius.circular(Radii.control),
             onTap: () => s.player.seek(Duration(milliseconds: m.positionMs)),
-            trailing: YIconButton(icon: YIcons.delete, label: 'Delete bookmark', size: 18, color: c.text2, onPressed: () => s.library.deleteBookmark(m)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s, vertical: Space.xxs + 1),
+                    decoration: BoxDecoration(color: c.text1.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(Radii.pill)),
+                    child: Text(
+                      formatClock(Duration(milliseconds: m.positionMs)),
+                      style: TypeScale.time.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: Text(
+                      m.label ?? 'Bookmark',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.body.copyWith(color: c.text1),
+                    ),
+                  ),
+                  YIconButton(icon: YIcons.delete, label: 'Delete bookmark', size: 18, color: c.text2, onPressed: () => s.library.deleteBookmark(m)),
+                ],
+              ),
+            ),
           ),
       ],
     );

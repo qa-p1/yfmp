@@ -12,6 +12,7 @@ import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/pressable.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
@@ -77,7 +78,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.headline.copyWith(color: t.text1),
+              style: TypeScale.title2.copyWith(color: t.text1, fontWeight: FontWeight.w800),
             ),
           ),
           ?trailing,
@@ -91,6 +92,23 @@ class _QueueViewState extends ConsumerState<QueueView> {
       buildDefaultDragHandles: false,
       itemCount: items.length,
       onReorderStart: (_) => HapticFeedback.lightImpact(),
+      proxyDecorator: (child, _, a) => AnimatedBuilder(
+        animation: a,
+        builder: (_, child) {
+          final v = Curves.easeOut.transform(a.value);
+          return Transform.scale(
+            scale: 1 + 0.03 * v,
+            child: Material(
+              color: Color.lerp(Colors.transparent, t.surface, v),
+              elevation: 12 * v,
+              shadowColor: Colors.black54,
+              borderRadius: BorderRadius.circular(14),
+              child: child,
+            ),
+          );
+        },
+        child: child,
+      ),
       onReorder: (from, to) {
         HapticFeedback.lightImpact();
         s.player.moveUpcoming(sec, from, to > from ? to - 1 : to);
@@ -103,8 +121,9 @@ class _QueueViewState extends ConsumerState<QueueView> {
           background: Container(
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.only(right: Space.xl),
-            color: context.colors.danger,
-            child: const Icon(YIcons.delete),
+            margin: const EdgeInsets.only(left: Space.l, right: Space.s),
+            decoration: BoxDecoration(color: context.colors.danger, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(YIcons.delete, color: Colors.white),
           ),
           onDismissed: (_) {
             s.player.removeUpcoming(item);
@@ -115,6 +134,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
             child: TrackRow(
               track: item.track,
               dense: true,
+              currentColor: t.text1,
               onTap: () => s.player.skipTo(item),
               trailing: ReorderableDragStartListener(
                 index: i,
@@ -131,47 +151,54 @@ class _QueueViewState extends ConsumerState<QueueView> {
 
     final current = q.current;
     return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.only(bottom: 120),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.s),
+          padding: const EdgeInsets.fromLTRB(Space.l, Space.xs, Space.s, Space.xs),
           child: Row(
             children: [
-              YIconButton(
+              QueuePill(
                 icon: YIcons.shuffle,
                 label: 'Shuffle',
-                color: (st?.shuffle ?? false) ? t.accent : t.text2,
-                selected: st?.shuffle ?? false,
-                onPressed: () => s.player.setShuffle(!(st?.shuffle ?? false)),
+                on: st?.shuffle ?? false,
+                tint: t,
+                onTap: () => s.player.setShuffle(!(st?.shuffle ?? false)),
               ),
-              YIconButton(
+              const SizedBox(width: Space.s),
+              QueuePill(
                 icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
-                label: 'Repeat',
-                color: st?.repeat == RepeatMode.off || st == null ? t.text2 : t.accent,
-                onPressed: s.player.cycleRepeat,
+                label: st?.repeat == RepeatMode.one ? 'Repeat one' : 'Repeat',
+                on: !(st?.repeat == RepeatMode.off || st == null),
+                tint: t,
+                onTap: s.player.cycleRepeat,
               ),
               const Spacer(),
-              YIconButton(icon: YIcons.search, label: 'Find in queue', color: _finding ? t.accent : t.text2, onPressed: () => _finding ? _closeFind() : setState(() => _finding = true)),
-              YIconButton(
-                icon: YIcons.selectAll,
-                label: 'Remove duplicates',
-                color: t.text2,
-                onPressed: () {
-                  final n = s.player.removeDuplicates();
-                  showToast(n == 0 ? 'No duplicates in the queue' : 'Removed ${plural(n, 'duplicate')}');
-                },
+              YIconButton(icon: YIcons.search, label: 'Find in queue', color: _finding ? t.accent : t.text1, onPressed: () => _finding ? _closeFind() : setState(() => _finding = true)),
+              Builder(
+                builder: (bctx) => YIconButton(
+                  icon: YIcons.more,
+                  label: 'More',
+                  color: t.text1,
+                  onPressed: () {
+                    final box = bctx.findRenderObject()! as RenderBox;
+                    final all = [?current, ...up.map((u) => u.track)];
+                    showActionMenu(
+                      context,
+                      at: box.localToGlobal(box.size.bottomCenter(Offset.zero)),
+                      actions: [
+                        MenuAction('Save as playlist', YIcons.addToPlaylist, () => showAddToPlaylist(context, ref, all)),
+                        MenuAction('Saved queues', YIcons.history, () => _savedQueues(context, all)),
+                        MenuAction('Remove duplicates', YIcons.selectAll, () {
+                          final n = s.player.removeDuplicates();
+                          showToast(n == 0 ? 'No duplicates in the queue' : 'Removed ${plural(n, 'duplicate')}');
+                        }),
+                        MenuAction('Export as M3U', YIcons.export, () => exportM3u('Queue', all)),
+                      ],
+                    ).ignore();
+                  },
+                ),
               ),
-              YIconButton(icon: YIcons.export, label: 'Export queue as M3U', color: t.text2, onPressed: () => exportM3u('Queue', [?current, ...up.map((u) => u.track)])),
-              YIconButton(
-                icon: YIcons.addToPlaylist,
-                label: 'Save as playlist',
-                color: t.text2,
-                onPressed: () async {
-                  final tracks = [?current, ...up.map((u) => u.track)];
-                  await showAddToPlaylist(context, ref, tracks);
-                },
-              ),
-              YIconButton(icon: YIcons.history, label: 'Saved queues', color: t.text2, onPressed: () => _savedQueues(context, [?current, ...up.map((u) => u.track)])),
             ],
           ),
         ),
@@ -190,15 +217,13 @@ class _QueueViewState extends ConsumerState<QueueView> {
               bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFind},
               child: TextField(
                 controller: _query,
-                autofocus: true,
                 onChanged: (_) => setState(() {}),
                 style: TypeScale.callout.copyWith(color: t.text1),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Find in queue',
-                  filled: true,
-                  fillColor: t.surface,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+                  prefixIcon: Icon(YIcons.search, size: 18, color: t.text2),
+                  fillColor: t.text1.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -208,25 +233,26 @@ class _QueueViewState extends ConsumerState<QueueView> {
           for (final u in matches)
             Padding(
               padding: const EdgeInsets.only(left: Space.l),
-              child: TrackRow(track: u.track, dense: true, onTap: () => s.player.skipTo(u)),
+              child: TrackRow(track: u.track, dense: true, currentColor: t.text1, onTap: () => s.player.skipTo(u)),
             ),
         ] else ...[
           if (current != null) ...[
             header('Now playing'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.l),
-              child: TrackRow(track: current, onTap: () {}),
+              child: TrackRow(track: current, currentColor: t.text1, onTap: () {}),
             ),
           ],
           if (upNext.isNotEmpty) ...[
             header(
               'Up next',
-              trailing: TextButton(
-                onPressed: () {
+              trailing: QueuePill(
+                label: 'Clear',
+                tint: t,
+                onTap: () {
                   final removed = s.player.clearUpNext();
                   showToast('Up next cleared', onUndo: () => s.player.playNext(removed));
                 },
-                child: Text('Clear', style: TypeScale.callout.copyWith(color: t.accent)),
               ),
             ),
             section(upNext, UpcomingSection.upNext),
@@ -234,7 +260,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
           if (ctx.isNotEmpty) ...[header('Playing from ${q.context?.title ?? 'your music'}'), section(ctx, UpcomingSection.context)],
           header(
             'Autoplay',
-            trailing: Switch(value: autoplayOn, onChanged: (v) => s.settings.set(Settings.autoplay, v)),
+            trailing: YSwitch(value: autoplayOn, onChanged: (v) => s.settings.set(Settings.autoplay, v)),
           ),
           if (auto.isEmpty)
             Padding(
@@ -307,6 +333,56 @@ class MiniNowPlayingHeader extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A small rounded toggle for the queue's top row: frosted when off, white
+/// when on, and it shrinks a touch under the finger.
+class QueuePill extends StatelessWidget {
+  const QueuePill({required this.label, required this.tint, required this.onTap, this.icon, this.on = false, super.key});
+  final IconData? icon;
+  final String label;
+  final bool on;
+  final Tint tint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = on ? tint.bottom : tint.text1;
+    return Semantics(
+      button: true,
+      toggled: icon == null ? null : on,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        haptic: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          // 34 tall to look at, 44 tall to hit.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              decoration: BoxDecoration(color: on ? tint.text1 : tint.text1.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.pill)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: Space.xs + 2)],
+                  Text(
+                    label,
+                    style: TypeScale.callout.copyWith(color: fg, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

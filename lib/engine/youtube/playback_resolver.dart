@@ -26,26 +26,37 @@ class PlaybackResolver {
   final http.Client _http;
 
   final _demotedUntil = <String, DateTime>{};
+  final _verifiedAt = <String, DateTime>{};
   static const _demoteFor = Duration(minutes: 15);
+  static const _trustFor = Duration(minutes: 30);
   static const _probeTimeout = Duration(seconds: 8);
 
   /// Marks [clientName] as unreliable (its URL was rejected mid-stream).
   void reportRejected(String clientName) {
     _demotedUntil[clientName] = DateTime.now().add(_demoteFor);
+    _verifiedAt.remove(clientName);
     Log.w('resolve', '$clientName demoted after upstream rejection');
   }
 
   bool _demoted(String name) => _demotedUntil[name]?.isAfter(DateTime.now()) ?? false;
 
-  /// Healthy clients first, demoted ones last (still tried as a fallback).
-  List<YtClient> get _order {
+  /// A client whose URLs passed the full byte probe recently. Its next URL
+  /// is used without waiting for a probe (one round trip instead of two);
+  /// the probe still runs in the background and the proxy re-resolves if
+  /// YouTube refuses the bytes.
+  bool isTrusted(String name) => !_demoted(name) && (_verifiedAt[name]?.isAfter(DateTime.now().subtract(_trustFor)) ?? false);
+
+  /// Trusted clients first (most recently verified first, OpenTune's
+  /// last-good-first), then healthy ones, demoted ones last.
+  List<YtClient> get order {
     final all = it.clients.playerClients;
-    return [...all.where((c) => !_demoted(c.name)), ...all.where((c) => _demoted(c.name))];
+    final trusted = all.where((c) => isTrusted(c.name)).toList()..sort((a, b) => _verifiedAt[b.name]!.compareTo(_verifiedAt[a.name]!));
+    return [...trusted, ...all.where((c) => !isTrusted(c.name) && !_demoted(c.name)), ...all.where((c) => _demoted(c.name))];
   }
 
-  Future<ResolvedStream> resolve(String videoId, {StreamQuality quality = StreamQuality.high}) async {
+  Future<ResolvedStream> resolve(String videoId, {StreamQuality quality = StreamQuality.high, int? preferItag}) async {
     AppFailure? last;
-    for (final client in _order) {
+    for (final client in order) {
       try {
         final raw = await it.player(videoId, client);
         final status = asMap(raw['playabilityStatus']);
@@ -58,14 +69,18 @@ class PlaybackResolver {
           if (last is! RegionBlockedFailure) last = f;
           continue;
         }
-        final fmt = selectAudioFormat(raw, quality);
+        final fmt = selectAudioFormat(raw, quality, preferItag: preferItag);
         if (fmt == null) {
           last ??= UnplayableFailure('${client.name}: no direct audio url');
           continue;
         }
         final url = fmt['url']! as String;
         final contentLength = int.tryParse('${fmt['contentLength'] ?? ''}');
-        if (!await _probe(url, client.userAgent, contentLength)) {
+        if (isTrusted(client.name)) {
+          unawaited(_verifyInBackground(client.name, url, contentLength));
+        } else if (await _probe(url, client.userAgent, contentLength)) {
+          _verifiedAt[client.name] = DateTime.now();
+        } else {
           Log.w('resolve', '${client.name} url rejected for $videoId');
           _demotedUntil[client.name] = DateTime.now().add(_demoteFor);
           last = UnplayableFailure('${client.name}: stream rejected');
@@ -94,6 +109,19 @@ class PlaybackResolver {
       }
     }
     throw last ?? const UnplayableFailure('no clients');
+  }
+
+  Future<void> _verifyInBackground(String client, String url, int? length) async {
+    final ua = it.clients.players[client]?.userAgent ?? '';
+    try {
+      if (await _probe(url, ua, length)) {
+        _verifiedAt[client] = DateTime.now();
+      } else {
+        reportRejected(client);
+      }
+    } on Object catch (e) {
+      Log.d('resolve', 'background probe for $client skipped: $e');
+    }
   }
 
   /// Fetches two bytes at the start, 1 MiB and 3 MiB (ANM
@@ -135,12 +163,20 @@ Map<String, String> streamHeaders(String userAgent) => {'User-Agent': userAgent,
 /// Chooses an audio-only adaptive format for [quality] (spec 04 §6.1):
 /// High = best quality (Opus preferred), Normal = ≤128 kb/s, Low = lowest.
 /// Only formats with a plain `url` qualify; ciphered ones need a JS solver.
-Map<String, Object?>? selectAudioFormat(Map<String, Object?> player, StreamQuality quality) {
+///
+/// With [preferItag] (a re-resolve after a rejection) the same format is
+/// picked when offered, so the fresh URL serves the same file.
+Map<String, Object?>? selectAudioFormat(Map<String, Object?> player, StreamQuality quality, {int? preferItag}) {
   final formats = [
     for (final f in asList(dig(player, ['streamingData', 'adaptiveFormats'])))
       if (asMap(f) case final m? when (m['mimeType'] as String? ?? '').startsWith('audio/') && m['url'] is String) m,
   ];
   if (formats.isEmpty) return null;
+  if (preferItag != null) {
+    for (final f in formats) {
+      if ((f['itag'] as num?)?.toInt() == preferItag) return f;
+    }
+  }
   int bitrate(J f) => (f['bitrate'] as num?)?.toInt() ?? 0;
   int codec(J f) {
     final m = f['mimeType'] as String? ?? '';

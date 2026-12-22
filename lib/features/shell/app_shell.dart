@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/design/colors.dart';
+import '../../core/design/glass.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
@@ -14,10 +18,10 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/playlist_repository.dart';
 import '../common/menus.dart';
 import '../common/nav.dart';
+import '../common/toast.dart';
 import '../common/track_row.dart';
 import '../player/full_player.dart';
 import '../player/mini_player.dart';
-import '../search/search_page.dart' show searchFocusRequests;
 import 'shortcuts.dart';
 
 const _labels = ['Home', 'Search', 'Library', 'You'];
@@ -51,11 +55,8 @@ class AppShell extends ConsumerWidget {
 
   void _go(int i) {
     shell.goBranch(i, initialLocation: i == shell.currentIndex);
-    if (i == 1) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => searchFocusRequests.value++);
-    } else {
-      appShortcutsFocus.requestFocus();
-    }
+    // The keyboard never opens by itself; the search field waits for a tap.
+    if (i != 1) appShortcutsFocus.requestFocus();
   }
 
   @override
@@ -67,7 +68,9 @@ class AppShell extends ConsumerWidget {
     final content = Column(
       children: [
         if (!online) const SafeArea(bottom: false, child: OfflineBanner()),
-        Expanded(child: shell),
+        Expanded(
+          child: TabFade(index: shell.currentIndex, child: shell),
+        ),
       ],
     );
 
@@ -126,11 +129,32 @@ class AppShell extends ConsumerWidget {
         ],
       );
     } else {
-      body = Stack(
-        children: [
-          Positioned.fill(child: content),
-          if (hasTrack) const Positioned(left: 0, right: 0, bottom: Space.s, child: MiniPlayer()),
-        ],
+      // Apple Music style: content runs to the bottom edge and the tab bar
+      // and mini player float over it as glass capsules.
+      final mq = MediaQuery.of(context);
+      final keyboard = mq.viewInsets.bottom > 0;
+      final bottom = floatingNavBottom(mq.viewPadding.bottom);
+      body = BackdropGroup(
+        child: Stack(
+          children: [
+            Positioned.fill(child: content),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: bottom + Layout.navHeight + Layout.floatGap,
+              child: _FloatIn(shown: hasTrack && !keyboard, child: const MiniPlayer()),
+            ),
+            Positioned(
+              left: Space.m,
+              right: Space.m,
+              bottom: bottom,
+              child: _FloatIn(
+                shown: !keyboard,
+                child: FloatingTabBar(index: shell.currentIndex, onSelect: _go),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -138,22 +162,149 @@ class AppShell extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: c.bg,
         body: body,
-        bottomNavigationBar: w < Layout.compactMax
-            ? NavigationBar(
-                height: Layout.tabBarHeight,
-                selectedIndex: shell.currentIndex,
-                onDestinationSelected: _go,
-                destinations: [
-                  for (var i = 0; i < 4; i++)
-                    NavigationDestination(
-                      icon: Icon(_icons[i]),
-                      selectedIcon: Icon(_active[i]),
-                      label: _labels[i],
-                    ),
-                ],
-              )
-            : null,
       ),
+    );
+  }
+}
+
+/// Gap under the floating tab bar: just above the home indicator, or a
+/// fixed margin on phones without one.
+double floatingNavBottom(double safeBottom) => safeBottom > 0 ? safeBottom - 6 : Layout.navBottom - 8;
+
+/// Slides a floating capsule in from below (and back out), like the
+/// mockup's mini player arriving with the first song.
+class _FloatIn extends StatelessWidget {
+  const _FloatIn({required this.shown, required this.child});
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 500);
+    return IgnorePointer(
+      ignoring: !shown,
+      child: AnimatedSlide(
+        offset: shown ? Offset.zero : const Offset(0, 0.5),
+        duration: d,
+        curve: YCurves.spring,
+        child: AnimatedScale(
+          scale: shown ? 1 : 0.92,
+          duration: d,
+          curve: YCurves.spring,
+          child: AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: d * 0.6,
+            child: shown ? child : ExcludeSemantics(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The floating glass tab bar: four tabs over a white pill that slides to
+/// the selected tab with a little overshoot.
+class FloatingTabBar extends StatelessWidget {
+  const FloatingTabBar({required this.index, required this.onSelect, super.key});
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final on = c.isDark ? const Color(0xFFFFFFFF) : c.text1;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: Layout.barMaxTextScale,
+      child: Glass(
+        radius: Layout.navHeight / 2,
+        child: SizedBox(
+          height: Layout.navHeight,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final cell = (box.maxWidth - 12) / 4;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 550),
+                    curve: YCurves.spring,
+                    top: 6,
+                    bottom: 6,
+                    left: 6 + cell * index,
+                    width: cell,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: on.withValues(alpha: c.isDark ? 0.13 : 0.08),
+                        borderRadius: BorderRadius.circular(27),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              selected: i == index,
+                              label: _labels[i],
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  if (i != index) unawaited(HapticFeedback.selectionClick());
+                                  onSelect(i);
+                                },
+                                // Icons only; the name stays for screen
+                                // readers and shows on long press.
+                                child: Tooltip(
+                                  message: _labels[i],
+                                  excludeFromSemantics: true,
+                                  child: Center(
+                                    child: Icon(i == index ? _active[i] : _icons[i], size: 26, color: i == index ? on : on.withValues(alpha: 0.62)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Puts the toast pill over the whole app, clear of the floating tab bar,
+/// the mini player (when a song is loaded) and the keyboard.
+class ToastHost extends ConsumerWidget {
+  const ToastHost({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mq = MediaQuery.of(context);
+    final w = mq.size.width;
+    final hasTrack = ref.watch(hasTrackProvider);
+    final double bottom;
+    if (mq.viewInsets.bottom > 0) {
+      bottom = mq.viewInsets.bottom + Space.l;
+    } else if (w < Layout.compactMax) {
+      bottom = floatingNavBottom(mq.viewPadding.bottom) + Layout.navHeight + Layout.floatGap + (hasTrack ? Layout.miniPlayerHeight + Layout.floatGap : 0) + Space.s;
+    } else if (w < Layout.expandedMin) {
+      bottom = mq.viewPadding.bottom + Space.l + (hasTrack ? Layout.miniPlayerHeight + Space.s : 0);
+    } else {
+      bottom = (hasTrack ? Layout.playerBarHeight : 0) + Space.x3;
+    }
+    return Stack(
+      children: [
+        child,
+        ToastLayer(bottom: bottom),
+      ],
     );
   }
 }
@@ -364,7 +515,6 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeFilter},
                     child: TextField(
                       controller: _filter,
-                      autofocus: true,
                       onChanged: (_) => setState(() {}),
                       style: TypeScale.callout.copyWith(color: c.text1),
                       decoration: InputDecoration(
@@ -480,7 +630,7 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
                       if (widget.isSource)
                         Row(
                           children: [
-                            GrooveMarker(size: 6, playing: widget.playing),
+                            GrooveMarker(size: 10, playing: widget.playing),
                             const SizedBox(width: Space.xs),
                             Text(
                               widget.playing ? 'Playing' : 'Paused',
@@ -508,4 +658,44 @@ class _SidebarPlaylistState extends State<_SidebarPlaylist> {
       ),
     );
   }
+}
+
+/// Switching tabs: the new tab rises 16 px and fades in.
+class TabFade extends StatefulWidget {
+  const TabFade({required this.index, required this.child, super.key});
+  final int index;
+  final Widget child;
+
+  @override
+  State<TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _in = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 340));
+
+  @override
+  void didUpdateWidget(TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index && !context.reduceMotion) _in.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _in,
+    builder: (_, child) {
+      // Same tree every frame, so the tabs underneath keep their state.
+      final v = YCurves.glide.transform(_in.value);
+      return Opacity(
+        opacity: v.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, 16 * (1 - v)), child: child),
+      );
+    },
+    child: widget.child,
+  );
 }

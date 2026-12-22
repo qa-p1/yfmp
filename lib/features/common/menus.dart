@@ -10,9 +10,11 @@ import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
+import '../../core/widgets/basics.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import 'nav.dart';
+import 'sheets.dart';
 import 'toast.dart';
 
 class MenuAction {
@@ -60,29 +62,19 @@ Future<void> showActionMenu(BuildContext context, {required List<MenuAction> act
     if (chosen != null) await actions[chosen].run();
     return;
   }
-  final chosen = await showModalBottomSheet<int>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    backgroundColor: c.surface1,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-        child: ListView(
-          shrinkWrap: true,
+  final chosen = await showYSheet<int>(
+    context,
+    builder: (ctx) => ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: Space.m),
+      children: [
+        if (header != null) Padding(padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.l), child: header),
+        SettingsGroup(
           children: [
-            if (header != null) Padding(padding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.m), child: header),
-            for (final (i, a) in actions.indexed)
-              ListTile(
-                leading: Icon(a.icon, color: a.danger ? c.danger : c.text1),
-                title: Text(a.label, style: TypeScale.body.copyWith(color: a.danger ? c.danger : c.text1)),
-                onTap: () => Navigator.pop(ctx, i),
-              ),
+            for (final (i, a) in actions.indexed) SheetRow(icon: a.icon, label: a.label, danger: a.danger, onTap: () => Navigator.pop(ctx, i)),
           ],
         ),
-      ),
+      ],
     ),
   );
   if (chosen != null) await actions[chosen].run();
@@ -92,8 +84,8 @@ Widget _menuHeader(BuildContext context, String? art, String title, String? subt
   final c = context.colors;
   return Row(
     children: [
-      ArtworkImage(url: art, size: 48, circle: circle),
-      const SizedBox(width: Space.m),
+      ArtworkImage(url: art, size: 56, circle: circle, radius: Radii.art),
+      const SizedBox(width: Space.l),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,15 +94,17 @@ Widget _menuHeader(BuildContext context, String? art, String title, String? subt
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TypeScale.bodyStrong.copyWith(color: c.text1),
+              style: TypeScale.headline.copyWith(color: c.text1, fontWeight: FontWeight.w700),
             ),
-            if (subtitle != null)
+            if (subtitle != null) ...[
+              const SizedBox(height: Space.xxs),
               Text(
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TypeScale.subhead.copyWith(color: c.text2),
               ),
+            ],
           ],
         ),
       ),
@@ -163,6 +157,12 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track t, {Offset
       if (!t.isLocal) MenuAction('Start radio', YIcons.radio, () => s.player.startRadio(t)),
       if (!t.isLocal) MenuAction('Share link', YIcons.share, () => copyShareLink(t.id)),
       MenuAction('Track info', YIcons.info, () => showTrackInfo(context, t)),
+      if (!t.isLocal)
+        MenuAction('Not interested', YIcons.notInterested, () async {
+          await s.taste.notInterested(t);
+          ref.invalidate(mixesProvider);
+          showToast("You'll see less of this");
+        }),
       if (onRemoveFromPlaylist != null) MenuAction('Remove from this playlist', YIcons.delete, onRemoveFromPlaylist, danger: true),
       if (t.isLocal) MenuAction('Remove from library', YIcons.delete, () => s.local.removeTrack(t), danger: true),
     ],
@@ -175,43 +175,48 @@ Future<void> goToArtist(BuildContext context, Track t) async {
   await showActionMenu(context, actions: [for (final a in withIds) MenuAction(a.name, YIcons.artist, () => context.openArtist(a.id!))]);
 }
 
-Future<void> showTrackInfo(BuildContext context, Track t) => showDialog<void>(
-  context: context,
+Future<void> showTrackInfo(BuildContext context, Track t) => showYSheet<void>(
+  context,
   builder: (ctx) {
     final c = ctx.colors;
-    Widget row(String k, String? v) => v == null || v.isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.symmetric(vertical: Space.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 96,
-                  child: Text(k, style: TypeScale.subhead.copyWith(color: c.text2)),
+    final rows = <(String, String?)>[
+      ('Artists', t.artistLine),
+      ('Album', t.albumTitle),
+      ('Year', t.year?.toString()),
+      ('Length', t.durationMs == null ? null : formatClock(Duration(milliseconds: t.durationMs!))),
+      ('Source', t.isLocal ? 'Your file' : 'YouTube Music'),
+      ('File', t.localPath),
+      ('ID', t.id),
+    ].where((r) => r.$2 != null && r.$2!.isNotEmpty);
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.only(bottom: Space.m),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.l),
+          child: _menuHeader(ctx, t.artworkUrl, t.title, t.artistLine),
+        ),
+        SettingsGroup(
+          children: [
+            for (final (k, v) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 88,
+                      child: Text(k, style: TypeScale.callout.copyWith(color: c.text2)),
+                    ),
+                    Expanded(
+                      child: SelectableText(v!, style: TypeScale.callout.copyWith(color: c.text1)),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: SelectableText(v, style: TypeScale.subhead.copyWith(color: c.text1)),
-                ),
-              ],
-            ),
-          );
-    return AlertDialog(
-      backgroundColor: c.surface1,
-      title: Text(t.title, style: TypeScale.headline),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          row('Artists', t.artistLine),
-          row('Album', t.albumTitle),
-          row('Year', t.year?.toString()),
-          row('Length', t.durationMs == null ? null : formatClock(Duration(milliseconds: t.durationMs!))),
-          row('Source', t.isLocal ? 'Your file' : 'YouTube Music'),
-          row('File', t.localPath),
-          row('ID', t.id),
-        ],
-      ),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+              ),
+          ],
+        ),
+      ],
     );
   },
 );
@@ -258,6 +263,11 @@ Future<void> showArtistMenu(BuildContext context, WidgetRef ref, ArtistSummary a
         if (page.topSongs.isNotEmpty) await s.player.startRadio(page.topSongs.first);
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(a.id)),
+      MenuAction('Not interested', YIcons.notInterested, () async {
+        await s.taste.notInterestedInArtist(a.name);
+        ref.invalidate(mixesProvider);
+        showToast("You'll see less of ${a.name}");
+      }),
     ],
   );
 }
@@ -291,7 +301,10 @@ Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> 
   if (!context.mounted) return;
   await showActionMenu(
     context,
-    header: Text('Add to playlist', style: TypeScale.headline.copyWith(color: context.colors.text1)),
+    header: Text(
+      'Add to playlist',
+      style: TypeScale.title2.copyWith(color: context.colors.text1, fontWeight: FontWeight.w800),
+    ),
     actions: [
       MenuAction('New playlist', YIcons.add, () async {
         final name = await promptText(context, title: 'New playlist', hint: 'Name', confirm: 'Create');
@@ -311,21 +324,25 @@ Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> 
 
 Future<String?> promptText(BuildContext context, {required String title, String? hint, String? initial, String confirm = 'Save', int maxLength = 100}) {
   final ctrl = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: ctx.colors.surface1,
-      title: Text(title, style: TypeScale.headline),
+  return showYDialog<String>(
+    context,
+    builder: (ctx) => YDialog(
+      title: title,
       content: TextField(
         controller: ctrl,
-        autofocus: true,
         maxLength: maxLength,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.done,
+        buildCounter: (_, {required currentLength, required isFocused, required maxLength}) => null,
         decoration: InputDecoration(hintText: hint),
         onSubmitted: (v) => Navigator.pop(ctx, v),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(confirm)),
+        YButton(label: 'Cancel', kind: YButtonKind.secondary, onPressed: () => Navigator.pop(ctx)),
+        ListenableBuilder(
+          listenable: ctrl,
+          builder: (_, _) => YButton(label: confirm, onPressed: ctrl.text.trim().isEmpty ? null : () => Navigator.pop(ctx, ctrl.text)),
+        ),
       ],
     ),
   );
@@ -333,39 +350,29 @@ Future<String?> promptText(BuildContext context, {required String title, String?
 
 Future<bool> confirm(BuildContext context, {required String title, required String message, String action = 'Delete', bool danger = true, String? typeToConfirm}) async {
   final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) {
-      final c = ctx.colors;
-      return StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          backgroundColor: c.surface1,
-          title: Text(title, style: TypeScale.headline),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(message, style: TypeScale.body.copyWith(color: c.text2)),
-              if (typeToConfirm != null) ...[
-                const SizedBox(height: Space.l),
-                TextField(
-                  controller: ctrl,
-                  decoration: InputDecoration(hintText: 'Type $typeToConfirm'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(
-              onPressed: typeToConfirm != null && ctrl.text != typeToConfirm ? null : () => Navigator.pop(ctx, true),
-              child: Text(action, style: TextStyle(color: danger ? c.danger : c.accentText)),
+  final ok = await showYDialog<bool>(
+    context,
+    builder: (ctx) => YDialog(
+      title: title,
+      message: message,
+      content: typeToConfirm == null
+          ? null
+          : TextField(
+              controller: ctrl,
+              decoration: InputDecoration(hintText: 'Type $typeToConfirm'),
             ),
-          ],
+      actions: [
+        YButton(label: 'Cancel', kind: YButtonKind.secondary, onPressed: () => Navigator.pop(ctx, false)),
+        ListenableBuilder(
+          listenable: ctrl,
+          builder: (_, _) => YButton(
+            label: action,
+            kind: danger ? YButtonKind.destructive : YButtonKind.primary,
+            onPressed: typeToConfirm != null && ctrl.text != typeToConfirm ? null : () => Navigator.pop(ctx, true),
+          ),
         ),
-      );
-    },
+      ],
+    ),
   );
   return ok ?? false;
 }

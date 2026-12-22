@@ -31,7 +31,7 @@ abstract final class Settings {
   static const downloadLyrics = SettingKey<bool>('download_lyrics', true);
   static const cacheLimitMb = SettingKey<int>('cache_limit_mb', 0); // 0 = platform default
   static const cacheRetentionDays = SettingKey<int>('cache_retention_days', 30);
-  static const themeMode = SettingKey<String>('theme_mode', 'system', synced: true);
+  static const themeMode = SettingKey<String>('theme_mode', 'dark', synced: true);
   static const accent = SettingKey<String>('accent', 'crimson', synced: true);
   static const coverTint = SettingKey<bool>('cover_tint', true, synced: true);
   static const reduceMotion = SettingKey<String>('reduce_motion', 'system');
@@ -52,6 +52,9 @@ abstract final class Settings {
   static const downloadFolder = SettingKey<String>('download_folder', '');
   static const deviceName = SettingKey<String>('device_name', '');
   static const keepLikedDownloaded = SettingKey<bool>('keep_liked_downloaded', false);
+
+  /// Keep this many of your most played songs downloaded; 0 = off.
+  static const smartDownloads = SettingKey<int>('smart_downloads', 0);
 }
 
 /// Typed settings over `settings_synced` + `settings_device`, cached in

@@ -51,6 +51,7 @@ abstract final class YIcons {
   static const IconData note = IconData(0xe33c, fontFamily: 'PhosphorRegular');
   static const IconData notes = IconData(0xe340, fontFamily: 'PhosphorRegular');
   static const IconData close = IconData(0xe4f6, fontFamily: 'PhosphorRegular');
+  static const IconData notInterested = IconData(0xe224, fontFamily: 'PhosphorRegular');
   static const IconData chevronDown = IconData(0xe136, fontFamily: 'PhosphorRegular');
   static const IconData chevronRight = IconData(0xe13a, fontFamily: 'PhosphorRegular', matchTextDirection: true);
   static const IconData chevronLeft = IconData(0xe138, fontFamily: 'PhosphorRegular', matchTextDirection: true);

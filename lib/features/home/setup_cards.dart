@@ -51,7 +51,7 @@ class _SetupCardsState extends ConsumerState<SetupCards> {
     final s = ref.read(servicesProvider);
     final dismissed = (await s.db.kvGet('setup_cards_dismissed') ?? '').split(',').where((e) => e.isNotEmpty).toSet()..add(_card!);
     await s.db.kvSet('setup_cards_dismissed', dismissed.join(','));
-    setState(() => _card = null);
+    if (mounted) setState(() => _card = null);
   }
 
   @override

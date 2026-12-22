@@ -93,6 +93,14 @@ class CacheRepository {
 
   // --------------------------------------------------------------- lyrics
 
+  /// Once: forget every "no lyrics" remembered by versions before 0.4.0,
+  /// which also remembered offline lookups that way for a week.
+  Future<void> forgetOldLyricsMisses() async {
+    if (await db.kvGet('lyrics_misses_reset_v1') != null) return;
+    await (db.delete(db.lyricsCache)..where((c) => c.notFound.equals(true))).go();
+    await db.kvSet('lyrics_misses_reset_v1', '1');
+  }
+
   Future<LyricsCacheRow?> lyrics(String trackId) => (db.select(db.lyricsCache)..where((c) => c.trackId.equals(trackId))).getSingleOrNull();
 
   Future<void> putLyrics(String trackId, {required String? text, required bool lrc, required String provider}) =>

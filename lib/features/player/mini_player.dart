@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../app/providers.dart';
+import '../../core/design/glass.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
@@ -13,6 +14,7 @@ import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../engine/audio/queue.dart';
+import '../common/art_glow.dart';
 import '../common/credits.dart';
 import '../common/nav.dart';
 import '../common/tiles.dart';
@@ -107,6 +109,32 @@ class _MiniPlayButton extends StatelessWidget {
   }
 }
 
+/// Plain play/pause glyph for the glass capsule, with the buffering ring.
+class _GlassPlayButton extends StatelessWidget {
+  const _GlassPlayButton({required this.playing, required this.buffering, required this.onPressed});
+  final bool playing;
+  final bool buffering;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (buffering)
+          IgnorePointer(
+            child: SizedBox.square(
+              dimension: 36,
+              child: CircularProgressIndicator(strokeWidth: 2, color: c.text1.withValues(alpha: 0.7), backgroundColor: c.text1.withValues(alpha: 0.12)),
+            ),
+          ),
+        YIconButton(icon: playing ? YIcons.pause : YIcons.play, label: playing ? 'Pause' : 'Play', color: c.text1, onPressed: onPressed),
+      ],
+    );
+  }
+}
+
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({this.floating = true, super.key});
   final bool floating;
@@ -118,76 +146,83 @@ class MiniPlayer extends ConsumerWidget {
     final c = context.colors;
     final controls = PlayerControls(ref);
     final failed = ref.watch(playbackProvider.select((s) => s.value?.error != null));
-    final content = SizedBox(
-      height: Layout.miniPlayerHeight + (floating ? 6 : 0),
-      child: Stack(
-        children: [
-          Row(
-            children: [
-              const SizedBox(width: Space.s),
-              Hero(
-                tag: 'player-art',
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(Radii.art),
-                    boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
-                  ),
-                  child: Opacity(
-                    opacity: np.buffering ? 0.6 : 1,
-                    child: ArtworkImage(url: np.art, size: 44),
-                  ),
-                ),
-              ),
-              const SizedBox(width: Space.m),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      np.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TypeScale.bodyStrong.copyWith(color: c.text1, letterSpacing: -0.1),
+    final content = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: Layout.barMaxTextScale,
+      child: SizedBox(
+        height: Layout.miniPlayerHeight,
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                const SizedBox(width: Space.s),
+                Hero(
+                  tag: 'player-art',
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(Radii.art),
+                      boxShadow: [BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4))],
                     ),
-                    const SizedBox(height: 1),
-                    if (failed && np.remoteName == null)
-                      Text(
-                        "Couldn't play · tap play to retry",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TypeScale.subhead.copyWith(color: c.danger),
-                      )
-                    else if (np.remoteName == null && np.track != null)
-                      CreditLine(
-                        track: np.track!,
-                        hideAlbum: true,
-                        style: TypeScale.subhead.copyWith(color: c.text2),
-                        linkColor: c.text1,
-                      )
-                    else
-                      Text(
-                        np.remoteName != null ? 'Playing on ${np.remoteName}' : np.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TypeScale.subhead.copyWith(color: np.remoteName != null ? c.accentText : c.text2),
-                      ),
-                  ],
+                    child: Opacity(
+                      opacity: np.buffering ? 0.6 : 1,
+                      child: ArtworkImage(url: np.art, size: 46, radius: 11),
+                    ),
+                  ),
                 ),
-              ),
-              if (np.remoteName != null) Icon(YIcons.devicesActive, size: 20, color: c.accentText),
-              _MiniPlayButton(playing: np.playing, buffering: np.buffering && !failed, onPressed: controls.toggle),
-              YIconButton(icon: YIcons.next, label: 'Next', color: c.text1, onPressed: controls.next),
-              const SizedBox(width: Space.xs),
-            ],
-          ),
-          Positioned(
-            left: floating ? Radii.sheet : 0,
-            right: floating ? Radii.sheet : 0,
-            bottom: 0,
-            child: _MiniProgress(duration: np.duration),
-          ),
-        ],
+                const SizedBox(width: Space.m),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        np.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TypeScale.bodyStrong.copyWith(color: c.text1, letterSpacing: -0.1),
+                      ),
+                      const SizedBox(height: 1),
+                      if (failed && np.remoteName == null)
+                        Text(
+                          "Couldn't play · tap play to retry",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.subhead.copyWith(color: c.danger),
+                        )
+                      else if (np.remoteName == null && np.track != null)
+                        CreditLine(
+                          underlined: true,
+                          track: np.track!,
+                          hideAlbum: true,
+                          style: TypeScale.subhead.copyWith(color: c.text2),
+                          linkColor: c.text1,
+                        )
+                      else
+                        Text(
+                          np.remoteName != null ? 'Playing on ${np.remoteName}' : np.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.subhead.copyWith(color: np.remoteName != null ? c.accentText : c.text2),
+                        ),
+                    ],
+                  ),
+                ),
+                if (np.remoteName != null) Icon(YIcons.devicesActive, size: 20, color: c.accentText),
+                if (floating)
+                  _GlassPlayButton(playing: np.playing, buffering: np.buffering && !failed, onPressed: controls.toggle)
+                else
+                  _MiniPlayButton(playing: np.playing, buffering: np.buffering && !failed, onPressed: controls.toggle),
+                YIconButton(icon: YIcons.next, label: 'Next', color: c.text1, onPressed: controls.next),
+                const SizedBox(width: Space.xs),
+              ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _MiniProgress(duration: np.duration, thick: floating),
+            ),
+          ],
+        ),
       ),
     );
     return Semantics(
@@ -210,7 +245,7 @@ class MiniPlayer extends ConsumerWidget {
         child: floating
             ? Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.m),
-                child: Frosted(radius: Radii.sheet, floating: true, child: content),
+                child: Glass(radius: 22, child: content),
               )
             : Frosted(child: content),
       ),
@@ -269,6 +304,7 @@ class PlayerBar extends ConsumerWidget {
                                       ),
                                       if (np.remoteName == null && np.track != null)
                                         CreditLine(
+                                          underlined: true,
                                           track: np.track!,
                                           style: TypeScale.subhead.copyWith(color: c.text2),
                                           linkColor: c.text1,
@@ -287,6 +323,7 @@ class PlayerBar extends ConsumerWidget {
                                   YIconButton(
                                     icon: liked ? YIcons.liked : YIcons.like,
                                     label: liked ? 'Unlike' : 'Like',
+                                    haptic: true,
                                     size: 20,
                                     color: liked ? c.accentText : c.text2,
                                     onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),
@@ -412,23 +449,29 @@ class _VolumeState extends ConsumerState<_Volume> {
 /// Hairline progress under the mini player. Only this rebuilds on position
 /// ticks, not the whole player.
 class _MiniProgress extends ConsumerWidget {
-  const _MiniProgress({required this.duration});
+  const _MiniProgress({required this.duration, this.thick = false});
   final Duration duration;
+
+  /// The floating capsule's 3 px bar in the cover's colour.
+  final bool thick;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final pos = ref.watch(nowPositionProvider).value?.$1 ?? Duration.zero;
     final frac = duration.inMilliseconds == 0 ? 0.0 : (pos.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+    final h = thick ? 3.0 : 2.0;
+    final glow = thick ? ref.watch(glowColorsProvider)?.first : null;
+    final fill = glow == null ? c.accentText : Color.lerp(glow, const Color(0xFFFFFFFF), 0.3)!;
     return Stack(
       children: [
-        Container(height: 2, color: c.text1.withValues(alpha: 0.08)),
+        Container(height: h, color: c.text1.withValues(alpha: 0.08)),
         FractionallySizedBox(
           alignment: Alignment.centerLeft,
           widthFactor: frac,
           child: Container(
-            height: 2,
-            decoration: BoxDecoration(color: c.accentText, borderRadius: BorderRadius.circular(1)),
+            height: h,
+            decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(1)),
           ),
         ),
       ],
