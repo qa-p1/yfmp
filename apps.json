@@ -9,15 +9,15 @@
       "developerName": "qa-p1",
       "subtitle": "Music player",
       "localizedDescription": "YFMP music player.",
-      "iconURL": "https://raw.githubusercontent.com/qa-p1/yfmp/v0.4.0/assets/icon/app.png",
+      "iconURL": "https://raw.githubusercontent.com/qa-p1/yfmp/v0.5.0/assets/icon/app.png",
       "versions": [
         {
-          "version": "0.4.0",
-          "buildVersion": "139",
-          "date": "2026-12-19T16:02:02Z",
-          "localizedDescription": "## 0.4.0 - 2026-12-19\n\nFirst stable release. Everything from the 0.3 betas, plus a full bug hunt:\n\n- **Faster Search**: Moods and genres are gone from Search; loading all their covers made the screen lag.\n- **Clear offline screens**: Home and the artist picker say when YouTube can't be reached and offer Try again, instead of an empty page or a prompt to search.\n- **Errors show right away**: A page that can't load shows its error after one quick retry, not after 40 seconds of loading.\n- **Lyrics come back**: A lookup that failed offline is no longer remembered as \"no lyrics\" for a week, and the lyrics page says when it couldn't connect.\n- **Honest update check**: \"You're up to date\" only after a real check; Check automatically now works; turning betas off hides beta updates.\n- **Playing from goes somewhere real**: Tapping it no longer opens a \"mix was refreshed\" page for Quick picks and other Home sections.\n- **Readable queue**: The song that's playing is readable on every cover colour.\n- **Radio stays put**: Starting something else while a radio loads no longer adds the radio's songs to your new queue.\n- **Steadier playback**: Fixed a crash when the next song was lined up for gapless play.\n- **Settings tidied**: No more card inside a card in Storage, Sync and Library.\n- **Smaller fixes**: One More button on playlists, Alt + Left goes back on desktop, charts show a loading state, Today's pick names your country, and a few crashes when leaving screens mid-load.\n\n",
-          "downloadURL": "https://github.com/qa-p1/yfmp/releases/download/v0.4.0/YFMP-0.4.0-iOS-unsigned.ipa",
-          "size": 14835243
+          "version": "0.5.0",
+          "buildVersion": "140",
+          "date": "2026-12-23T09:24:52Z",
+          "localizedDescription": "## 0.5.0 - 2026-12-22\r\n\r\n- **A new look**: yfmp now shares its design with the other yf apps: the yfmp. wordmark, the Bricolage typeface, orange buttons, rounder cards and calmer colours in both light and dark. The player and lyrics keep their layout.\r\n- **See the song move**: The mini player fills with a wave in the cover's colour as the song plays.\r\n- **Orange by default**: Marigold is the standard accent; crimson and the others are still in Settings, Appearance.\r\n- **Home knows your artists right away**: Picking artists on first run now reloads Home at once instead of showing random songs for up to half an hour.\r\n- **Settings change every time**: Changing the same setting twice in a row, like light and then back to dark, now takes effect both times.\r\n- **Right numbers in Insights**: Listening time by day and hour no longer loses up to a minute per song, and the busiest day is never one with 0 minutes.\r\n- **No empty albums**: When YouTube sends an empty page, yfmp asks again and then says what happened, instead of opening an album with 0 songs and remembering it for hours.\r\n- **Artist photos look right**: Photos no longer have a line across them, aren't washed out in light mode, and show the face in wide windows.\r\n- **Readable queue**: Artist names and icons in the queue are readable on bright covers.\r\n- **Lists line up**: Songs in playlists, history and search start at the same edge as their headings.\r\n\r\n",
+          "downloadURL": "https://github.com/qa-p1/yfmp/releases/download/v0.5.0/YFMP-0.5.0-iOS-unsigned.ipa",
+          "size": 15036979
         }
       ]
     }
