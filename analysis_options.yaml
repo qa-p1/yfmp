@@ -9,6 +9,8 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # The shared kit has its own rules and checks.
+    - packages/yf_kit/**
   language:
     strict-casts: true
     strict-raw-types: true

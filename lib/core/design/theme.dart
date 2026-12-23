@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yf_kit/yf_kit.dart' show yfFont;
 
 import 'colors.dart';
 import 'tokens.dart';
@@ -37,7 +38,7 @@ ThemeData buildTheme(YColors c) {
     labelLarge: TypeScale.callout,
     labelMedium: TypeScale.subhead,
     labelSmall: TypeScale.micro,
-  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: 'Inter');
+  ).apply(bodyColor: c.text1, displayColor: c.text1, fontFamily: yfFont);
 
   final scheme = ColorScheme(
     brightness: c.brightness,
@@ -59,7 +60,7 @@ ThemeData buildTheme(YColors c) {
     outlineVariant: c.line,
   );
 
-  final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.pill));
+  RoundedRectangleBorder round(double r) => RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
 
   return ThemeData(
     useMaterial3: true,
@@ -67,32 +68,24 @@ ThemeData buildTheme(YColors c) {
     colorScheme: scheme,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    fontFamily: 'Inter',
+    fontFamily: yfFont,
     textTheme: text,
-    extensions: [YColorsExt(c)],
-    splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
+    extensions: [YColorsExt(c), c.palette],
+    // A press is a soft tint that fades fast, like an iOS list row. A
+    // ripple or sparkle stays lit while the next page slides in.
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: c.text1.withValues(alpha: c.isDark ? 0.07 : 0.06),
+    hoverColor: c.text1.withValues(alpha: 0.04),
+    focusColor: c.text1.withValues(alpha: 0.08),
     visualDensity: VisualDensity.standard,
-    // Selected tab: a soft accent pill with an accent icon. A solid accent
-    // pill under an accent icon made the selected icon invisible.
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: c.bg,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      indicatorColor: c.accent.withValues(alpha: c.isDark ? 0.18 : 0.14),
-      indicatorShape: pill,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(size: 24, color: s.contains(WidgetState.selected) ? c.accentText : c.text2)),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TypeScale.micro.copyWith(color: s.contains(WidgetState.selected) ? c.text1 : c.text2, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500),
-      ),
-    ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: c.surface1,
-      indicatorColor: c.accent.withValues(alpha: c.isDark ? 0.18 : 0.14),
-      indicatorShape: pill,
+      backgroundColor: c.bg,
+      indicatorColor: c.accentSoft,
+      indicatorShape: round(Radii.art),
       selectedIconTheme: IconThemeData(color: c.accentText),
       unselectedIconTheme: IconThemeData(color: c.text2),
-      selectedLabelTextStyle: TypeScale.micro.copyWith(color: c.text1, fontWeight: FontWeight.w700),
+      selectedLabelTextStyle: TypeScale.micro.weight(650).copyWith(color: c.text1),
       unselectedLabelTextStyle: TypeScale.micro.copyWith(color: c.text2),
     ),
     dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
@@ -113,10 +106,10 @@ ThemeData buildTheme(YColors c) {
       style: FilledButton.styleFrom(
         backgroundColor: c.accent,
         foregroundColor: c.onAccent,
-        textStyle: TypeScale.callout.copyWith(fontWeight: FontWeight.w600),
+        textStyle: TypeScale.callout.weight(600),
         minimumSize: const Size(64, 44),
         padding: const EdgeInsets.symmetric(horizontal: Space.l),
-        shape: pill,
+        shape: round(Radii.control),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -124,28 +117,28 @@ ThemeData buildTheme(YColors c) {
         foregroundColor: c.text1,
         backgroundColor: c.surface2,
         side: BorderSide.none,
-        textStyle: TypeScale.callout.copyWith(fontWeight: FontWeight.w600),
+        textStyle: TypeScale.callout.weight(600),
         minimumSize: const Size(64, 44),
         padding: const EdgeInsets.symmetric(horizontal: Space.l),
-        shape: pill,
+        shape: round(Radii.control),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.accentText,
-        textStyle: TypeScale.callout.copyWith(fontWeight: FontWeight.w600),
-        shape: pill,
+        textStyle: TypeScale.callout.weight(600),
+        shape: round(Radii.chip),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.surface2,
+      fillColor: c.isDark ? c.surface2 : c.surface1,
       hintStyle: TypeScale.body.copyWith(color: c.text2),
       contentPadding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.control),
-        borderSide: BorderSide(color: c.accentText, width: 2),
+        borderSide: BorderSide(color: c.accent, width: 2),
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -153,20 +146,36 @@ ThemeData buildTheme(YColors c) {
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : c.surface3),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    sliderTheme: SliderThemeData(activeTrackColor: c.accentText, inactiveTrackColor: c.surface3, thumbColor: c.accentText, overlayColor: c.accent.withValues(alpha: 0.12), trackHeight: 4),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accentText, linearTrackColor: c.surface3),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: c.accent,
+      inactiveTrackColor: c.text1.withValues(alpha: 0.14),
+      thumbColor: c.accent,
+      overlayColor: c.text1.withValues(alpha: 0.08),
+      trackHeight: 6,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8, pressedElevation: 2),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      showValueIndicator: ShowValueIndicator.onDrag,
+      valueIndicatorColor: c.surface3,
+      valueIndicatorTextStyle: TypeScale.footnote.weight(650).copyWith(color: c.text1),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.accent, linearTrackColor: c.text1.withValues(alpha: 0.14), circularTrackColor: Colors.transparent),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface1,
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: c.surface1,
       showDragHandle: true,
-      dragHandleColor: c.text3,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
+      dragHandleColor: c.text1.withValues(alpha: 0.22),
+      dragHandleSize: const Size(36, 5),
+      elevation: 0,
+      modalElevation: 0,
+      modalBarrierColor: const Color(0x99000000),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.modal))),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: c.surface1,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sheet)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.modal)),
       titleTextStyle: TypeScale.title2.copyWith(color: c.text1),
       contentTextStyle: TypeScale.body.copyWith(color: c.text2),
     ),
@@ -174,15 +183,12 @@ ThemeData buildTheme(YColors c) {
       color: c.surface1,
       surfaceTintColor: Colors.transparent,
       textStyle: TypeScale.callout.copyWith(color: c.text1),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-        side: BorderSide(color: c.line),
-      ),
+      shape: round(Radii.control),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: c.isDark ? c.surface3 : c.text1,
-      contentTextStyle: TypeScale.callout.copyWith(color: c.isDark ? c.text1 : c.bg),
-      actionTextColor: c.isDark ? c.accentText : c.accent,
+      backgroundColor: c.text1,
+      contentTextStyle: TypeScale.callout.copyWith(color: c.bg),
+      actionTextColor: c.isDark ? c.onAccent : c.accentSoft,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.control)),
     ),
@@ -192,7 +198,7 @@ ThemeData buildTheme(YColors c) {
       labelStyle: TypeScale.callout.copyWith(color: c.text1),
       secondaryLabelStyle: TypeScale.callout.copyWith(color: c.onAccent),
       side: BorderSide.none,
-      shape: pill,
+      shape: round(Radii.chip),
       showCheckmark: false,
     ),
     tooltipTheme: TooltipThemeData(

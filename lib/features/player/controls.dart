@@ -24,6 +24,7 @@ class PlayerControls {
   }
 
   Future<void> toggle() => remote ? _remote('toggle') : ref.read(servicesProvider).player.toggle();
+  Future<void> retry() => ref.read(servicesProvider).player.retry();
   Future<void> next() => remote ? _remote('next') : ref.read(servicesProvider).player.next();
   Future<void> previous() => remote ? _remote('previous') : ref.read(servicesProvider).player.previous();
   Future<void> seek(Duration d) => remote ? _remote('seek', {'ms': d.inMilliseconds}) : ref.read(servicesProvider).player.seek(d);

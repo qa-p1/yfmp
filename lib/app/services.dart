@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,6 +16,7 @@ import '../data/repositories/library_repository.dart';
 import '../data/repositories/playlist_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/sync_writer.dart';
+import '../engine/artwork/artwork_store.dart';
 import '../engine/audio/playback_controller.dart';
 import '../engine/audio/stream_service.dart';
 import '../engine/backup/backup_service.dart';
@@ -30,6 +32,8 @@ import '../engine/platform/widgets/widget_writer.dart';
 import '../engine/recommendations/home_feed.dart';
 import '../engine/recommendations/mixes.dart';
 import '../engine/recommendations/palette.dart';
+import '../engine/recommendations/personal_home.dart';
+import '../engine/recommendations/taste_service.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/secure_store.dart';
 import '../engine/sync/sync_engine.dart';
@@ -79,6 +83,8 @@ class AppServices {
     required this.downloads,
     required this.local,
     required this.mixes,
+    required this.personal,
+    required this.taste,
     required this.home,
     required this.palettes,
     required this.insights,
@@ -109,6 +115,8 @@ class AppServices {
   final DownloadManager downloads;
   final LocalLibrary local;
   final MixesBuilder mixes;
+  final PersonalHomeService personal;
+  final TasteService taste;
   final HomeService home;
   final PaletteService palettes;
   final InsightsService insights;
@@ -155,13 +163,16 @@ class AppServices {
     final cache = CacheRepository(db);
     final connectivity = Connectivity();
     final it = InnerTube(visitorData: await db.kvGet('visitor_data'), onVisitorData: (v) => unawaited(db.kvSet('visitor_data', v)), gl: regionFromLocale(Platform.localeName));
+    // Fetch the web config now, off the play path (plays don't wait for it).
+    unawaited(it.ensureBootstrapped());
     final remoteConfig = RemoteConfig(db, it);
     await remoteConfig.applyCached();
     final yt = YouTubeMusic(it);
     final resolver = PlaybackResolver(it);
     final streams = StreamService(db: db, cache: cache, resolver: resolver, settings: settings, cacheDir: dirs.streamCache);
     await streams.start();
-    final player = PlaybackController(locator: streams, library: library, settings: settings, yt: yt, db: db);
+    final taste = TasteService(db: db, library: library);
+    final player = PlaybackController(locator: streams, library: library, settings: settings, yt: yt, db: db, taste: taste);
     final lyrics = LyricsService(
       library: library,
       cache: cache,
@@ -169,7 +180,8 @@ class AppServices {
       yt: yt,
     );
     final downloadsDir = settings.get(Settings.downloadFolder).isNotEmpty ? Directory(settings.get(Settings.downloadFolder)) : dirs.downloads;
-    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir, cache: cache);
+    final artwork = ArtworkStore.shared = ArtworkStore(cacheDir: dirs.artCache, keepDir: dirs.artKept, fetch: ArtworkStore.httpFetcher(http.Client()));
+    final downloads = DownloadManager(db: db, library: library, settings: settings, resolver: resolver, lyrics: lyrics, dir: downloadsDir, cache: cache, artwork: artwork);
     final local = LocalLibrary(db: db, library: library, musicDir: dirs.music, artDir: dirs.art, deviceId: deviceId, copyOnImport: Platform.isAndroid || Platform.isIOS);
     final secure = SecureStore(dirs.support);
     final sync = SyncEngine(
@@ -184,7 +196,7 @@ class AppServices {
     final s = AppServices._(
       db: db,
       deviceId: deviceId,
-      version: info.version,
+      version: releaseVersion(info.version),
       dirs: dirs,
       writer: writer,
       settings: settings,
@@ -200,11 +212,13 @@ class AppServices {
       downloads: downloads,
       local: local,
       mixes: MixesBuilder(db: db, library: library, yt: yt),
-      home: HomeService(yt, cache),
+      personal: PersonalHomeService(db: db, library: library, yt: yt, taste: taste),
+      taste: taste,
+      home: HomeService(yt, cache, taste: taste),
       palettes: PaletteService(cache),
       insights: InsightsService(db, library),
       backup: BackupService(db, coversDir: dirs.covers),
-      updates: UpdateChecker(db, info.version),
+      updates: UpdateChecker(db, releaseVersion(info.version)),
       remoteConfig: remoteConfig,
       secure: secure,
       sync: sync,
@@ -264,8 +278,9 @@ class AppServices {
     await db.delete(db.lyricsCache).go();
     await db.delete(db.artworkPalettes).go();
     yt.clearCaches();
-    if (dirs.art.existsSync()) await dirs.art.delete(recursive: true);
-    await dirs.art.create(recursive: true);
+    // Not dirs.art: it holds the covers of your own music files, which the
+    // library points at and only a fresh import would bring back.
+    await ArtworkStore.shared?.clearCache();
   }
 
   /// Settings › Reset › Reset app: caches, this device's settings and sync
@@ -295,6 +310,7 @@ class AppServices {
     for (final d in [dirs.downloads, dirs.music, dirs.art, dirs.covers, dirs.streamCache]) {
       if (d.existsSync()) await d.delete(recursive: true);
     }
+    await ArtworkStore.shared?.clearAll();
   }
 
   /// Work that waits for the first frame (spec 05 §5 step 5).
@@ -302,6 +318,8 @@ class AppServices {
     unawaited(connectivity.start());
     unawaited(remoteConfig.refresh());
     unawaited(downloads.init());
+    unawaited(ArtworkStore.shared?.prune());
+    unawaited(cache.forgetOldLyricsMisses());
     unawaited(local.init());
     unawaited(() async {
       await sync.start();
@@ -329,6 +347,10 @@ class AppServices {
         if (missing.isNotEmpty) await downloads.enqueue(missing);
       }
     }());
+    // Settings › Downloads › Smart downloads: once after startup, then every 6 hours.
+    Future<void> smart() => downloads.syncSmart().then((_) {}, onError: (Object e) => Log.w('boot', 'smart downloads failed', e));
+    Timer(const Duration(seconds: 30), () => unawaited(smart()));
+    Timer.periodic(const Duration(hours: 6), (_) => unawaited(smart()));
     if (isDesktop) {
       desktop = DesktopIntegration(player: player, settings: settings, library: library, onShowToast: toasts.add);
       unawaited(desktop!.start());
@@ -349,6 +371,8 @@ class AppDirs {
   Directory get art => Directory('${support.path}/art');
   Directory get covers => Directory('${support.path}/covers');
   Directory get streamCache => Directory('${cacheRoot.path}/stream');
+  Directory get artCache => Directory('${cacheRoot.path}/artwork');
+  Directory get artKept => Directory('${support.path}/artwork');
 
   static Future<AppDirs> resolve() async {
     final d = AppDirs(await getApplicationSupportDirectory(), await getApplicationCacheDirectory());

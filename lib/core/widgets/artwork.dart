@@ -8,6 +8,7 @@ import '../design/icons.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../utils/format.dart';
+import 'disk_art.dart';
 
 /// Cover art decoded at display size with a 150 ms fade and a music-note
 /// placeholder (spec 02 §8 `ArtworkImage`). Decorative for screen readers.
@@ -38,7 +39,7 @@ class ArtworkImage extends StatelessWidget {
       Widget err(BuildContext _, Object _, StackTrace? _) => placeholder;
       image = u.startsWith('file:')
           ? Image.file(File(Uri.parse(u).toFilePath()), cacheWidth: px, fit: BoxFit.cover, frameBuilder: frame, errorBuilder: err)
-          : Image.network(sizedArtwork(u, px), cacheWidth: px, fit: BoxFit.cover, frameBuilder: frame, errorBuilder: err);
+          : Image(image: ResizeImage.resizeIfNeeded(px, null, remoteArt(sizedArtwork(u, px))), fit: BoxFit.cover, frameBuilder: frame, errorBuilder: err);
       image = Stack(fit: StackFit.expand, children: [placeholder, image]);
     }
     return ExcludeSemantics(
@@ -121,7 +122,7 @@ class _BlurredArtState extends State<BlurredArt> {
       return;
     }
     try {
-      final ImageProvider src = u.startsWith('file:') ? FileImage(File(Uri.parse(u).toFilePath())) : NetworkImage(sizedArtwork(u, 120));
+      final ImageProvider src = u.startsWith('file:') ? FileImage(File(Uri.parse(u).toFilePath())) : remoteArt(sizedArtwork(u, 120));
       final info = await _resolve(ResizeImage(src, width: _n, allowUpscaling: true));
       final w = info.image.width.toDouble();
       final h = info.image.height.toDouble();

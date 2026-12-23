@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import '../../core/errors/app_failure.dart';
@@ -8,31 +9,43 @@ import '../../data/db/database.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../models.dart';
+import '../recommendations/taste.dart';
+import '../recommendations/taste_service.dart';
 import '../youtube/youtube_music.dart';
 import 'deck.dart';
 import 'filter_chain.dart';
 import 'playback_state.dart';
+import 'playback_timings.dart';
 import 'queue.dart';
 
 /// Where a track's audio comes from: a downloaded/local file, a cached
 /// stream, or the loopback proxy (spec 04 §6). Throws [AppFailure].
 abstract interface class TrackLocator {
-  Future<String> urlFor(Track t);
+  /// A URL or path mpv can open. [playNow] starts fetching it at once.
+  Future<String> urlFor(Track t, {bool playNow = false});
+
+  /// Resolves the link so a later [urlFor] is instant.
   Future<void> warm(Track t);
+
+  /// Fetches the song's bytes ahead of time.
   Future<void> prebuffer(Track t);
+
+  /// Stops fetching a song that's no longer coming up.
+  void release(String trackId);
   Future<double?> loudnessFor(Track t);
 }
 
 /// Single writer of playback state (spec 04 §1, 05 §4.2). Every surface —
 /// UI, media sessions, Connect, shortcuts — calls these intents.
 class PlaybackController {
-  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db});
+  PlaybackController({required this.locator, required this.library, required this.settings, required this.yt, required this.db, this.taste});
 
   final TrackLocator locator;
   final LibraryRepository library;
   final SettingsRepository settings;
   final YouTubeMusic yt;
   final AppDatabase db;
+  final TasteService? taste;
 
   PlayQueue _queue = PlayQueue();
   PlayQueue get queue => _queue;
@@ -70,6 +83,12 @@ class PlaybackController {
   bool _crossfading = false;
   bool _autoplayLoading = false;
   int _openSeq = 0;
+
+  /// Start times of recent plays (tap → audible), shown in Settings.
+  final timings = PlaybackTimings();
+  PlayStopwatch? _startWatch;
+  Timer? _settleTimer;
+  String? _fetchingId;
   DateTime _lastPosEmit = DateTime(0);
   double? _currentGain;
   double? _standbyGain;
@@ -79,7 +98,7 @@ class PlaybackController {
   Future<void> init() async {
     for (final d in _decks) {
       await d.configure();
-      await d.setFilter(_filterFor(null));
+      await d.applyChain(_chainFor(null));
     }
     _attach(0);
     _attach(1);
@@ -123,7 +142,8 @@ class PlaybackController {
       ..add(
         s.error.listen((e) {
           Log.w('deck', '${d.name}: $e');
-          if (i == _active) _deckFailed = true;
+          // The deck recovers from a filter failure by itself.
+          if (i == _active && !Deck.isFilterError(e)) _deckFailed = true;
         }),
       );
   }
@@ -184,17 +204,24 @@ class PlaybackController {
     await playContext(QueueContext(type: 'radio', id: seed.id, title: seed.title), [seed]);
     final vid = seed.videoId;
     if (vid == null) return;
+    final ctx = queue.context;
     try {
       final radio = await yt.radio(vid);
+      // Something else started playing while the radio loaded: leave that
+      // queue alone instead of adding this radio's songs to it.
+      if (!identical(queue.context, ctx)) return;
       queue.addToQueue(radio.where((t) => t.id != seed.id).toList());
       _queueChanged();
     } on AppFailure catch (e) {
-      _errorCtrl.add(e);
+      if (identical(queue.context, ctx)) _errorCtrl.add(e);
     }
   }
 
   Future<void> play() async {
     if (queue.current == null) return;
+    // After a failed open the deck may still hold the previous song: play
+    // means "try this one again", not "resume that one".
+    if (_state.error != null) return retry();
     if (_deck.trackId == null) {
       final at = _resumeAt;
       _resumeAt = null;
@@ -205,6 +232,12 @@ class PlaybackController {
   }
 
   Future<void> pause() => _deck.player.pause();
+
+  /// Opens the current song again from the start (Retry after a failure).
+  Future<void> retry() {
+    _failStreak = 0;
+    return _startCurrent();
+  }
 
   Future<void> toggle() => _state.playing ? pause() : play();
 
@@ -324,8 +357,8 @@ class PlaybackController {
   Future<void> applySound() async {
     final s = settings.sound;
     _applySpeed(s);
-    await _deck.setFilter(_filterFor(_currentGain));
-    await _standby.setFilter(_filterFor(_standbyGain));
+    await _deck.applyChain(_chainFor(_currentGain));
+    await _standby.applyChain(_chainFor(_standbyGain));
   }
 
   void _applySpeed(SoundSettings s) {
@@ -336,7 +369,14 @@ class PlaybackController {
     _emit(_state.copyWith(speed: s.speed));
   }
 
-  String _filterFor(double? loudnessDb) => buildAudioFilter(settings.sound, trackGainDb: normalizationGainDb(loudnessDb: loudnessDb));
+  /// Filters this device's player actually has (spec 04 §7).
+  final FilterSupport _filters = FilterSupport.current(isLinux: Platform.isLinux);
+
+  AudioChain _chainFor(double? loudnessDb) => buildAudioChain(
+    settings.sound,
+    trackGainDb: normalizationGainDb(loudnessDb: loudnessDb),
+    support: _filters,
+  );
 
   // ---------------------------------------------------- sleep and A–B
 
@@ -400,18 +440,21 @@ class PlaybackController {
     _deckFailed = false;
     _pos = PositionState(start ?? Duration.zero, Duration.zero, Duration(milliseconds: t.durationMs ?? 0));
     _posCtrl.add(_pos);
+    final watch = _startWatch = PlayStopwatch(t.id);
+    _releasePrevious(t);
     try {
-      final url = await locator.urlFor(t);
+      // Deck housekeeping runs while the link resolves, not after it.
+      final prep = Future.wait([_standby.stop(), _deck.setVolume(_state.volume), _deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no')]);
+      final url = await locator.urlFor(t, playNow: true);
+      watch.markResolved(url);
+      await prep;
       if (seq != _openSeq) return;
       _currentGain = await locator.loudnessFor(t);
-      await _standby.stop();
-      await _deck.setFilter(_filterFor(_currentGain));
-      await _deck.setVolume(_state.volume);
-      await _deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no');
+      await _deck.applyChain(_chainFor(_currentGain));
       await _deck.open(url, t.id, play: play, start: start);
       _beginListen(t);
       unawaited(_refreshGaplessNext());
-      unawaited(_warmUpcoming());
+      _scheduleUpcoming(seq);
     } on AppFailure catch (e) {
       if (seq != _openSeq) return;
       Log.w('playback', 'cannot play ${t.id}', e);
@@ -474,7 +517,7 @@ class PlaybackController {
     }
     _finishListen();
     _currentGain = await locator.loudnessFor(t);
-    await _deck.setFilter(_filterFor(_currentGain));
+    await _deck.applyChain(_chainFor(_currentGain));
     _emit(
       _state.copyWith(
         track: t,
@@ -524,6 +567,13 @@ class PlaybackController {
 
   void _onPosition(int deck, Duration p) {
     if (deck != _active) return;
+    final w = _startWatch;
+    if (w != null && p > Duration.zero && w.trackId == _deck.trackId) {
+      _startWatch = null;
+      final t = w.finish();
+      timings.add(t);
+      Log.i('playback', 'start ${t.source.name} ${t.audible.inMilliseconds} ms (resolved ${t.resolved.inMilliseconds} ms)');
+    }
     if (p > const Duration(seconds: 2)) {
       // The file is playing: any earlier error came from prefetching the
       // gapless next entry, not from this track.
@@ -573,7 +623,7 @@ class PlaybackController {
     try {
       final url = await locator.urlFor(next);
       _standbyGain = await locator.loudnessFor(next);
-      await _standby.setFilter(_filterFor(_standbyGain));
+      await _standby.applyChain(_chainFor(_standbyGain));
       await _standby.setVolume(0);
       await _standby.open(url, next.id);
       final out = _deck;
@@ -634,6 +684,31 @@ class PlaybackController {
     for (final t in up) {
       unawaited(locator.warm(t));
     }
+    // The very next song is fetched whole, so a skip plays from disk.
+    if (up.isNotEmpty && _prebuffered != up.first.id) {
+      _prebuffered = up.first.id;
+      unawaited(locator.prebuffer(up.first));
+    }
+  }
+
+  /// Warms what's coming once the user has settled on a song (OpenTune's
+  /// 600 ms settle), so rapid skipping doesn't start a fetch per skip.
+  void _scheduleUpcoming(int seq) {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(const Duration(milliseconds: 600), () {
+      if (seq == _openSeq) unawaited(_warmUpcoming());
+    });
+  }
+
+  /// Stops background fetching of the song we just left, unless it's
+  /// coming up again next.
+  void _releasePrevious(Track now) {
+    final prev = _fetchingId;
+    _fetchingId = now.id;
+    if (prev == null || prev == now.id) return;
+    final next = queue.peekNext();
+    if (next?.id == prev) return;
+    locator.release(prev);
   }
 
   /// Autoplay radio when ≤ 2 tracks remain (spec 04 §4).
@@ -655,9 +730,12 @@ class PlaybackController {
       for (final t in radio) {
         if (known.contains(t.id) || !keys.add(_versionKey(t))) continue;
         fresh.add(t);
-        if (fresh.length >= 20) break;
       }
-      queue.setAutoplay(fresh);
+      // Ranked by your taste, with artists spread out and nothing from the
+      // last three hours (plan D2). Without taste, the radio order stays.
+      final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+      final ranked = rankTracks(fresh, profile, skipPlayedWithin: const Duration(hours: 3), after: [...queue.playedTracks, seed]);
+      queue.setAutoplay(ranked.take(20).toList());
       _queueChanged();
     } on AppFailure catch (e) {
       Log.i('playback', 'autoplay failed: $e');

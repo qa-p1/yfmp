@@ -63,8 +63,12 @@ class LibraryRepository {
     updatedBy: s.device,
   );
 
+  /// A stored song whose artist was lost when it was saved.
+  static bool noArtists(TrackRow r) => r.artistsJson == '[]' || r.artistsJson.isEmpty;
+
   /// Stores track metadata the first time personal data references it, and
-  /// fills in missing artwork/duration later without churning sync.
+  /// fills in missing artwork, length, album or artist later without
+  /// churning sync.
   Future<void> ensureTracks(Iterable<Track> tracks, {String? localDeviceId}) async {
     final list = tracks.toList();
     if (list.isEmpty) return;
@@ -72,11 +76,22 @@ class LibraryRepository {
     await db.transaction(() async {
       for (final t in list) {
         final e = existing[t.id];
-        final needsUpdate = e == null || (e.artworkUrl == null && t.artworkUrl != null) || (e.durationMs == null && t.durationMs != null) || (e.albumId == null && t.albumId != null);
+        final needsUpdate =
+            e == null ||
+            (e.artworkUrl == null && t.artworkUrl != null) ||
+            (e.durationMs == null && t.durationMs != null) ||
+            (e.albumId == null && t.albumId != null) ||
+            (noArtists(e) && t.artists.isNotEmpty);
         if (!needsUpdate) continue;
         final merged = e == null
             ? t
-            : rowToTrack(e).copyWith(artworkUrl: e.artworkUrl ?? t.artworkUrl, durationMs: e.durationMs ?? t.durationMs, albumId: e.albumId ?? t.albumId, albumTitle: e.albumTitle ?? t.albumTitle);
+            : rowToTrack(e).copyWith(
+                artworkUrl: e.artworkUrl ?? t.artworkUrl,
+                durationMs: e.durationMs ?? t.durationMs,
+                albumId: e.albumId ?? t.albumId,
+                albumTitle: e.albumTitle ?? t.albumTitle,
+                artists: noArtists(e) ? t.artists : null,
+              );
         final row = _trackRow(merged, sync.stamp(), localDeviceId: localDeviceId ?? e?.localDeviceId, localRelPath: e?.localRelPath);
         await put(db.tracks, row, 'tracks', row.id);
       }

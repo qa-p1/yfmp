@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>YFMP</string>
+	<string>yfmp</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -52,9 +52,9 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>YFMP uses the camera only to scan the pairing QR code when you link a device.</string>
+	<string>yfmp uses the camera only to scan the pairing QR code when you link a device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>YFMP reads files you pick to import music or backups.</string>
+	<string>yfmp reads files you pick to import music or backups.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

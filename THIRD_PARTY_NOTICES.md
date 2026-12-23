@@ -9,8 +9,8 @@ Dart and Flutter package licences are also shown in the app under **About → Li
 | [libmpv / mpv](https://github.com/mpv-player/mpv) via [media_kit](https://github.com/media-kit/media-kit) | Audio playback and filters | LGPL-2.1-or-later (bundled builds from `media_kit_libs_*`) |
 | [FFmpeg](https://ffmpeg.org) (inside the libmpv builds) | Decoding | LGPL-2.1-or-later |
 | [SQLite](https://sqlite.org) via drift / sqlite3 | Local database | Public domain |
-| [Inter](https://rsms.me/inter/) (`assets/fonts/InterVariable.ttf`) | UI typeface | SIL Open Font License 1.1, see `assets/licenses/Inter-OFL.txt` |
-| [Phosphor Icons](https://phosphoricons.com) (`assets/fonts/Phosphor-*.ttf`) | Icons | MIT, see `assets/licenses/Phosphor-MIT.txt` |
+| [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) (`packages/yf_kit/fonts/BricolageGrotesque.ttf`) | Typeface | SIL Open Font License 1.1, see `assets/licenses/BricolageGrotesque-OFL.txt` |
+| [Phosphor Icons](https://phosphoricons.com) (`packages/yf_kit/fonts/Phosphor-*.ttf`) | Icons | MIT, see `assets/licenses/Phosphor-MIT.txt` |
 | [lrclib.net](https://lrclib.net) | Synced lyrics lookups (network service) | Service terms of lrclib |
 
 On Linux the `.deb` and AppImage use the system `libmpv`; its licence depends on how your

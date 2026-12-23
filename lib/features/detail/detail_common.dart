@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,15 +7,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/design/glass.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/basics.dart';
+import '../../core/widgets/rise_in.dart';
 import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../common/menus.dart';
+import '../common/sheets.dart';
 import '../common/toast.dart';
 import '../common/track_row.dart';
 
@@ -40,7 +44,7 @@ class _DetailScaffoldState extends State<DetailScaffold> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      final o = ((_scroll.offset - 220) / 80).clamp(0.0, 1.0);
+      final o = ((_scroll.offset - 240) / 70).clamp(0.0, 1.0);
       if (o != _opacity) setState(() => _opacity = o);
     });
   }
@@ -54,16 +58,30 @@ class _DetailScaffoldState extends State<DetailScaffold> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.miniPlayerHeight + Space.xl : Space.x3;
-    Widget list = CustomScrollView(
-      controller: _scroll,
-      slivers: [
-        SliverToBoxAdapter(child: widget.header),
-        ...widget.slivers,
-        SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
-      ],
+    final bottomPad = MediaQuery.sizeOf(context).width < Layout.compactMax ? Layout.scrollEnd : Space.x3;
+    Widget list = RiseScope(
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        controller: _scroll,
+        slivers: [
+          SliverToBoxAdapter(child: widget.header),
+          ...widget.slivers,
+          SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
+        ],
+      ),
     );
-    if (widget.onRefresh != null) list = RefreshIndicator(onRefresh: widget.onRefresh!, child: list);
+    if (widget.onRefresh case final refresh?) {
+      list = RefreshIndicator.adaptive(
+        onRefresh: () async {
+          unawaited(HapticFeedback.lightImpact());
+          await refresh();
+        },
+        color: c.text1,
+        backgroundColor: c.surface2,
+        edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+        child: list,
+      );
+    }
     final canPop = GoRouter.of(context).canPop();
     return Scaffold(
       backgroundColor: c.bg,
@@ -75,37 +93,114 @@ class _DetailScaffoldState extends State<DetailScaffold> {
             left: 0,
             right: 0,
             top: 0,
-            child: ColoredBox(
-              color: c.bg.withValues(alpha: _opacity * 0.96),
-              child: SafeArea(
-                bottom: false,
-                child: SizedBox(
-                  height: 52,
-                  child: Row(
-                    children: [
-                      const SizedBox(width: Space.xs),
-                      if (canPop) YIconButton(icon: YIcons.back, label: 'Back', onPressed: () => context.pop()),
-                      Expanded(
-                        child: Opacity(
-                          opacity: _opacity,
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TypeScale.headline.copyWith(color: c.text1),
-                          ),
-                        ),
-                      ),
-                      ...widget.actions,
-                      const SizedBox(width: Space.xs),
-                    ],
-                  ),
-                ),
-              ),
+            child: DetailBar(
+              progress: _opacity,
+              title: widget.title,
+              leading: canPop ? YIconButton(icon: YIcons.back, label: 'Back', size: 22, onPressed: () => context.pop()) : null,
+              actions: widget.actions,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The bar over a collection page. At the top it's clear and its buttons
+/// sit in small frosted circles so they read over any cover; as the header
+/// scrolls away it frosts over, the title rises into place and a hairline
+/// marks the edge.
+class DetailBar extends StatelessWidget {
+  const DetailBar({required this.progress, required this.title, this.leading, this.actions = const [], super.key});
+
+  /// 0 at the top of the page, 1 once the header has scrolled away.
+  final double progress;
+  final String title;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = progress.clamp(0.0, 1.0);
+    final blur = glassBlurSupported && !MediaQuery.highContrastOf(context);
+    Widget bar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.bg.withValues(alpha: t * (blur ? 0.72 : 0.97)),
+        border: Border(
+          bottom: BorderSide(color: c.line.withValues(alpha: t)),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            children: [
+              const SizedBox(width: Space.xs),
+              if (leading is YIconButton) BarFrost(solid: t, child: leading!) else if (leading != null) leading!,
+              const SizedBox(width: Space.xs),
+              Expanded(
+                child: Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, 10 * (1 - t)),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TypeScale.headline.weight(700).copyWith(color: c.text1),
+                    ),
+                  ),
+                ),
+              ),
+              for (final a in actions)
+                if (a is YIconButton) BarFrost(solid: t, child: a) else a,
+              const SizedBox(width: Space.xs),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (blur && t > 0.01) {
+      bar = ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24 * t, sigmaY: 24 * t),
+          child: bar,
+        ),
+      );
+    }
+    return bar;
+  }
+}
+
+/// Puts an icon button in a frosted circle while the bar is clear, so it
+/// stays readable over a bright cover, and fades the circle as the bar fills.
+class BarFrost extends StatelessWidget {
+  const BarFrost({required this.child, this.solid = 0, super.key});
+  final Widget child;
+
+  /// How far the bar behind has filled in, 0 to 1.
+  final double solid;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = 1 - solid.clamp(0.0, 1.0);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IgnorePointer(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.colors.bg.withValues(alpha: 0.42 * a),
+            ),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }
@@ -365,7 +460,6 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
               bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeSearch},
               child: TextField(
                 controller: _query,
-                autofocus: true,
                 onChanged: (_) => setState(() {}),
                 style: TypeScale.callout.copyWith(color: c.text1),
                 decoration: InputDecoration(
@@ -390,16 +484,22 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
           const Spacer(),
         ],
         if (widget.sortable)
-          PopupMenuButton<TrackSort>(
-            tooltip: 'Sort',
-            icon: Icon(YIcons.sort, color: _sort == TrackSort.custom ? c.text1 : c.accentText),
-            initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (_) => [
-              for (final o in TrackSort.values)
-                if (o != TrackSort.added || widget.addedAt != null)
-                  if (o != TrackSort.album || !widget.numbered) PopupMenuItem(value: o, child: Text(o.label)),
-            ],
+          YIconButton(
+            icon: YIcons.sort,
+            label: 'Sort',
+            color: _sort == TrackSort.custom ? null : c.accentText,
+            onPressed: () async {
+              final v = await pickOne(
+                context,
+                title: 'Sort by',
+                value: _sort,
+                options: {
+                  for (final o in TrackSort.values)
+                    if ((o != TrackSort.added || widget.addedAt != null) && (o != TrackSort.album || !widget.numbered)) o: o.label,
+                },
+              );
+              if (v != null && mounted) setState(() => _sort = v);
+            },
           ),
         YIconButton(icon: YIcons.select, label: 'Select songs', onPressed: () => setState(() => _selecting = true)),
       ],
@@ -431,7 +531,10 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
           ? tile
           : Row(
               children: [
-                Checkbox(value: sel, onChanged: (_) => _tap(view, pos)),
+                Padding(
+                  padding: const EdgeInsets.only(left: Space.xs, right: Space.xs),
+                  child: SelectDot(selected: sel),
+                ),
                 Expanded(child: tile),
               ],
             );
@@ -440,17 +543,21 @@ class _TrackListSliverState extends ConsumerState<TrackListSliver> {
               padding: const EdgeInsets.fromLTRB(Space.s, Space.l, 0, Space.xs),
               child: Text(
                 'Disc ${tracks[i].discNo ?? 1}',
-                style: TypeScale.footnote.copyWith(color: c.text2, fontWeight: FontWeight.w700),
+                style: TypeScale.footnote.weight(650).copyWith(color: c.text2),
               ),
             )
           : null;
-      final decorated = sel
-          ? DecoratedBox(
-              decoration: BoxDecoration(color: c.accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(Radii.control)),
+      final decorated = !_selecting
+          ? body
+          : AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              decoration: BoxDecoration(color: sel ? c.accent.withValues(alpha: 0.10) : Colors.transparent, borderRadius: BorderRadius.circular(Radii.control)),
               child: body,
-            )
-          : body;
-      return header == null ? decorated : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, decorated]);
+            );
+      return RiseIn(
+        index: pos,
+        child: header == null ? decorated : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, decorated]),
+      );
     }
 
     return SliverMainAxisGroup(
@@ -517,7 +624,7 @@ class DetailLoading extends StatelessWidget {
 
 String collectionStats(List<Track> tracks, {int? year, String? kind}) {
   final ms = tracks.fold<int>(0, (a, t) => a + (t.durationMs ?? 0));
-  return [?kind, if (year != null) '$year', plural(tracks.length, 'song'), if (ms > 0) formatLength(Duration(milliseconds: ms))].join(' · ');
+  return [?kind, if (year != null) '$year', plural(tracks.length, 'song'), if (ms > 0) formatLength(Duration(milliseconds: ms))].join(', ');
 }
 
 /// Calls [f], swallowing errors into a toast.

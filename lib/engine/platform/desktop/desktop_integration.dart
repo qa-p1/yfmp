@@ -43,7 +43,7 @@ class DesktopIntegration with TrayListener, WindowListener {
   static Future<void> prepareWindow({bool hidden = false}) async {
     if (!isDesktop) return;
     await windowManager.ensureInitialized();
-    const options = WindowOptions(size: Size(1280, 820), minimumSize: Size(360, 600), center: true, title: 'YFMP', titleBarStyle: TitleBarStyle.normal);
+    const options = WindowOptions(size: Size(1280, 820), minimumSize: Size(360, 600), center: true, title: 'yfmp', titleBarStyle: TitleBarStyle.normal);
     await windowManager.waitUntilReadyToShow(options, () async {
       if (hidden) return;
       await windowManager.show();
@@ -58,7 +58,7 @@ class DesktopIntegration with TrayListener, WindowListener {
     try {
       trayManager.addListener(this);
       await trayManager.setIcon(Platform.isWindows ? 'assets/icon/tray.ico' : 'assets/icon/tray.png', isTemplate: Platform.isMacOS);
-      await trayManager.setToolTip('YFMP');
+      await trayManager.setToolTip('yfmp');
       await _updateTray();
     } on Object catch (e) {
       Log.w('desktop', 'tray unavailable', e);
@@ -84,14 +84,14 @@ class DesktopIntegration with TrayListener, WindowListener {
       await trayManager.setContextMenu(
         Menu(
           items: [
-            MenuItem(key: 'now', label: t == null ? 'Nothing playing' : '${t.title} · ${t.artistLine}', disabled: true),
+            MenuItem(key: 'now', label: t == null ? 'Nothing playing' : '${t.title}, ${t.artistLine}', disabled: true),
             MenuItem.separator(),
             MenuItem(key: 'toggle', label: s.playing ? 'Pause' : 'Play'),
             MenuItem(key: 'next', label: 'Next'),
             MenuItem(key: 'previous', label: 'Previous'),
             MenuItem(key: 'like', label: 'Like', disabled: t == null),
             MenuItem.separator(),
-            MenuItem(key: 'show', label: 'Show YFMP'),
+            MenuItem(key: 'show', label: 'Show yfmp'),
             MenuItem(key: 'mini', label: 'Mini player'),
             MenuItem(key: 'quit', label: 'Quit'),
           ],
@@ -141,7 +141,7 @@ class DesktopIntegration with TrayListener, WindowListener {
       unawaited(windowManager.hide());
       if (!settings.get(const SettingKey<bool>('tray_hint_shown', false))) {
         unawaited(settings.set(const SettingKey<bool>('tray_hint_shown', false), true));
-        onShowToast?.call('YFMP keeps playing in the tray. Quit from the tray menu.');
+        onShowToast?.call('yfmp keeps playing in the tray. Quit from the tray menu.');
       }
     } else {
       unawaited(quit());

@@ -32,11 +32,12 @@ Future<String?> resolveAlbumId(YouTubeMusic yt, String title, String? artist) as
   return (r.albums.where((a) => a.title.trim().toLowerCase() == key).firstOrNull ?? r.albums.firstOrNull)?.id;
 }
 
-/// "Artist, Artist · Album" where every name opens its page (ANM parity).
+/// "Artist, Artist, Album" where every name opens its page (ANM parity).
 /// Credits without an id are looked up on tap and open the page directly,
-/// never a search screen. Taps on the names don't reach the row behind.
+/// never a search screen. Taps on the names don't reach the row behind;
+/// only a tap on a name's own letters counts, anywhere else is the row's.
 class CreditLine extends ConsumerStatefulWidget {
-  const CreditLine({required this.track, required this.style, this.linkColor, this.hideAlbum = false, this.prefix, this.suffix, this.maxLines = 1, this.textAlign, super.key});
+  const CreditLine({required this.track, required this.style, this.linkColor, this.hideAlbum = false, this.prefix, this.suffix, this.maxLines = 1, this.textAlign, this.underlined = false, super.key});
 
   final Track track;
   final TextStyle style;
@@ -45,11 +46,15 @@ class CreditLine extends ConsumerStatefulWidget {
   final Color? linkColor;
   final bool hideAlbum;
 
-  /// Plain text before/after the credits (e.g. "Song · ").
+  /// Plain text before/after the credits (e.g. "Song, ").
   final String? prefix;
   final String? suffix;
   final int maxLines;
   final TextAlign? textAlign;
+
+  /// Always underline the names (the players), so they read as links.
+  /// Elsewhere, such as song rows, names underline only while hovered.
+  final bool underlined;
 
   @override
   ConsumerState<CreditLine> createState() => _CreditLineState();
@@ -94,7 +99,7 @@ class _CreditLineState extends ConsumerState<CreditLine> {
     }
     _recognizers.clear();
     final t = widget.track;
-    final yt = ref.read(servicesProvider).yt;
+    YouTubeMusic yt() => ref.read(servicesProvider).yt;
     final base = widget.style;
     final spans = <InlineSpan>[];
     var n = 0;
@@ -104,13 +109,21 @@ class _CreditLineState extends ConsumerState<CreditLine> {
       final r = TapGestureRecognizer()..onTap = onTap;
       _recognizers.add(r);
       final hovered = _hover == i;
+      final color = hovered ? widget.linkColor ?? base.color : base.color;
+      // In the players, always underlined, faintly, so a name reads as
+      // something to tap; elsewhere only under a pointer.
       return TextSpan(
         text: label,
         recognizer: r,
         mouseCursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hover = i),
         onExit: (_) => setState(() => _hover = null),
-        style: hovered ? base.copyWith(color: widget.linkColor ?? base.color, decoration: TextDecoration.underline, decorationColor: widget.linkColor ?? base.color) : null,
+        style: base.copyWith(
+          color: color,
+          decoration: widget.underlined || hovered ? TextDecoration.underline : TextDecoration.none,
+          decorationColor: color?.withValues(alpha: hovered ? 1 : 0.45),
+          decorationThickness: 1,
+        ),
       );
     }
 
@@ -119,14 +132,14 @@ class _CreditLineState extends ConsumerState<CreditLine> {
     if (artists.isEmpty) spans.add(const TextSpan(text: 'Unknown artist'));
     for (final (i, a) in artists.indexed) {
       if (i > 0) spans.add(const TextSpan(text: ', '));
-      spans.add(link(a.name, () => _open(a.name, a.id, () => resolveArtistId(yt, a.name), context.openArtist)));
+      spans.add(link(a.name, () => _open(a.name, a.id, () => resolveArtistId(yt(), a.name), context.openArtist)));
     }
     final album = albumCredit(t, hideAlbum: widget.hideAlbum);
     if (album != null) {
       final id = t.albumId != null && !t.albumId!.startsWith('local') ? t.albumId : null;
       spans
-        ..add(const TextSpan(text: ' · '))
-        ..add(link(album, () => _open(album, id, () => resolveAlbumId(yt, album, t.primaryArtist), context.openAlbum)));
+        ..add(const TextSpan(text: ', '))
+        ..add(link(album, () => _open(album, id, () => resolveAlbumId(yt(), album, t.primaryArtist), context.openAlbum)));
     }
     if (widget.suffix != null) spans.add(TextSpan(text: widget.suffix));
 

@@ -61,12 +61,12 @@ class RawItem {
 
   AlbumRef toAlbumRef() => AlbumRef(id: 'yt:$id', title: title, artists: artists, year: year, kind: AlbumKind.parse(subtitleTexts.isEmpty ? null : subtitleTexts.first), artworkUrl: thumbnail);
 
-  ArtistSummary toArtist() => ArtistSummary(id: 'yt:$id', name: title, thumbnailUrl: thumbnail, subtitle: subtitleTexts.where((t) => t.toLowerCase() != 'artist').join(' · ').ifEmpty());
+  ArtistSummary toArtist() => ArtistSummary(id: 'yt:$id', name: title, thumbnailUrl: thumbnail, subtitle: subtitleTexts.where((t) => t.toLowerCase() != 'artist').join(', ').ifEmpty());
 
   PlaylistRef toPlaylistRef() {
     var pid = id;
     if (pid.startsWith('VL')) pid = pid.substring(2);
-    return PlaylistRef(id: 'ytpl:$pid', title: title, subtitle: subtitleTexts.join(' · ').ifEmpty(), artworkUrl: thumbnail);
+    return PlaylistRef(id: 'ytpl:$pid', title: title, subtitle: subtitleTexts.join(', ').ifEmpty(), artworkUrl: thumbnail);
   }
 
   MediaItem? toMediaItem() => switch (kind) {
@@ -132,11 +132,7 @@ RawItem? _responsive(J r) {
   final kind = _kind(endpoint, title, subTexts, videoId: vid, pageType: pageTypeOf(r['navigationEndpoint']));
   final id = vid ?? browseIdOf(endpoint) ?? playlistIdOf(endpoint);
   if (id == null) return null;
-  var artists = _artistRefs(subRuns);
-  if (artists.isEmpty && (kind == RawKind.song || kind == RawKind.video) && subTexts.isNotEmpty) {
-    final fb = subTexts.where((t) => !looksLikeMetric(t) && !_durationLike(t)).firstOrNull;
-    if (fb != null) artists = [ArtistRef(fb)];
-  }
+  final artists = _artistsOrName(subRuns, subTexts, kind);
   final album = _albumRef(subRuns);
   final fixed = [
     for (final c in asList(r['fixedColumns'])) runsText(dig(c, ['musicResponsiveListItemFixedColumnRenderer', 'text'])),
@@ -174,7 +170,7 @@ RawItem? _twoRow(J r) {
     title: title,
     thumbnail: bestThumbnail(r['thumbnailRenderer']),
     explicit: hasExplicitBadge(r['subtitleBadges']),
-    artists: _artistRefs(subRuns),
+    artists: _artistsOrName(subRuns, subTexts, kind),
     albumId: album?.$1,
     albumTitle: album?.$2,
     durationMs: durationFromTexts(subTexts),
@@ -194,13 +190,14 @@ RawItem? _card(J r) {
   final id = vid ?? browseIdOf(endpoint) ?? playlistIdOf(endpoint);
   if (id == null) return null;
   final album = _albumRef(subRuns);
+  final kind = _kind(endpoint, title, subTexts, videoId: vid, pageType: pageTypeOf(endpoint));
   return RawItem(
-    kind: _kind(endpoint, title, subTexts, videoId: vid, pageType: pageTypeOf(endpoint)),
+    kind: kind,
     id: id,
     title: title,
     thumbnail: bestThumbnail(r['thumbnail']),
     explicit: hasExplicitBadge(r['subtitleBadges']),
-    artists: _artistRefs(subRuns),
+    artists: _artistsOrName(subRuns, subTexts, kind),
     albumId: album?.$1,
     albumTitle: album?.$2,
     durationMs: durationFromTexts(subTexts),
@@ -264,6 +261,17 @@ List<ArtistRef> _artistRefs(List<J> rs) {
     }
   }
   return out.take(4).toList();
+}
+
+/// Linked artists, or for a song or video whose artist has no link, the
+/// first subtitle text that isn't a type word, count, year or length, so
+/// the name shows instead of "Unknown artist".
+List<ArtistRef> _artistsOrName(List<J> subRuns, List<String> subTexts, RawKind kind) {
+  final linked = _artistRefs(subRuns);
+  if (linked.isNotEmpty || (kind != RawKind.song && kind != RawKind.video)) return linked;
+  final album = _albumRef(subRuns)?.$2;
+  final name = subTexts.where((t) => !looksLikeMetric(t) && !_durationLike(t) && t != album).firstOrNull;
+  return name == null ? linked : [ArtistRef(name)];
 }
 
 (String, String)? _albumRef(List<J> rs) {

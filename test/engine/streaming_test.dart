@@ -16,6 +16,7 @@ class _FakeVideo {
   final Uint8List body;
   final dieAfter = <String, int>{};
   final requests = <String>[];
+  bool slow = false;
   late HttpServer server;
 
   Future<void> start() async {
@@ -32,8 +33,18 @@ class _FakeVideo {
       }
       final end = range[1].clamp(0, body.length - 1);
       req.response.contentLength = end - range[0] + 1;
-      req.response.add(body.sublist(range[0], end + 1));
-      await req.response.close();
+      try {
+        for (var p = range[0]; p <= end; p += 64 * 1024) {
+          req.response.add(body.sublist(p, (p + 64 * 1024).clamp(0, end + 1)));
+          if (slow) {
+            await req.response.flush();
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+        }
+        await req.response.close();
+      } on Object {
+        // Client gone.
+      }
     });
   }
 
@@ -144,6 +155,7 @@ void main() {
     });
 
     test('stops fetching upstream once the player hangs up', () async {
+      video.slow = true;
       final proxy = StreamProxy(
         resolve: (id, {ResolvedStream? rejected}) async => _stream(video.url('ok'), 'VISIONOS', body.length),
         cacheLookup: (_) async => null,
@@ -164,8 +176,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 800));
       final before = video.requests.length;
       await Future<void>.delayed(const Duration(milliseconds: 800));
-      // 9 MiB is 3 chunks; a runaway fetch would request them all.
-      expect(video.requests.length, lessThanOrEqualTo(3));
+      // Ranges already in flight finish; nothing new starts.
       expect(video.requests.length, before);
       await proxy.stop();
     });

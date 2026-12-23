@@ -51,7 +51,7 @@ class SmartListScreen extends ConsumerWidget {
     if (tracks == null) return DetailLoading(error: async.error);
     final c = context.colors;
     final w = MediaQuery.sizeOf(context).width;
-    final size = w >= Layout.expandedMin ? 280.0 : 240.0;
+    final size = collectionArtSize(w);
     final ctx = QueueContext(
       type: kind == SmartList.local
           ? 'local'
@@ -64,17 +64,10 @@ class SmartListScreen extends ConsumerWidget {
     return DetailScaffold(
       title: kind.title,
       header: CollectionHeader(
-        eyebrow: 'Playlist · automatic',
+        eyebrow: 'Automatic playlist',
         title: kind.title,
-        art: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Radii.artLarge),
-            color: c.accent,
-          ),
-          child: Icon(kind.icon, size: size * 0.36, color: c.onAccent),
-        ),
+        art: SmartArt(icon: kind.icon, size: size, color: c.accent),
+        glowColors: [c.accent, Color.lerp(c.accent, const Color(0xFF000000), 0.45)!],
         stats: collectionStats(tracks),
         actions: playActions(ref, ctx, tracks, extra: [if (kind != SmartList.downloaded && kind != SmartList.local) DownloadAllButton(tracks: tracks)]),
       ),
@@ -89,6 +82,30 @@ class SmartListScreen extends ConsumerWidget {
         else
           TrackListSliver(tracks: tracks, context: ctx),
       ],
+    );
+  }
+}
+
+/// Cover for an automatic playlist: the accent colour lit from the top
+/// left, with the list's icon in white.
+class SmartArt extends StatelessWidget {
+  const SmartArt({required this.icon, required this.size, required this.color, super.key});
+  final IconData icon;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Solid, like the kit's icon badges: a gradient here bands on Impeller.
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size >= 120 ? Radii.artLarge : Radii.art),
+        color: Color.lerp(c.surface1, color, c.isDark ? 0.24 : 0.34),
+      ),
+      child: Icon(icon, size: size * 0.42, color: c.accentText),
     );
   }
 }

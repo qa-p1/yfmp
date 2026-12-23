@@ -13,6 +13,7 @@ import '../core/utils/links.dart';
 import '../data/repositories/settings_repository.dart';
 import '../features/common/open_link.dart';
 import '../features/common/toast.dart';
+import '../features/shell/app_shell.dart' show ToastHost;
 import '../l10n/app_localizations.dart';
 import '../router/router.dart';
 import 'providers.dart';
@@ -75,7 +76,7 @@ class _YfmpAppState extends ConsumerState<YfmpApp> {
     };
     final motion = settings.get(Settings.reduceMotion);
     return MaterialApp.router(
-      title: 'YFMP',
+      title: 'yfmp',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(YColors.light(accent)),
       darkTheme: buildTheme(YColors.dark(accent)),
@@ -93,7 +94,7 @@ class _YfmpAppState extends ConsumerState<YfmpApp> {
         };
         return MediaQuery(
           data: mq.copyWith(disableAnimations: reduce),
-          child: child!,
+          child: ToastHost(child: child!),
         );
       },
     );

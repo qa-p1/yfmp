@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=YFMP
+Name=yfmp
 GenericName=Music Player
 Comment=Your music, everywhere you are
 Exec=yfmp %u

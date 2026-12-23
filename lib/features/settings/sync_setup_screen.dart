@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/providers.dart';
 import '../../app/services.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
@@ -20,6 +21,7 @@ import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../engine/sync/setup/management_api.dart';
 import '../../engine/sync/sync_engine.dart';
+import '../common/art_glow.dart';
 import '../common/toast.dart';
 
 enum _Step { intro, choose, createProject, token, pickProject, settingUp, manual, pair, login, deviceName, done }
@@ -85,11 +87,15 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     super.dispose();
   }
 
-  void _go(_Step next) => setState(() {
-    _history.add(_step);
-    _step = next;
-    _error = null;
-  });
+  void _go(_Step next) {
+    // Steps finish after network calls; the screen may be gone by then.
+    if (!mounted) return;
+    setState(() {
+      _history.add(_step);
+      _step = next;
+      _error = null;
+    });
+  }
 
   bool _back() {
     if (_busy || _history.isEmpty) return false;
@@ -108,11 +114,11 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     try {
       await body();
     } on SetupFailure catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } on AuthException catch (e) {
-      setState(() => _error = _authMessage(e));
+      if (mounted) setState(() => _error = _authMessage(e));
     } on Object catch (e) {
-      setState(() => _error = userMessage(e));
+      if (mounted) setState(() => _error = userMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -121,7 +127,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
   String _authMessage(AuthException e) {
     final m = e.message.toLowerCase();
     if (m.contains('invalid login') || m.contains('invalid credentials')) return 'That email and password didn’t match.';
-    if (m.contains('already registered') || m.contains('already exists')) return 'There’s already a login on this project. Use “I already use YFMP sync” to sign in.';
+    if (m.contains('already registered') || m.contains('already exists')) return 'There’s already a login on this project. Use “I already use yfmp sync” to sign in.';
     if (m.contains('signups not allowed') || m.contains('signup is disabled')) return 'New logins are turned off on this project. Sign in with the login you made.';
     if (m.contains('password')) return 'Use a password with at least 10 characters.';
     return e.message;
@@ -164,11 +170,11 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       final api = _api!;
       _key = await api.publishableKey(p.ref);
       _url = p.url;
-      setState(() => _progress['Read the project’s keys'] = true);
+      if (mounted) setState(() => _progress['Read the project’s keys'] = true);
       await api.applyMigrations(p.ref, loadAssetText);
-      setState(() => _progress['Create the sync tables'] = true);
+      if (mounted) setState(() => _progress['Create the sync tables'] = true);
       await api.configureAuth(p.ref, disableSignup: false);
-      setState(() => _progress['Set up logins'] = true);
+      if (mounted) setState(() => _progress['Set up logins'] = true);
       _newAccount = true;
       _go(_Step.login);
     });
@@ -226,8 +232,9 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       },
       child: Scaffold(
         backgroundColor: c.bg,
+        extendBodyBehindAppBar: true,
         appBar: AppBar(
-          backgroundColor: c.bg,
+          backgroundColor: Colors.transparent,
           leading: YIconButton(
             icon: _history.isEmpty ? YIcons.close : YIcons.back,
             label: _history.isEmpty ? 'Close' : 'Back',
@@ -235,39 +242,63 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
               if (!_back()) context.pop();
             },
           ),
-          title: Text('Sync', style: TypeScale.headline.copyWith(color: c.text1)),
+          title: Text(
+            'Sync',
+            style: TypeScale.headline.weight(650).copyWith(color: c.text1),
+          ),
         ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: ListView(
-                padding: const EdgeInsets.all(Space.xl),
-                children: [
-                  Text(title, style: TypeScale.title1.copyWith(color: c.text1)),
-                  const SizedBox(height: Space.m),
-                  ...body,
-                  if (_error != null) ...[
-                    const SizedBox(height: Space.l),
-                    Container(
-                      padding: const EdgeInsets.all(Space.m),
-                      decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.control)),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(YIcons.error, color: c.danger, size: 20),
-                          const SizedBox(width: Space.s),
-                          Expanded(
-                            child: Text(_error!, style: TypeScale.callout.copyWith(color: c.text1)),
-                          ),
-                        ],
+        body: Stack(
+          children: [
+            const Positioned(left: 0, right: 0, top: 0, child: ArtGlow()),
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: AnimatedSwitcher(
+                    duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420),
+                    switchInCurve: YCurves.glide,
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, a) => FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(
+                        position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
+                        child: child,
                       ),
                     ),
-                  ],
-                ],
+                    child: ListView(
+                      key: ValueKey(_step),
+                      padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, Space.x4),
+                      children: [
+                        Text(
+                          title,
+                          style: TypeScale.largeTitle.copyWith(color: c.text1, letterSpacing: -0.8, height: 1.1),
+                        ),
+                        const SizedBox(height: Space.l),
+                        ...body,
+                        if (_error != null) ...[
+                          const SizedBox(height: Space.l),
+                          Container(
+                            padding: const EdgeInsets.all(Space.m),
+                            decoration: BoxDecoration(color: c.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.control)),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(YIcons.error, color: c.danger, size: 20),
+                                const SizedBox(width: Space.s),
+                                Expanded(
+                                  child: Text(_error!, style: TypeScale.callout.copyWith(color: c.text1)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -278,14 +309,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
     child: Text(text, style: TypeScale.body.copyWith(color: context.colors.text2)),
   );
 
-  Widget _what(String text) => Theme(
-    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-    child: ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      title: Text('What is this?', style: TypeScale.callout.copyWith(color: context.colors.accentText)),
-      children: [Align(alignment: Alignment.centerLeft, child: _p(text))],
-    ),
-  );
+  Widget _what(String text) => _Disclosure(title: 'What is this?', child: _p(text));
 
   Widget _primary(String label, VoidCallback? onPressed) => Padding(
     padding: const EdgeInsets.only(top: Space.l),
@@ -309,9 +333,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       labelText: label,
       hintText: hint,
       suffixIcon: suffix,
-      filled: true,
-      fillColor: c.surface2,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(Radii.control), borderSide: BorderSide.none),
+      labelStyle: TypeScale.body.copyWith(color: c.text2),
     );
   }
 
@@ -323,9 +345,9 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Keep everything in sync',
           [
             _p('Sync keeps your library, playlists, likes, history and settings the same on all your devices, and lets them control each other.'),
-            _p('It uses your own free Supabase project, so your data stays yours. No YFMP account, no servers of ours.'),
+            _p('It uses your own free Supabase project, so your data stays yours. No yfmp account, no servers of ours.'),
             _what(
-              'Supabase is a hosted database with a free plan. YFMP stores your library in your project and nowhere else. A free project pauses after a week without use; YFMP keeps it awake while you listen, and you can restore it with your data intact.',
+              'Supabase is a hosted database with a free plan. yfmp stores your library in your project and nowhere else. A free project pauses after a week without use; yfmp keeps it awake while you listen, and you can restore it with your data intact.',
             ),
             _primary('Continue', () => _go(_Step.choose)),
           ],
@@ -333,19 +355,19 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       case _Step.choose:
         return (
           'Is this your first device?',
-          [_primary('Set up sync for the first time', () => _go(_Step.createProject)), _secondary('I already use YFMP sync', () => _go(_Step.pair), icon: YIcons.qr)],
+          [_primary('Set up sync for the first time', () => _go(_Step.createProject)), _secondary('I already use yfmp sync', () => _go(_Step.pair), icon: YIcons.qr)],
         );
       case _Step.createProject:
         return (
           'Create a Supabase project',
           [
-            _p('Sign up at Supabase (free) and create a project. Any name and a region near you is fine. Save the database password somewhere; YFMP won’t need it.'),
+            _p('Sign up at Supabase (free) and create a project. Any name and a region near you is fine. Save the database password somewhere; yfmp won’t need it.'),
             _what('New projects take a minute or two to start. You can continue while it starts.'),
             _secondary('Open Supabase', () => launchUrl(Uri.parse('https://supabase.com/dashboard/new'), mode: LaunchMode.externalApplication), icon: YIcons.share),
             _primary('I’ve made one', () => _go(_Step.token)),
-            TextButton(
-              onPressed: () => _go(_Step.manual),
-              child: Text('I’d rather not use a token', style: TypeScale.callout.copyWith(color: c.text2)),
+            Padding(
+              padding: const EdgeInsets.only(top: Space.s),
+              child: YButton(label: 'I’d rather not use a token', kind: YButtonKind.tertiary, onPressed: () => _go(_Step.manual)),
             ),
           ],
         );
@@ -354,7 +376,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Create an access token',
           [
             _p('In Supabase, open Account › Access Tokens and generate a token. Paste it here.'),
-            _what('YFMP uses the token once to create its tables and login settings in your project, then forgets it. It is never saved on this device.'),
+            _what('yfmp uses the token once to create its tables and login settings in your project, then forgets it. It is never saved on this device.'),
             _secondary('Open token page', () => launchUrl(Uri.parse('https://supabase.com/dashboard/account/tokens'), mode: LaunchMode.externalApplication), icon: YIcons.share),
             const SizedBox(height: Space.l),
             TextField(
@@ -382,22 +404,24 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Pick your project',
           [
             if (_projects.isEmpty) _p('No projects yet. Create one in Supabase, then come back.'),
-            for (final p in _projects)
-              Card(
-                color: c.surface1,
-                margin: const EdgeInsets.only(bottom: Space.s),
-                child: ListTile(
-                  title: Text(p.name, style: TypeScale.bodyStrong.copyWith(color: c.text1)),
-                  subtitle: Text(p.healthy ? p.region : (p.paused ? 'Paused. Restore it in Supabase first.' : 'Starting…'), style: TypeScale.subhead.copyWith(color: p.paused ? c.danger : c.text2)),
-                  trailing: p.healthy ? Icon(YIcons.chevronRight, color: c.text2) : (p.paused ? null : const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-                  onTap: p.healthy && !_busy ? () => _setUp(p) : null,
-                ),
+            if (_projects.isNotEmpty)
+              SettingsGroup(
+                children: [
+                  for (final p in _projects)
+                    SettingsTile(
+                      title: p.name,
+                      subtitle: p.healthy ? p.region : (p.paused ? 'Paused. Restore it in Supabase first.' : 'Starting…'),
+                      trailing: p.healthy || p.paused ? null : SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.text1)),
+                      onTap: p.healthy && !_busy ? () => _setUp(p) : null,
+                    ),
+                ],
               ),
+
             _secondary(
               'Refresh',
               () => _run(() async {
                 final list = await _api!.projects();
-                setState(() => _projects = list);
+                if (mounted) setState(() => _projects = list);
               }),
               icon: YIcons.refresh,
             ),
@@ -408,12 +432,36 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
           'Setting up ${_project?.name ?? ''}',
           [
             for (final e in _progress.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: e.value
-                    ? Icon(YIcons.checkCircle, color: c.success)
-                    : (_busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(YIcons.error, color: c.text3)),
-                title: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 24,
+                      child: AnimatedSwitcher(
+                        duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 360),
+                        switchInCurve: YCurves.spring,
+                        transitionBuilder: (child, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: child),
+                        ),
+                        child: e.value
+                            ? Icon(YIcons.checkCircle, key: const ValueKey('done'), color: c.success)
+                            : (_busy
+                                  ? Padding(
+                                      key: const ValueKey('busy'),
+                                      padding: const EdgeInsets.all(2),
+                                      child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round, color: c.text1),
+                                    )
+                                  : Icon(YIcons.error, key: const ValueKey('stopped'), color: c.text3)),
+                      ),
+                    ),
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Text(e.key, style: TypeScale.body.copyWith(color: c.text1)),
+                    ),
+                  ],
+                ),
               ),
             if (_error != null && !_busy) _primary('Try again', () => _setUp(_project!)),
           ],
@@ -422,7 +470,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
         return (
           'Set up by hand',
           [
-            _p('1. In your project’s SQL editor, run the YFMP setup SQL.'),
+            _p('1. In your project’s SQL editor, run the yfmp setup SQL.'),
             _secondary('Copy setup SQL', () async {
               final sql = await loadAssetText('supabase/migrations/0001_init.sql');
               await Clipboard.setData(ClipboardData(text: sql));
@@ -488,7 +536,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
         );
       case _Step.login:
         return (
-          _newAccount ? 'Create your YFMP login' : 'Sign in',
+          _newAccount ? 'Create your yfmp login' : 'Sign in',
           [
             if (!_newAccount) _p('Project: ${Uri.tryParse(_url ?? '')?.host ?? _url}'),
             if (_newAccount) _p('Use any email you own. Nothing is sent to it; it’s just your login for this project.'),
@@ -537,7 +585,7 @@ class _SyncSetupScreenState extends ConsumerState<SyncSetupScreen> {
       case _Step.done:
         return (
           'Sync is on',
-          [_p('Your library is syncing now. Add your other devices: open YFMP there and scan this code, or paste the text code.'), const PairCodeCard(), _primary('Done', () => context.pop())],
+          [_p('Your library is syncing now. Add your other devices: open yfmp there and scan this code, or paste the text code.'), const PairCodeCard(), _primary('Done', () => context.pop())],
         );
     }
   }
@@ -590,7 +638,13 @@ class PairCodeCard extends ConsumerWidget {
       future: ref.read(servicesProvider).sync.pairCode(),
       builder: (context, snap) {
         final code = snap.data;
-        if (code == null) return const SizedBox(height: 240, child: Center(child: CircularProgressIndicator()));
+        if (code == null)
+          return const SizedBox(
+            height: 240,
+            child: Center(
+              child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5, strokeCap: StrokeCap.round)),
+            ),
+          );
         return Column(
           children: [
             Container(
@@ -622,6 +676,64 @@ class PairCodeCard extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// A "What is this?" line that opens to show a short explanation, with
+/// the chevron turning and the text easing open.
+class _Disclosure extends StatefulWidget {
+  const _Disclosure({required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  State<_Disclosure> createState() => _DisclosureState();
+}
+
+class _DisclosureState extends State<_Disclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final d = context.reduceMotion ? Duration.zero : const Duration(milliseconds: 320);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Text(
+                    widget.title,
+                    style: TypeScale.callout.weight(600).copyWith(color: c.accentText),
+                  ),
+                  const SizedBox(width: Space.xs),
+                  AnimatedRotation(
+                    turns: _open ? 0.25 : 0,
+                    duration: d,
+                    curve: YCurves.glide,
+                    child: Icon(YIcons.chevronRight, size: 14, color: c.accentText),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: d,
+          curve: YCurves.glide,
+          alignment: Alignment.topLeft,
+          child: _open ? widget.child : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }

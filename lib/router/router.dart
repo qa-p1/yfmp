@@ -13,6 +13,7 @@ import '../features/home/home_page.dart';
 import '../features/library/library_page.dart';
 import '../features/onboarding/onboarding_screen.dart';
 import '../features/player/full_player.dart';
+import '../features/search/chart_screen.dart';
 import '../features/search/search_page.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/sync_setup_screen.dart';
@@ -52,6 +53,10 @@ List<RouteBase> _details() => [
   GoRoute(
     path: 'smart/:id',
     builder: (_, s) => SmartListScreen(id: _id(s)),
+  ),
+  GoRoute(
+    path: 'chart/:id',
+    builder: (_, s) => ChartScreen(id: _id(s)),
   ),
   GoRoute(
     path: 'mood',

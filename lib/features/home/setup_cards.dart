@@ -51,7 +51,7 @@ class _SetupCardsState extends ConsumerState<SetupCards> {
     final s = ref.read(servicesProvider);
     final dismissed = (await s.db.kvGet('setup_cards_dismissed') ?? '').split(',').where((e) => e.isNotEmpty).toSet()..add(_card!);
     await s.db.kvSet('setup_cards_dismissed', dismissed.join(','));
-    setState(() => _card = null);
+    if (mounted) setState(() => _card = null);
   }
 
   @override
@@ -59,8 +59,8 @@ class _SetupCardsState extends ConsumerState<SetupCards> {
     if (!_loaded || _card == null) return const SizedBox.shrink();
     final c = context.colors;
     final (icon, title, body, action, go) = switch (_card) {
-      'sync' => (YIcons.devices, 'Use YFMP on all your devices', 'Keep your library the same everywhere and control playback from any device.', 'Set up sync', () => context.openSettings('sync')),
-      'car' => (YIcons.radio, 'Use YFMP in your car', 'YFMP works with Android Auto. Turn it on once in Android Auto settings.', 'Show me how', () => context.openSettings('auto')),
+      'sync' => (YIcons.devices, 'Use yfmp on all your devices', 'Keep your library the same everywhere and control playback from any device.', 'Set up sync', () => context.openSettings('sync')),
+      'car' => (YIcons.radio, 'Use yfmp in your car', 'yfmp works with Android Auto. Turn it on once in Android Auto settings.', 'Show me how', () => context.openSettings('auto')),
       _ => (YIcons.localFile, 'Add your own music', 'Play files from your device next to everything else.', 'Add music', () => context.openSettings('library')),
     };
     return Gutter(

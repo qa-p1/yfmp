@@ -21,6 +21,40 @@ class TodaysPick {
   final String why;
 }
 
+/// Today's picks from artists' release lists, in the order the artists come
+/// (your most played first, then the ones you follow): up to two releases
+/// each that you haven't played or skipped, [limit] in all. Popular albums
+/// fill in only when there is nothing personal yet.
+List<TodaysPick> collectTodaysPicks({
+  required List<({String why, List<AlbumRef> releases})> sources,
+  required Set<String> played,
+  required Set<String> skipped,
+  List<AlbumRef> fallback = const [],
+  String fallbackWhy = 'Popular right now',
+  int limit = 6,
+}) {
+  final out = <TodaysPick>[];
+  final seen = <String>{};
+  for (final src in sources) {
+    var taken = 0;
+    for (final a in src.releases) {
+      if (taken >= 2 || out.length >= limit) break;
+      if (played.contains(a.id) || skipped.contains(a.id) || !seen.add(a.id)) continue;
+      out.add(TodaysPick(item: AlbumItem(a), why: src.why));
+      taken++;
+    }
+    if (out.length >= limit) break;
+  }
+  if (out.isEmpty) {
+    for (final a in fallback) {
+      if (out.length >= 3) break;
+      if (skipped.contains(a.id) || !seen.add(a.id)) continue;
+      out.add(TodaysPick(item: AlbumItem(a), why: fallbackWhy));
+    }
+  }
+  return out;
+}
+
 /// On-device mixes and Today's pick (spec 04 §12). Built once per local
 /// day (after 04:00), deterministic with the date as seed, never synced.
 class MixesBuilder {
@@ -144,16 +178,23 @@ class MixesBuilder {
 
   /// Before 20 counted plays: "Picked for you" from onboarding artists.
   Future<void> _seeded(String day) async {
-    final seeds = await library.tasteSeeds();
-    final picked = <Track>[];
-    for (final s in seeds.take(6)) {
-      try {
-        final page = await yt.artist(s.artistId.substring(3));
-        picked.addAll(page.topSongs.take(6));
-      } on Object catch (e) {
-        Log.i('mixes', 'seed artist failed: $e');
-      }
-    }
+    // Every artist you picked gets a turn, not just the first six: up to 12
+    // a day (a different 12 each day when you picked more), fewer songs
+    // each the more artists there are.
+    final seeds = (await library.tasteSeeds()).toList()..shuffle(Random(day.hashCode));
+    final chosen = seeds.take(12).toList();
+    final each = chosen.isEmpty ? 0 : (36 / chosen.length).ceil().clamp(3, 8);
+    final pages = await Future.wait([
+      for (final s in chosen)
+        yt.artist(s.artistId.substring(3)).then<ArtistPage?>((p) => p).catchError((Object e) {
+          Log.i('mixes', 'seed artist failed: $e');
+          return null;
+        }),
+    ]);
+    final picked = <Track>[
+      for (final p in pages)
+        if (p != null) ...p.topSongs.take(each),
+    ];
     if (picked.isNotEmpty) {
       await _save('seeded', 'Picked for you', 'From artists you chose', (picked..shuffle(Random(day.hashCode))).take(50).toList(), day);
     }
@@ -234,18 +275,24 @@ class MixesBuilder {
 
   // ------------------------------------------------------- Today's pick
 
-  Future<TodaysPick?> todaysPick({required String region, List<Shelf> home = const [], List<AlbumRef> regionAlbums = const [], List<Track> trending = const []}) async {
+  /// Today's picks: several releases you can flip through on Home, built
+  /// once a day. From your most played artists of the last 30 days, then
+  /// the artists you follow or picked; popular albums in your region only
+  /// when neither gives anything.
+  Future<List<TodaysPick>> todaysPicks({required String region, List<AlbumRef> regionAlbums = const [], List<Track> trending = const []}) async {
     final day = dayKey(DateTime.now());
-    final cachedRaw = await db.kvGet('todays_pick');
+    final cachedRaw = await db.kvGet('todays_picks');
     if (cachedRaw != null) {
       final j = (jsonDecode(cachedRaw) as Map).cast<String, Object?>();
-      if (j['day'] == day) return TodaysPick(item: MediaItem.fromJson((j['item']! as Map).cast()), why: j['why']! as String);
+      if (j['day'] == day) {
+        return [
+          for (final e in (j['picks']! as List<Object?>).cast<Map<Object?, Object?>>()) TodaysPick(item: MediaItem.fromJson((e['item']! as Map).cast()), why: e['why']! as String),
+        ];
+      }
     }
     final skipped = (jsonDecode(await db.kvGet('todays_pick_skip') ?? '[]') as List<Object?>).cast<String>().toSet();
     final now = DateTime.now().millisecondsSinceEpoch;
-    TodaysPick? pick;
 
-    // 1. Unplayed album/single by a top-5 artist of the last 30 days.
     final hist = await library.historySince(now - 30 * 86400000);
     final tracks = {
       for (final t in await library.tracksByIds({for (final h in hist) h.trackId}.toList())) t.id: t,
@@ -258,60 +305,56 @@ class MixesBuilder {
       artistCount[a!.id!] = ((artistCount[a.id!]?.$1 ?? 0) + 1, t);
     }
     final playedAlbums = {for (final t in tracks.values) ?t.albumId};
-    final topArtists = (artistCount.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1))).take(5);
-    for (final e in topArtists) {
-      try {
-        final page = await yt.artist(e.key.substring(3));
-        final candidate = [...page.albums, ...page.singles].where((a) => !playedAlbums.contains(a.id) && !skipped.contains(a.id)).firstOrNull;
-        if (candidate != null) {
-          pick = TodaysPick(item: AlbumItem(candidate), why: 'More like ${e.value.$2.title}');
-          break;
-        }
-      } on Object catch (err) {
-        Log.i('pick', 'artist lookup failed: $err');
-      }
+    final top = (artistCount.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1))).take(5).toList();
+    final followed = await library.watchFollowedArtists().first;
+    final seeds = await library.tasteSeeds();
+    final more = <(String, String)>[
+      for (final a in followed) (a.id, a.name),
+      for (final s in seeds) (s.artistId, s.name),
+    ].where((e) => !artistCount.containsKey(e.$1)).toList()..shuffle(Random(day.hashCode));
+    final wanted = <(String, String)>[
+      for (final e in top) (e.key, 'More like ${e.value.$2.title}'),
+      for (final e in more.take(5)) (e.$1, 'From ${e.$2}'),
+    ];
+    var failed = false;
+    final pages = await Future.wait([
+      for (final (id, _) in wanted)
+        yt.artist(id.startsWith('yt:') ? id.substring(3) : id).then<ArtistPage?>((p) => p).catchError((Object err) {
+          Log.i('pick', 'artist lookup failed: $err');
+          failed = true;
+          return null;
+        }),
+    ]);
+    final sources = [
+      for (final (i, (_, why)) in wanted.indexed)
+        if (pages[i] case final p?) (why: why, releases: [...p.albums, ...p.singles]),
+    ];
+    final fallback = [
+      ...regionAlbums,
+      for (final t in trending)
+        if (t.albumId != null) AlbumRef(id: t.albumId!, title: t.albumTitle ?? t.title, artists: t.artists, artworkUrl: t.artworkUrl),
+    ];
+    final picks = collectTodaysPicks(sources: sources, played: playedAlbums, skipped: skipped, fallback: fallback, fallbackWhy: 'Popular in $region');
+    // Kept for the day only when every lookup worked: picks made offline
+    // would otherwise hold Home to the fallback until tomorrow.
+    if (picks.isNotEmpty && !failed) {
+      await db.kvSet(
+        'todays_picks',
+        jsonEncode({
+          'day': day,
+          'picks': [
+            for (final p in picks) {'item': p.item.toJson(), 'why': p.why},
+          ],
+        }),
+      );
     }
-
-    // 2. YouTube Music's own picks not played in the last 7 days.
-    if (pick == null) {
-      final week = {for (final h in hist.where((h) => h.startedAt >= now - 7 * 86400000)) h.trackId};
-      for (final s in home) {
-        final item = s.items.where((i) => i is! ArtistItem && !week.contains(i.id) && !skipped.contains(i.id)).firstOrNull;
-        if (item != null) {
-          pick = TodaysPick(item: item, why: 'Picked for you');
-          break;
-        }
-      }
-    }
-
-    // 3. Top trending album for the region.
-    if (pick == null) {
-      final a = regionAlbums.where((a) => !skipped.contains(a.id)).firstOrNull;
-      if (a != null) pick = TodaysPick(item: AlbumItem(a), why: 'Trending in $region');
-    }
-    // 4. The album of a top trending song (new installs whose Home and
-    // new-releases pages came back without albums).
-    if (pick == null) {
-      final t = trending.where((t) => !skipped.contains(t.albumId ?? t.id)).firstOrNull;
-      if (t != null) {
-        pick = t.albumId != null
-            ? TodaysPick(
-                item: AlbumItem(AlbumRef(id: t.albumId!, title: t.albumTitle ?? t.title, artists: t.artists, artworkUrl: t.artworkUrl)),
-                why: 'Trending now',
-              )
-            : TodaysPick(item: TrackItem(t), why: 'Trending now');
-      }
-    }
-    if (pick != null) {
-      await db.kvSet('todays_pick', jsonEncode({'day': day, 'item': pick.item.toJson(), 'why': pick.why}));
-    }
-    return pick;
+    return picks;
   }
 
   /// "Not interested": remember and pick the next candidate.
   Future<void> skipTodaysPick(String id) async {
     final skipped = (jsonDecode(await db.kvGet('todays_pick_skip') ?? '[]') as List<Object?>).cast<String>().toList()..add(id);
     await db.kvSet('todays_pick_skip', jsonEncode(skipped.reversed.take(100).toList()));
-    await db.kvDelete('todays_pick');
+    await db.kvDelete('todays_picks');
   }
 }

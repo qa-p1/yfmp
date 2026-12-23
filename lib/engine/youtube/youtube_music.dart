@@ -240,12 +240,23 @@ class YouTubeMusic {
     return out;
   }
 
+  /// Browses [id]. Blocked and removed pages still answer 200, just without a
+  /// header or contents, and now and then a good page does too: ask once more,
+  /// then say so. An empty answer used to open (and cache) as an empty album.
+  Future<J> _page(String id) async {
+    for (var i = 0; i < 2; i++) {
+      final raw = await it.browse(browseId: id);
+      if (raw['contents'] != null || raw['header'] != null) return raw;
+    }
+    throw NotAvailableFailure(id);
+  }
+
   // --------------------------------------------------------------- Album
 
   Future<Album> album(String browseId) => _guard('album', () async {
     final cached = _albumCache[browseId];
     if (cached != null) return cached;
-    final raw = await it.browse(browseId: browseId);
+    final raw = await _page(browseId);
     final album = parseAlbum(browseId, raw);
     _albumCache[browseId] = album;
     return album;
@@ -314,7 +325,7 @@ class YouTubeMusic {
   Future<ArtistPage> artist(String channelId) => _guard('artist', () async {
     final cached = _artistCache[channelId];
     if (cached != null) return cached;
-    final raw = await it.browse(browseId: channelId);
+    final raw = await _page(channelId);
     final page = parseArtist(channelId, raw);
     _artistCache[channelId] = page;
     return page;
@@ -380,7 +391,7 @@ class YouTubeMusic {
   // ------------------------------------------------------------ Playlist
 
   Future<RemotePlaylist> playlist(String playlistId, {String? continuation}) => _guard('playlist', () async {
-    final raw = continuation == null ? await it.browse(browseId: playlistId.startsWith('VL') ? playlistId : 'VL$playlistId') : await it.browse(continuation: continuation);
+    final raw = continuation == null ? await _page(playlistId.startsWith('VL') ? playlistId : 'VL$playlistId') : await it.browse(continuation: continuation);
     final header = walk(raw, 'musicResponsiveHeaderRenderer').firstOrNull ?? walk(raw, 'musicDetailHeaderRenderer').firstOrNull ?? walk(raw, 'musicEditablePlaylistDetailHeaderRenderer').firstOrNull;
     final title = runsText(header?['title']).ifBlank(null) ?? 'Playlist';
     final author = runsText(header?['straplineTextOne']).ifBlank(null) ?? runsText(header?['subtitle']).ifBlank(null);

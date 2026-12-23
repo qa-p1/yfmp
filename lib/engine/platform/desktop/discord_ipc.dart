@@ -78,7 +78,7 @@ class DiscordIpc {
             'details': _clip(title),
             'state': _clip('by $artist'),
             'timestamps': {'start': start, if (duration != null && duration > Duration.zero) 'end': start + duration.inMilliseconds},
-            'assets': {'large_image': 'yfmp', 'large_text': 'YFMP'},
+            'assets': {'large_image': 'yfmp', 'large_text': 'yfmp'},
           },
         },
       });

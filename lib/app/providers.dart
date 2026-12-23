@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/src/providers/future_provider.dart';
@@ -12,11 +13,14 @@ import '../engine/audio/playback_state.dart';
 import '../engine/insights/insights.dart';
 import '../engine/models.dart';
 import '../engine/recommendations/home_feed.dart';
+import '../engine/recommendations/home_order.dart';
 import '../engine/recommendations/mixes.dart';
 import '../engine/recommendations/palette.dart';
+import '../engine/recommendations/personal_home.dart';
 import '../engine/sync/connect/connect_service.dart';
 import '../engine/sync/sync_engine.dart';
 import '../engine/update/update_checker.dart';
+import '../engine/youtube/regions.dart';
 import '../engine/youtube/youtube_music.dart';
 import 'services.dart';
 
@@ -46,10 +50,15 @@ final currentTrackProvider = Provider<Track?>((ref) => ref.watch(playbackProvide
 // ------------------------------------------------------------- settings
 
 /// Ticks on every settings change; read values with `settings.get`.
-final settingsTickProvider = StreamProvider<String>((ref) {
-  final s = ref.watch(servicesProvider).settings;
-  return _startWith('', s.changes);
-});
+final settingsTickProvider = StreamProvider<int>((ref) => settingsTicks(ref.watch(servicesProvider).settings.changes));
+
+/// A new number for every change. The changed key alone won't do: Riverpod
+/// skips a value equal to the last one, so changing the same setting twice in
+/// a row (light, then dark) would leave the app showing the first change.
+Stream<int> settingsTicks(Stream<String> changes) {
+  var n = 0;
+  return _startWith(0, changes.map((_) => ++n));
+}
 
 // --------------------------------------------------------------- library
 
@@ -85,6 +94,11 @@ final onlineProvider = StreamProvider<bool>((ref) {
   return _startWith(c.online, c.changes);
 });
 
+/// One quick retry for a failed provider, then the error shows with its
+/// Try again button. Riverpod's default retries for about 40 seconds, and
+/// all that time an offline page sat on a loading skeleton.
+Duration? providerRetry(int retryCount, Object error) => retryCount < 1 ? const Duration(milliseconds: 600) : null;
+
 class HomeController extends AsyncNotifier<HomeFeed> {
   @override
   Future<HomeFeed> build() async {
@@ -100,7 +114,10 @@ class HomeController extends AsyncNotifier<HomeFeed> {
   Future<HomeFeed> _fetch() async {
     final s = ref.read(servicesProvider);
     final recent = await s.library.watchRecentTracks(limit: 5).first;
-    return s.home.refresh(s.region, recent: recent);
+    final followed = await s.library.watchFollowedArtists().first;
+    final seeds = await s.library.tasteSeeds();
+    final artists = {for (final a in followed) a.id, for (final x in seeds) x.artistId}.toList();
+    return s.home.refresh(s.region, recent: recent, seedArtistIds: artists);
   }
 
   /// Refreshes in place; on failure the previous feed stays on screen.
@@ -116,12 +133,35 @@ class HomeController extends AsyncNotifier<HomeFeed> {
 
 final homeProvider = AsyncNotifierProvider<HomeController, HomeFeed>(HomeController.new);
 
-final mixesProvider = FutureProvider<List<Mix>>((ref) => ref.watch(servicesProvider).mixes.load());
+final mixesProvider = FutureProvider<List<Mix>>((ref) async {
+  final s = ref.watch(servicesProvider);
+  final mixes = await s.mixes.load();
+  final taste = await s.taste.profile();
+  return [
+    for (final m in mixes)
+      if (m.tracks.where((t) => !taste.hides(t)).toList() case final kept when kept.isNotEmpty) Mix(id: m.id, title: m.title, subtitle: m.subtitle, tracks: kept),
+  ];
+});
 
-final todaysPickProvider = FutureProvider<TodaysPick?>((ref) async {
+/// Home's personal sections: new from your artists, Because you play,
+/// Artists you might like. Built once a day.
+final personalHomeProvider = FutureProvider<PersonalHome>((ref) => ref.watch(servicesProvider).personal.load());
+
+/// How you use Home, for its learned order (this device only).
+final homeUsageProvider = FutureProvider<HomeUsage>((ref) async {
+  final raw = await ref.watch(servicesProvider).db.kvGet('home_usage_v1');
+  if (raw == null) return const HomeUsage();
+  try {
+    return HomeUsage.fromJson((jsonDecode(raw) as Map).cast()).pruned(DateTime.now().millisecondsSinceEpoch);
+  } on Object {
+    return const HomeUsage();
+  }
+});
+
+final todaysPicksProvider = FutureProvider<List<TodaysPick>>((ref) async {
   final s = ref.watch(servicesProvider);
   final feed = await ref.watch(homeProvider.future);
-  return s.mixes.todaysPick(region: feed.regionTitle.isEmpty ? s.region : feed.regionTitle, home: feed.shelves, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
+  return s.mixes.todaysPicks(region: chartRegions[s.region] ?? s.region, regionAlbums: feed.newReleases, trending: [...feed.regional, ...feed.global]);
 });
 
 final FutureProviderFamily<Album, String> albumProvider = FutureProvider.autoDispose.family<Album, String>((ref, id) async {
@@ -138,12 +178,6 @@ final FutureProviderFamily<ArtistPage, String> artistProvider = FutureProvider.a
 final FutureProviderFamily<RemotePlaylist, String> remotePlaylistProvider = FutureProvider.autoDispose.family<RemotePlaylist, String>(
   (ref, id) => ref.watch(servicesProvider).yt.playlist(id.startsWith('ytpl:') ? id.substring(5) : id),
 );
-
-final moodsProvider = FutureProvider<List<MoodCategory>>((ref) async {
-  final feed = await ref.watch(homeProvider.future);
-  if (feed.moods.isNotEmpty) return feed.moods;
-  return ref.read(servicesProvider).yt.moods();
-});
 
 final FutureProviderFamily<List<Shelf>, MoodCategory> moodPageProvider = FutureProvider.autoDispose.family<List<Shelf>, MoodCategory>((ref, m) => ref.watch(servicesProvider).yt.moodPage(m));
 
@@ -200,10 +234,24 @@ final targetDeviceProvider = StreamProvider<String?>((ref) {
 
 final updateProvider = FutureProvider<AvailableUpdate?>((ref) async {
   final s = ref.watch(servicesProvider);
-  return s.updates.check(beta: s.settings.get(Settings.betaBuilds));
+  // With automatic checks off, only a tap on Check for updates asks GitHub.
+  if (!s.settings.get(Settings.autoUpdateCheck)) return s.updates.lastFound(beta: s.settings.get(Settings.betaBuilds));
+  try {
+    return await s.updates.check(beta: s.settings.get(Settings.betaBuilds));
+  } on UpdateCheckFailed {
+    // Offline: keep showing what the last good check found.
+    final last = await s.updates.lastFound(beta: s.settings.get(Settings.betaBuilds));
+    if (last != null) return last;
+    rethrow;
+  }
 });
 
 final FutureProvider<Map<String, int>> storageUsageProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
   final s = ref.watch(servicesProvider);
-  return {'Downloads': await s.downloads.totalBytes(), 'Stream cache': await s.cache.cacheBytes(), 'Artwork': await dirSize(s.dirs.art.path), 'Logs': await dirSize(s.dirs.logs.path)};
+  return {
+    'Downloads': await s.downloads.totalBytes(),
+    'Stream cache': await s.cache.cacheBytes(),
+    'Artwork': await dirSize(s.dirs.art.path) + await dirSize(s.dirs.artCache.path) + await dirSize(s.dirs.artKept.path),
+    'Logs': await dirSize(s.dirs.logs.path),
+  };
 });

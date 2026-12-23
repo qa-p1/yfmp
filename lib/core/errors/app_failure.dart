@@ -56,6 +56,14 @@ final class NotFoundFailure extends AppFailure {
   String get code => 'notFound';
 }
 
+/// YouTube Music answered, but with nothing in the page: an album, playlist
+/// or artist that is blocked in this country or was taken down.
+final class NotAvailableFailure extends AppFailure {
+  const NotAvailableFailure([super.detail]);
+  @override
+  String get code => 'notAvailable';
+}
+
 final class StorageFullFailure extends AppFailure {
   const StorageFullFailure([super.detail]);
   @override

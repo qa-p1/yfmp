@@ -10,9 +10,13 @@ import '../../data/db/database.dart';
 import '../../data/repositories/cache_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../artwork/artwork_store.dart';
 import '../lyrics/lyrics_service.dart';
 import '../models.dart';
+import '../youtube/parsing/nav.dart' show upscaleArtwork;
 import '../youtube/playback_resolver.dart';
+import 'download_tools.dart';
+import 'finish_download.dart';
 
 enum DownloadState { queued, running, paused, done, failed }
 
@@ -20,8 +24,21 @@ enum DownloadState { queued, running, paused, done, failed }
 /// chunks with resume from `.part`, a fresh URL from another client when
 /// YouTube rejects one, 3 retries (5 s / 30 s / 2 min).
 class DownloadManager {
-  DownloadManager({required this.db, required this.library, required this.settings, required this.resolver, required this.lyrics, required this.dir, this.cache, this.allowedNow, http.Client? client})
-    : _http = client ?? http.Client();
+  DownloadManager({
+    required this.db,
+    required this.library,
+    required this.settings,
+    required this.resolver,
+    required this.lyrics,
+    required this.dir,
+    this.cache,
+    this.allowedNow,
+    this.artwork,
+    http.Client? client,
+  }) : _http = client ?? http.Client();
+
+  /// Where a downloaded song's cover is kept, so it shows offline.
+  final ArtworkStore? artwork;
 
   /// The stream cache: a song that was already streamed in full is copied
   /// from there instead of being fetched again.
@@ -86,6 +103,65 @@ class DownloadManager {
       if (part.existsSync()) await part.delete();
     }
     await (db.delete(db.downloads)..where((d) => d.trackId.equals(trackId))).go();
+  }
+
+  Future<void> removeMany(Iterable<String> trackIds) async {
+    for (final id in trackIds) {
+      await remove(id);
+    }
+  }
+
+  /// Smart downloads: keeps your most played songs (Settings) downloaded.
+  /// Songs that fall out of the top are left alone; you remove them.
+  Future<int> syncSmart() async {
+    final n = settings.get(Settings.smartDownloads);
+    if (n <= 0) return 0;
+    final since = DateTime.now().subtract(const Duration(days: 90)).millisecondsSinceEpoch;
+    final rows = await db.customSelect('SELECT track_id, started_at FROM history WHERE counted = 1 AND deleted = 0 AND started_at >= ?', variables: [Variable.withInt(since)]).get();
+    final ids = mostPlayed([for (final r in rows) (r.read<String>('track_id'), r.read<int>('started_at'))], limit: n);
+    final have = (await watchMap().first).keys.toSet();
+    final missing = [
+      for (final t in await library.tracksByIds(ids.where((id) => !have.contains(id)).toList()))
+        if (!t.isLocal) t,
+    ];
+    if (missing.isNotEmpty) {
+      Log.i('download', 'smart downloads: ${missing.length} new');
+      await enqueue(missing);
+    }
+    return missing.length;
+  }
+
+  /// Finished downloads with their tracks, for storage and export.
+  Future<List<(Track, DownloadRow)>> finished() async {
+    final rows = await (db.select(db.downloads)..where((d) => d.state.equals('done'))).get();
+    final tracks = {
+      for (final t in await library.tracksByIds([for (final r in rows) r.trackId])) t.id: t,
+    };
+    return [
+      for (final r in rows)
+        if (tracks[r.trackId] case final t?) (t, r),
+    ];
+  }
+
+  /// Copies every finished download into [folder] as `Artist/Album/NN Title.ext`.
+  /// Existing files of the same size are skipped. Returns how many were copied.
+  Future<int> exportTo(String folder, {void Function(int done, int total)? onProgress}) async {
+    final items = await finished();
+    var copied = 0;
+    for (final (i, (t, r)) in items.indexed) {
+      onProgress?.call(i + 1, items.length);
+      final src = r.filePath;
+      if (src == null || !File(src).existsSync()) continue;
+      final dot = src.lastIndexOf('.');
+      final ext = dot < 0 ? (r.format ?? 'opus') : src.substring(dot + 1);
+      final parts = exportPath(t, ext);
+      final dest = File([folder, ...parts].join(Platform.pathSeparator));
+      if (dest.existsSync() && dest.lengthSync() == File(src).lengthSync()) continue;
+      await dest.parent.create(recursive: true);
+      await File(src).copy(dest.path);
+      copied++;
+    }
+    return copied;
   }
 
   Future<void> retry(String trackId) async {
@@ -171,10 +247,7 @@ class DownloadManager {
       } else {
         await _fetchTo(id, quality);
       }
-      if (settings.get(Settings.downloadLyrics)) {
-        final t = await library.trackById(id);
-        if (t != null) unawaited(lyrics.forTrack(t).then((_) {}, onError: (_) {}));
-      }
+      await _finish(id);
     } on _Cancelled {
       final still = await (db.select(db.downloads)..where((d) => d.trackId.equals(id))).getSingleOrNull();
       if (still != null && still.state == 'running') await _set(id, const DownloadsCompanion(state: Value('paused')));
@@ -200,6 +273,49 @@ class DownloadManager {
       } else {
         await _set(id, DownloadsCompanion(state: const Value('failed'), errorCode: Value(f.code), retries: Value(retries)));
       }
+    }
+  }
+
+  /// Turns the raw download into a tagged `.opus`/`.m4a` (yfmp_core) with
+  /// the cover and, when the setting is on, lyrics.
+  Future<void> _finish(String id) async {
+    final row = await (db.select(db.downloads)..where((d) => d.trackId.equals(id))).getSingleOrNull();
+    final path = row?.filePath;
+    final t = await library.trackById(id);
+    if (path == null || t == null || !File(path).existsSync()) return;
+    String? lyricsLrc;
+    if (settings.get(Settings.downloadLyrics)) {
+      try {
+        lyricsLrc = lyricsText(await lyrics.forTrack(t).timeout(const Duration(seconds: 10)));
+      } on Object {
+        // Lyrics are optional.
+      }
+    }
+    final cover = await _fetchCover(id, t.artworkUrl);
+    if (cover != null && artwork != null) await artwork!.keep(t.artworkUrl!, await cover.readAsBytes());
+    try {
+      final done = await finishDownload(path, tagsFor(t, lyrics: lyricsLrc, coverPath: cover?.path));
+      if (done.path != path) {
+        final len = await File(done.path).length();
+        await _set(id, DownloadsCompanion(filePath: Value(done.path), format: Value(done.format), bytesDone: Value(len), bytesTotal: Value(len)));
+      }
+    } on Object catch (e) {
+      Log.w('download', 'finishing $id failed, keeping the raw file', e);
+    } finally {
+      if (cover != null && cover.existsSync()) await cover.delete();
+    }
+  }
+
+  Future<File?> _fetchCover(String id, String? url) async {
+    if (url == null || !url.startsWith('http')) return null;
+    try {
+      final res = await _http.get(Uri.parse(upscaleArtwork(url, 1200))).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      final f = File('${_base(id)}.cover');
+      await f.writeAsBytes(res.bodyBytes);
+      return f;
+    } on Object {
+      return null;
     }
   }
 
@@ -235,6 +351,7 @@ class DownloadManager {
     }
     final sink = part.openWrite(mode: FileMode.append);
     var rejections = 0;
+    var stale = false;
     try {
       await _set(id, DownloadsCompanion(bytesTotal: Value(total), format: Value(s.extension)));
       var lastReport = DateTime(0);
@@ -250,7 +367,12 @@ class DownloadManager {
           // Same format from another client: the bytes already on disk stay valid.
           resolver.reportRejected(s.client);
           final fresh = await resolver.resolve(id.substring(3), quality: quality);
-          if (fresh.itag != s.itag || fresh.contentLength != total) throw const DownloadFailure('format changed');
+          if (fresh.itag != s.itag || fresh.contentLength != total) {
+            // The bytes on disk belong to the old format: start over next
+            // time instead of appending the new format to them.
+            stale = true;
+            throw const DownloadFailure('format changed');
+          }
           s = fresh;
           continue;
         }
@@ -272,6 +394,7 @@ class DownloadManager {
       }
     } finally {
       await sink.close();
+      if (stale && part.existsSync()) await part.delete();
     }
     if (total != null && await part.length() != total) {
       await part.delete();

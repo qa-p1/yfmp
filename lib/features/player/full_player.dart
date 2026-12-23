@@ -1,14 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../app/providers.dart';
 import '../../core/design/colors.dart';
 import '../../core/design/icons.dart';
+import '../../core/design/springs.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tint.dart';
 import '../../core/design/tokens.dart';
+import '../../core/errors/messages.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
 import '../../data/repositories/settings_repository.dart';
@@ -20,9 +21,12 @@ import '../common/nav.dart';
 import '../common/tiles.dart';
 import 'controls.dart';
 import 'devices_sheet.dart';
+import 'living_backdrop.dart';
 import 'lyrics_view.dart';
+import 'play_error.dart';
 import 'queue_view.dart';
 import 'studio.dart';
+import 'swipe_art.dart';
 
 /// The current cover's immersive tint (always dark, white text).
 final Provider<Tint> playerTintProvider = Provider<Tint>((ref) {
@@ -59,6 +63,7 @@ class ImmersiveSurface extends ConsumerWidget {
             if (on) BlurredArt(url: art, base: tint.bottom) else ColoredBox(color: tint.bottom),
             // A flat wash: alpha gradients band into hard steps on Impeller.
             ColoredBox(color: tint.bottom.withValues(alpha: 0.5)),
+            if (on && animate) LivingBackdrop(colors: [tint.accent, tint.top, Color.lerp(tint.accent, tint.bottom, 0.4)!], base: tint.bottom, animate: !context.reduceMotion),
             child,
           ],
         ),
@@ -93,11 +98,35 @@ class FullPlayerPage extends ConsumerStatefulWidget {
   ConsumerState<FullPlayerPage> createState() => _FullPlayerPageState();
 }
 
-class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
+class _FullPlayerPageState extends ConsumerState<FullPlayerPage> with SingleTickerProviderStateMixin {
   late PlayerView _view = widget.initial;
-  double _drag = 0;
+  // How far the player has been pulled down, in pixels.
+  late final AnimationController _drag = AnimationController.unbounded(vsync: this);
+  bool _closing = false;
 
-  void _close() => context.pop();
+  void _close() {
+    if (_closing) return;
+    setState(() => _closing = true);
+    context.popIfCurrent();
+  }
+
+  @override
+  void dispose() {
+    _drag.dispose();
+    super.dispose();
+  }
+
+  Future<void> _release(double velocity, double height) async {
+    if (_drag.value > height * 0.22 || velocity > 700) {
+      // On its way down the player passes over the mini player; a tap there
+      // must reach the mini player, not this page's artist or album link.
+      setState(() => _closing = true);
+      await _drag.springTo(height, spring: YSprings.smooth, velocity: velocity, reduceMotion: context.reduceMotion);
+      if (mounted) context.popIfCurrent();
+    } else {
+      await _drag.springTo(0, spring: YSprings.snappy, velocity: velocity, reduceMotion: context.reduceMotion);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,70 +136,78 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
     return AnimatedTint(
       tint: tint,
       builder: (context, t) => GestureDetector(
-        onVerticalDragUpdate: _view == PlayerView.nowPlaying ? (d) => setState(() => _drag = (_drag + d.delta.dy).clamp(0, size.height)) : null,
-        onVerticalDragEnd: _view == PlayerView.nowPlaying
-            ? (d) {
-                if (_drag > size.height * 0.25 || (d.primaryVelocity ?? 0) > 700) {
-                  _close();
-                } else {
-                  setState(() => _drag = 0);
-                }
-              }
-            : null,
-        child: Transform.translate(
-          offset: Offset(0, _drag),
-          child: Scaffold(
-            backgroundColor: t.bottom,
-            body: ImmersiveSurface(
-              tint: t,
-              child: SafeArea(
-                child: Column(
-                  children: [
-                    _TopBar(tint: t, onClose: _close),
-                    Expanded(
-                      child: twoCol
-                          ? Row(
-                              children: [
-                                Expanded(child: _NowPlaying(tint: t, compactArt: false)),
-                                Expanded(
-                                  child: Column(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: Space.l),
-                                        child: SegmentedTabs(
-                                          background: Colors.white.withValues(alpha: 0.10),
-                                          thumb: Colors.white.withValues(alpha: 0.20),
-                                          labels: const ['Lyrics', 'Queue'],
-                                          index: _view == PlayerView.queue ? 1 : 0,
-                                          onChanged: (i) => setState(() => _view = i == 1 ? PlayerView.queue : PlayerView.lyrics),
+        onVerticalDragStart: _view == PlayerView.nowPlaying ? (_) => _drag.stop() : null,
+        onVerticalDragUpdate: _view == PlayerView.nowPlaying ? (d) => _drag.value = (_drag.value + d.delta.dy).clamp(0, size.height) : null,
+        onVerticalDragEnd: _view == PlayerView.nowPlaying ? (d) => _release(d.primaryVelocity ?? 0, size.height) : null,
+        child: IgnorePointer(
+          ignoring: _closing,
+          child: AnimatedBuilder(
+            animation: _drag,
+            builder: (context, child) {
+              // Pulled down, the player becomes a card: it rounds and shrinks a little.
+              final f = (_drag.value / size.height).clamp(0.0, 1.0);
+              return Transform.translate(
+                offset: Offset(0, _drag.value),
+                child: Transform.scale(
+                  scale: 1 - f * 0.06,
+                  alignment: Alignment.topCenter,
+                  child: ClipRRect(borderRadius: BorderRadius.circular(f == 0 ? 0 : Radii.sheet * (0.6 + f)), child: child),
+                ),
+              );
+            },
+            child: Scaffold(
+              backgroundColor: t.bottom,
+              body: ImmersiveSurface(
+                tint: t,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _TopBar(tint: t, onClose: _close),
+                      Expanded(
+                        child: twoCol
+                            ? Row(
+                                children: [
+                                  Expanded(child: _NowPlaying(tint: t, compactArt: false)),
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                                          child: SegmentedTabs(
+                                            background: Colors.white.withValues(alpha: 0.10),
+                                            thumb: Colors.white.withValues(alpha: 0.20),
+                                            labels: const ['Lyrics', 'Queue'],
+                                            index: _view == PlayerView.queue ? 1 : 0,
+                                            onChanged: (i) => setState(() => _view = i == 1 ? PlayerView.queue : PlayerView.lyrics),
+                                          ),
                                         ),
-                                      ),
-                                      Expanded(
-                                        child: _view == PlayerView.queue ? QueueView(tint: t) : LyricsView(tint: t),
-                                      ),
-                                    ],
+                                        Expanded(
+                                          child: _view == PlayerView.queue ? QueueView(tint: t) : LyricsView(tint: t),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                ],
+                              )
+                            : switch (_view) {
+                                PlayerView.nowPlaying => _NowPlaying(tint: t, onLyrics: () => setState(() => _view = PlayerView.lyrics), onQueue: () => setState(() => _view = PlayerView.queue)),
+                                PlayerView.lyrics => Column(
+                                  children: [
+                                    MiniNowPlayingHeader(tint: t),
+                                    Expanded(child: LyricsView(tint: t)),
+                                    _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
+                                  ],
                                 ),
-                              ],
-                            )
-                          : switch (_view) {
-                              PlayerView.nowPlaying => _NowPlaying(tint: t, onLyrics: () => setState(() => _view = PlayerView.lyrics), onQueue: () => setState(() => _view = PlayerView.queue)),
-                              PlayerView.lyrics => Column(
-                                children: [
-                                  MiniNowPlayingHeader(tint: t),
-                                  Expanded(child: LyricsView(tint: t)),
-                                  _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
-                                ],
-                              ),
-                              PlayerView.queue => Column(
-                                children: [
-                                  Expanded(child: QueueView(tint: t)),
-                                  _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
-                                ],
-                              ),
-                            },
-                    ),
-                  ],
+                                PlayerView.queue => Column(
+                                  children: [
+                                    Expanded(child: QueueView(tint: t)),
+                                    _CompactControls(tint: t, onBack: () => setState(() => _view = PlayerView.nowPlaying)),
+                                  ],
+                                ),
+                              },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -195,7 +232,7 @@ class _TopBar extends ConsumerWidget {
         YIconButton(icon: YIcons.chevronDown, label: 'Close player', color: tint.text1, onPressed: onClose),
         Expanded(
           child: GestureDetector(
-            onTap: ctx == null ? null : () => _openContext(context, ctx),
+            onTap: ctx == null ? null : contextOpener(context, ctx, isMix: ref.watch(mixesProvider).value?.any((m) => m.id == ctx.id) ?? false),
             child: Column(
               children: [
                 Text(
@@ -209,7 +246,7 @@ class _TopBar extends ConsumerWidget {
                     ctx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TypeScale.subhead.copyWith(color: tint.text1, fontWeight: FontWeight.w600),
+                    style: TypeScale.subhead.weight(600).copyWith(color: tint.text1),
                   ),
               ],
             ),
@@ -232,28 +269,34 @@ class _TopBar extends ConsumerWidget {
     'album' => 'Album',
     'playlist' || 'ytplaylist' => 'Playlist',
     'artist' => 'Artist',
+    'mix' when c!.id.startsWith('insights') => 'Insights',
     'mix' => 'Mix',
+    'home' => 'Home',
+    'chart' => 'Chart',
     'radio' => 'Radio',
     'search' => 'Search',
     'liked' => 'Liked songs',
+    'history' => 'History',
+    'downloads' => 'Downloads',
     _ => 'your music',
   };
-
-  void _openContext(BuildContext context, QueueContext c) {
-    switch (c.type) {
-      case 'album':
-        context.openAlbum(c.id);
-      case 'playlist':
-        context.openPlaylist(c.id);
-      case 'ytplaylist':
-        context.openRemotePlaylist(c.id);
-      case 'artist':
-        context.openArtist(c.id);
-      case 'mix':
-        context.openMix(c.id);
-    }
-  }
 }
+
+/// The page a "Playing from" line leads to, or null when there's none
+/// (Home sections, search, the queue). A mix only opens while it's one of
+/// today's mixes; Quick picks and Insights lists aren't pages.
+VoidCallback? contextOpener(BuildContext context, QueueContext c, {required bool isMix}) => switch (c.type) {
+  'album' => () => context.openAlbum(c.id),
+  'playlist' => () => context.openPlaylist(c.id),
+  'ytplaylist' => () => context.openRemotePlaylist(c.id),
+  'artist' => () => context.openArtist(c.id),
+  'mix' when isMix => () => context.openMix(c.id),
+  'chart' => () => context.openChart(c.id.replaceFirst('chart:', '')),
+  'liked' when c.id == 'liked' => () => context.openSmart('liked'),
+  'downloads' => () => context.openSmart('downloaded'),
+  'history' => () => context.openSmart('recent'),
+  _ => null,
+};
 
 class _NowPlaying extends ConsumerWidget {
   const _NowPlaying({required this.tint, this.onLyrics, this.onQueue, this.compactArt = true});
@@ -274,22 +317,20 @@ class _NowPlaying extends ConsumerWidget {
       builder: (context, box) {
         final artSize = (box.maxWidth - 48).clamp(120.0, 420.0).clamp(0.0, box.maxHeight - 330);
         final tall = box.maxHeight >= 800 - 120;
-        final scale = np.playing || context.reduceMotion ? 1.0 : 0.88;
+        final scale = np.playing || context.reduceMotion ? 1.0 : 0.86;
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
           child: Column(
             children: [
               const SizedBox(height: Space.l),
-              GestureDetector(
-                onHorizontalDragEnd: (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  if (v < -300) controls.next();
-                  if (v > 300) controls.previous();
-                },
+              SwipeArt(
+                trackKey: np.trackId,
+                onNext: controls.next,
+                onPrevious: controls.previous,
                 child: AnimatedScale(
                   scale: scale,
-                  duration: Motion.standard,
-                  curve: Motion.standardCurve,
+                  duration: const Duration(milliseconds: 600),
+                  curve: YCurves.spring,
                   child: Hero(
                     tag: 'player-art',
                     child: DecoratedBox(
@@ -319,29 +360,44 @@ class _NowPlaying extends ConsumerWidget {
                         final tr = st?.track;
                         if (tr?.albumId != null && !tr!.isLocal) context.openAlbum(tr.albumId!);
                       },
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            np.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TypeScale.title2.copyWith(color: t.text1),
+                      child: AnimatedSwitcher(
+                        duration: context.reduceMotion ? Duration.zero : Motion.standard,
+                        switchInCurve: Motion.standardCurve,
+                        switchOutCurve: Motion.exitCurve,
+                        layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(0, 0.15), end: Offset.zero).animate(anim),
+                            child: child,
                           ),
-                          if (remote || np.track == null)
+                        ),
+                        child: Column(
+                          key: ValueKey(np.trackId),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              remote ? '${np.artist} · Playing on ${np.remoteName}' : np.artist,
+                              np.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
-                            )
-                          else
-                            CreditLine(
-                              track: np.track!,
-                              style: TypeScale.headline.copyWith(color: t.text2, fontWeight: FontWeight.w500),
-                              linkColor: t.text1,
+                              style: TypeScale.title2.copyWith(color: t.text1, fontSize: 24, letterSpacing: -0.4),
                             ),
-                        ],
+                            if (remote || np.track == null)
+                              Text(
+                                remote ? '${np.artist}, Playing on ${np.remoteName}' : np.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TypeScale.headline.weight(520).copyWith(color: t.text2),
+                              )
+                            else
+                              CreditLine(
+                                underlined: true,
+                                track: np.track!,
+                                style: TypeScale.headline.weight(520).copyWith(color: t.text2),
+                                linkColor: t.text1,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -349,6 +405,7 @@ class _NowPlaying extends ConsumerWidget {
                     YIconButton(
                       icon: liked ? YIcons.liked : YIcons.like,
                       label: liked ? 'Unlike' : 'Like',
+                      haptic: true,
                       size: 28,
                       color: liked ? t.accent : t.text1,
                       onPressed: () => ref.read(servicesProvider).library.setLiked(st!.track!, !liked),
@@ -359,11 +416,12 @@ class _NowPlaying extends ConsumerWidget {
               _LiveProgress(
                 duration: np.duration,
                 onSeek: controls.seek,
-                color: t.accent,
+                color: t.text1,
                 trackColor: t.text1.withValues(alpha: 0.2),
                 loopA: st?.loopA,
                 loopB: st?.loopB,
               ),
+              if (!remote && st?.error != null) PlayErrorBar(message: userMessage(st!.error!), color: t.text1, onRetry: controls.retry, onSkip: controls.next),
               const SizedBox(height: Space.s),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -376,9 +434,9 @@ class _NowPlaying extends ConsumerWidget {
                     color: (st?.shuffle ?? false) ? t.accent : t.text2,
                     onPressed: () => controls.shuffle(!(st?.shuffle ?? false)),
                   ),
-                  YIconButton(icon: YIcons.previous, label: 'Previous', size: 32, color: t.text1, onPressed: controls.previous),
+                  YIconButton(icon: YIcons.previous, label: 'Previous', size: 38, color: t.text1, onPressed: controls.previous),
                   _TintPlayButton(tint: t, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle),
-                  YIconButton(icon: YIcons.next, label: 'Next', size: 32, color: t.text1, onPressed: controls.next),
+                  YIconButton(icon: YIcons.next, label: 'Next', size: 38, color: t.text1, onPressed: controls.next),
                   YIconButton(
                     icon: st?.repeat == RepeatMode.one ? YIcons.repeatOne : YIcons.repeat,
                     label: 'Repeat',
@@ -408,36 +466,70 @@ class _NowPlaying extends ConsumerWidget {
   }
 }
 
-class _TintPlayButton extends StatelessWidget {
-  const _TintPlayButton({required this.tint, required this.playing, required this.buffering, required this.onPressed});
+/// The big white play button: it sinks a little under the finger and
+/// springs back.
+class _TintPlayButton extends StatefulWidget {
+  const _TintPlayButton({required this.tint, required this.playing, required this.buffering, required this.onPressed, this.size = 76});
   final Tint tint;
   final bool playing;
   final bool buffering;
   final VoidCallback onPressed;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: playing ? 'Pause' : 'Play',
-    child: Material(
-      color: tint.accent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: SizedBox.square(
-          dimension: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(playing ? YIcons.pause : YIcons.play, size: 34, color: tint.onAccent),
-              if (buffering) SizedBox.square(dimension: 60, child: CircularProgressIndicator(strokeWidth: 2, color: tint.onAccent.withValues(alpha: 0.6))),
-            ],
+  State<_TintPlayButton> createState() => _TintPlayButtonState();
+}
+
+class _TintPlayButtonState extends State<_TintPlayButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF0F0D15);
+    final d = widget.size;
+    return Semantics(
+      button: true,
+      label: widget.playing ? 'Pause' : 'Play',
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onPressed,
+        child: AnimatedScale(
+          scale: _down ? 0.9 : 1,
+          duration: const Duration(milliseconds: 380),
+          curve: YCurves.spring,
+          child: Container(
+            width: d,
+            height: d,
+            decoration: BoxDecoration(
+              color: widget.tint.text1,
+              shape: BoxShape.circle,
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10))],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  transitionBuilder: (child, a) => ScaleTransition(
+                    scale: a,
+                    child: FadeTransition(opacity: a, child: child),
+                  ),
+                  child: Icon(widget.playing ? YIcons.pause : YIcons.play, key: ValueKey(widget.playing), size: d * 0.46, color: ink),
+                ),
+                if (widget.buffering)
+                  SizedBox.square(
+                    dimension: d - 6,
+                    child: const CircularProgressIndicator(strokeWidth: 2, color: Color(0x990F0D15)),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LabeledIcon extends StatelessWidget {
@@ -490,29 +582,47 @@ class _LyricsPreview extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: Space.xl),
       child: Material(
-        color: const Color(0x33000000),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.card),
-          side: const BorderSide(color: Color(0x1FFFFFFF)),
-        ),
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(Space.l),
+            padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.l, Space.l),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Lyrics', style: TypeScale.footnote.copyWith(color: tint.text2)),
+                Text(
+                  'Lyrics',
+                  style: TypeScale.footnote.weight(650).copyWith(color: tint.text2),
+                ),
                 const SizedBox(height: Space.xs),
-                for (final (n, line) in lines.indexed)
-                  Text(
-                    line,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TypeScale.headline.copyWith(color: n == 0 ? tint.text1 : tint.text2),
+                AnimatedSwitcher(
+                  duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 420),
+                  switchInCurve: YCurves.glide,
+                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(a),
+                      child: child,
+                    ),
                   ),
+                  child: Column(
+                    key: ValueKey(i),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (n, line) in lines.indexed)
+                        Text(
+                          line,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TypeScale.headline.weight(700).copyWith(color: n == 0 ? tint.text1 : tint.text2, fontSize: n == 0 ? 19 : 16, height: 1.25),
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -522,7 +632,6 @@ class _LyricsPreview extends ConsumerWidget {
   }
 }
 
-/// Small controls row under lyrics/queue in compact layouts.
 class _CompactControls extends ConsumerWidget {
   const _CompactControls({required this.tint, required this.onBack});
   final Tint tint;
@@ -542,7 +651,7 @@ class _CompactControls extends ConsumerWidget {
             children: [
               YIconButton(icon: YIcons.chevronDown, label: 'Back to now playing', color: tint.text1, onPressed: onBack),
               YIconButton(icon: YIcons.previous, label: 'Previous', color: tint.text1, onPressed: controls.previous),
-              _TintPlayButton(tint: tint, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle),
+              _TintPlayButton(tint: tint, playing: np.playing, buffering: np.buffering, onPressed: controls.toggle, size: 60),
               YIconButton(icon: YIcons.next, label: 'Next', color: tint.text1, onPressed: controls.next),
               YIconButton(icon: YIcons.studio, label: 'Studio', color: tint.text1, onPressed: () => showStudioSheet(context)),
             ],
@@ -610,17 +719,23 @@ class _PanelNowPlaying extends ConsumerWidget {
       children: [
         ArtworkImage(url: np.art, size: 308, radius: Radii.artLarge),
         const SizedBox(height: Space.l),
-        Text(np.title, style: TypeScale.title2.copyWith(color: tint.text1)),
+        Text(
+          np.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TypeScale.title2.copyWith(color: tint.text1),
+        ),
         if (np.track == null)
           Text(
             np.artist,
-            style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
+            style: TypeScale.headline.weight(520).copyWith(color: tint.text2),
           )
         else
           CreditLine(
+            underlined: true,
             track: np.track!,
             maxLines: 2,
-            style: TypeScale.headline.copyWith(color: tint.text2, fontWeight: FontWeight.w500),
+            style: TypeScale.headline.weight(520).copyWith(color: tint.text2),
             linkColor: tint.text1,
           ),
         if (next != null) ...[
@@ -642,6 +757,7 @@ class _PanelNowPlaying extends ConsumerWidget {
                       style: TypeScale.bodyStrong.copyWith(color: tint.text1),
                     ),
                     CreditLine(
+                      underlined: true,
                       track: next,
                       style: TypeScale.subhead.copyWith(color: tint.text2),
                       linkColor: tint.text1,

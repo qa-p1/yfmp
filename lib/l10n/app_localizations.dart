@@ -91,7 +91,7 @@ abstract class L10n {
   /// Short app name
   ///
   /// In en, this message translates to:
-  /// **'YFMP'**
+  /// **'yfmp'**
   String get appName;
 }
 
