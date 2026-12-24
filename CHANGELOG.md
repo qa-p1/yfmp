@@ -9,6 +9,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Pause works in a crossfade**: Pausing while two songs overlap really pauses, and playing goes on from there.
 - **Search plays what you like**: A song from Search is followed by about 20 similar songs that suit your taste, not by slowed, sped up or cover versions of the same song.
 - **A tidy queue**: Playing another song from Search replaces the similar songs of the last one, instead of adding 50 more each time; songs you queued yourself stay.
+- **Media keys on Windows**: Play, pause and skip from the keyboard and the Windows media panel work again.
 - **Next skips one song**: Pressing Next near the end of a song no longer jumps over the song after it.
 
 ## 0.5.0 - 2026-12-22
