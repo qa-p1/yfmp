@@ -1,5 +1,7 @@
 # 09 · Milestones, spikes and risks
 
+The milestones, spikes, risks and what "done" means.
+
 > **Status (0.1.0-beta.1):** the owner asked for the app in one pass, so M0–M4 were built
 > together rather than milestone by milestone. Device spikes (S2, S3, S8, S10) and the CI jobs
 > that need recorded baselines are still open; see `docs/decisions.md`.
@@ -17,18 +19,26 @@ drift DB skeleton, `docs/spec/` committed, `AGENTS.md`, `CHANGELOG.md`, icon pip
 **Spikes** (throwaway branches; results written to `docs/spikes.md`; any failure updates the
 spec before M1):
 
-| # | Question | Pass when |
-| --- | --- | --- |
-| S1 | Dart InnerTube port works | Search + album + player resolve (IOS, ANDROID clients) return playable audio formats on Linux |
-| S2 | libmpv on iPhone via SideStore | Unsigned IPA plays a stream through the loopback proxy; keeps playing with screen locked for 10 min; lock-screen controls via audio_service; **advances to the next track while locked** |
-| S3 | libmpv on Android | Same as S2 on a physical phone + Android Auto browse root visible in the Desktop Head Unit |
-| S4 | Two decks + filters | Equal-power crossfade without clicks; changing the `af` chain mid-song causes no dropout on Android, iOS and Linux |
-| S5 | BYO Supabase automation | From the Linux app: token → list projects → keys → migrations → auth config → sign-up → disable signups → RLS blocks a second user; Realtime private channel delivers a message between two app instances |
-| S6 | Size and licences | APK/IPA/desktop sizes with `media_kit_libs_audio` recorded; libmpv/FFmpeg licence of each prebuilt identified with source links |
-| S7 | Loudness data | `playerConfig.audioConfig.loudnessDb` present for IOS/ANDROID player responses (else normalization uses `dynaudnorm` only) |
-| S8 | iOS extension under SideStore | Widget extension installs (SideStore "keep extensions"), App Group shared data readable by the widget |
-| S9 | Linux keyring fallback | Secure storage works on CachyOS/Hyprland with and without a Secret Service provider |
-| S10 | Smoothness baseline | Empty shell with tab bar, blurred mini player and a 10k-row list: 120 Hz confirmed on the owner's iPhone (Performance HUD), refresh mode on the Android test phone, blur cost measured on R2/R3 (fallback threshold set), benchmark harness and baselines committed |
+- **S1, Dart InnerTube port works**
+  - Pass when: Search + album + player resolve (IOS, ANDROID clients) return playable audio formats on Linux.
+- **S2, libmpv on iPhone via SideStore**
+  - Pass when: Unsigned IPA plays a stream through the loopback proxy; keeps playing with screen locked for 10 min; lock-screen controls via audio_service; **advances to the next track while locked**.
+- **S3, libmpv on Android**
+  - Pass when: Same as S2 on a physical phone + Android Auto browse root visible in the Desktop Head Unit.
+- **S4, Two decks + filters**
+  - Pass when: Equal-power crossfade without clicks; changing the `af` chain mid-song causes no dropout on Android, iOS and Linux.
+- **S5, BYO Supabase automation**
+  - Pass when: From the Linux app: token → list projects → keys → migrations → auth config → sign-up → disable signups → RLS blocks a second user; Realtime private channel delivers a message between two app instances.
+- **S6, Size and licences**
+  - Pass when: APK/IPA/desktop sizes with `media_kit_libs_audio` recorded; libmpv/FFmpeg licence of each prebuilt identified with source links.
+- **S7, Loudness data**
+  - Pass when: `playerConfig.audioConfig.loudnessDb` present for IOS/ANDROID player responses (else normalization uses `dynaudnorm` only).
+- **S8, iOS extension under SideStore**
+  - Pass when: Widget extension installs (SideStore "keep extensions"), App Group shared data readable by the widget.
+- **S9, Linux keyring fallback**
+  - Pass when: Secure storage works on CachyOS/Hyprland with and without a Secret Service provider.
+- **S10, Smoothness baseline**
+  - Pass when: Empty shell with tab bar, blurred mini player and a 10k-row list: 120 Hz confirmed on the owner's iPhone (Performance HUD), refresh mode on the Android test phone, blur cost measured on R2/R3 (fallback threshold set), benchmark harness and baselines committed.
 
 **Accept:** CI green on all 5 build targets (empty app runs smoke test); spikes S1–S5 and S10
 pass or the spec is amended with an agreed alternative; `bench`, `size` and `deps` CI jobs
@@ -106,21 +116,54 @@ accepted by the owner; no open "blocker" issues.
 
 ## Risk register
 
-| # | Risk | Likelihood | Impact | Mitigation |
-| --- | --- | --- | --- | --- |
-| R1 | YouTube changes InnerTube or blocks IOS/ANDROID clients | High (it happens a few times a year) | Playback breaks | Remote client config (05 §4.3) for version bumps without a release; daily canary; defensive parsers; ANM port parity lets fixes be cross-checked; add the WEB client with PO-token support only if both mobile clients die |
-| R2 | `media_kit` maintenance slows (last release Dec 2025) | Medium | Bugs unfixed upstream | Engine wraps it behind `Deck`; can fork media_kit (MIT) or swap the Deck implementation; spikes S2–S4 validate before building on it |
-| R3 | iOS background playback with libmpv misbehaves (stops between tracks) | Medium | Core iOS experience | Spike S2 first; fallback: AVPlayer-based Deck on iOS for playback (filters reduced on iOS), decided at end of M0 |
-| R4 | SideStore/free signing drops the widget extension or App Group | Medium | No iOS widget | Spike S8; widget is optional on iOS if it fails (documented) |
-| R5 | Supabase free-plan terms change | Low–medium | Sync limits | Sync behind an interface; LATER self-hosted Postgres/PocketBase adapter; app works fully offline |
-| R6 | Users lose the Android signing key (owner) | Low | Updates require reinstall | Offline backups of the keystore; documented in SECURITY.md |
-| R7 | Linux distro variance (keyring, libmpv, Wayland/Hyprland quirks) | Medium | Desktop issues on the owner's machine | AppImage bundles libmpv; keyring fallback (S9); test on CachyOS + Hyprland every milestone |
-| R8 | libmpv licence (GPL) obligations | Medium | Legal hygiene | S6 identifies licence; notices + source links per release |
-| R9 | Scope size | High | Slips | Milestone gates; every milestone produces a usable build; LATER list protects v1 |
-| R10 | Android Auto rejects sideloaded apps without the toggle | Certain | Setup friction | In-app guide; test via DHU |
-
-| R11 | Jank creeps in as features grow | High | "Smooth asf" lost | Rendering rules (`10` §3), benchmarks on every PR with gates, Performance HUD on iPhone, cleanup pass per milestone |
-| R12 | Bloat (dependencies, size, RAM) | Medium | Heavy app | Dependency cap and validator, size gate, memory soak test |
+- **R1: YouTube changes InnerTube or blocks IOS/ANDROID clients**
+  - Likelihood: High (it happens a few times a year).
+  - Impact: Playback breaks.
+  - Mitigation: Remote client config (05 §4.3) for version bumps without a release; daily canary; defensive parsers; ANM port parity lets fixes be cross-checked; add the WEB client with PO-token support only if both mobile clients die.
+- **R2: `media_kit` maintenance slows (last release Dec 2025)**
+  - Likelihood: Medium.
+  - Impact: Bugs unfixed upstream.
+  - Mitigation: Engine wraps it behind `Deck`; can fork media_kit (MIT) or swap the Deck implementation; spikes S2–S4 validate before building on it.
+- **R3: iOS background playback with libmpv misbehaves (stops between tracks)**
+  - Likelihood: Medium.
+  - Impact: Core iOS experience.
+  - Mitigation: Spike S2 first; fallback: AVPlayer-based Deck on iOS for playback (filters reduced on iOS), decided at end of M0.
+- **R4: SideStore/free signing drops the widget extension or App Group**
+  - Likelihood: Medium.
+  - Impact: No iOS widget.
+  - Mitigation: Spike S8; widget is optional on iOS if it fails (documented).
+- **R5: Supabase free-plan terms change**
+  - Likelihood: Low–medium.
+  - Impact: Sync limits.
+  - Mitigation: Sync behind an interface; LATER self-hosted Postgres/PocketBase adapter; app works fully offline.
+- **R6: Users lose the Android signing key (owner)**
+  - Likelihood: Low.
+  - Impact: Updates require reinstall.
+  - Mitigation: Offline backups of the keystore; documented in SECURITY.md.
+- **R7: Linux distro variance (keyring, libmpv, Wayland/Hyprland quirks)**
+  - Likelihood: Medium.
+  - Impact: Desktop issues on the owner's machine.
+  - Mitigation: AppImage bundles libmpv; keyring fallback (S9); test on CachyOS + Hyprland every milestone.
+- **R8: libmpv licence (GPL) obligations**
+  - Likelihood: Medium.
+  - Impact: Legal hygiene.
+  - Mitigation: S6 identifies licence; notices + source links per release.
+- **R9: Scope size**
+  - Likelihood: High.
+  - Impact: Slips.
+  - Mitigation: Milestone gates; every milestone produces a usable build; LATER list protects v1.
+- **R10: Android Auto rejects sideloaded apps without the toggle**
+  - Likelihood: Certain.
+  - Impact: Setup friction.
+  - Mitigation: In-app guide; test via DHU.
+- **R11: Jank creeps in as features grow**
+  - Likelihood: High.
+  - Impact: "Smooth asf" lost.
+  - Mitigation: Rendering rules (`10` §3), benchmarks on every PR with gates, Performance HUD on iPhone, cleanup pass per milestone.
+- **R12: Bloat (dependencies, size, RAM)**
+  - Likelihood: Medium.
+  - Impact: Heavy app.
+  - Mitigation: Dependency cap and validator, size gate, memory soak test.
 
 ## 4. Definition of done (every change)
 

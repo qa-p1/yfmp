@@ -1,5 +1,7 @@
 # 05 · Architecture
 
+How yfmp is built: the stack, the folders, the engine and its limits.
+
 ## 1. Stack
 
 - **Flutter stable ≥ 3.47**, pinned in `pubspec.yaml` (`environment.flutter`) and CI
@@ -10,35 +12,47 @@
 
 ### 1.1 Packages (latest checked on pub.dev 2026-12-04)
 
-| Area | Package | Version | Notes |
-| --- | --- | --- | --- |
-| State | `flutter_riverpod`, `riverpod_annotation`, `riverpod_generator`, `riverpod_lint` | 3.5.x | code-gen providers, autoDispose by default |
-| Routing | `go_router` | 18.1.x | StatefulShellRoute for tabs |
-| Models | `freezed`, `json_serializable` | 4.0.x / 6.15.x | immutable models, sealed unions |
-| Database | `drift`, `drift_flutter` | 2.35.x / 0.3.x | SQLite with FTS5; `sqlite3_flutter_libs` is EOL, `drift_flutter` bundles SQLite |
-| Audio | `media_kit`, `media_kit_libs_audio` | 1.2.6 / 1.0.7 | libmpv audio-only builds; last release Dec 2025 (risk R2) |
-| Media session | `audio_service`, `audio_session` | 0.18.19 / 0.2.4 | Android, iOS, macOS; Android Auto browse |
-| Linux MPRIS | `audio_service_mpris` | 0.2.1 | |
-| Windows SMTC | `smtc_windows` | 1.1.0 | |
-| Sync | `supabase_flutter` | 2.18.x | pure Dart client: works on Linux |
-| Secure storage | `flutter_secure_storage` | 11.2.x | Keychain / Keystore / DPAPI / libsecret |
-| Colour | `material_color_utilities` | 0.13.x | `palette_generator` is discontinued |
-| Icons | `phosphor_flutter` | 2.1.0 | |
-| Charts | `fl_chart` | 1.3.x | Insights |
-| Widgets | `home_widget` | 0.10.x | + native WidgetKit/RemoteViews code |
-| Desktop | `window_manager`, `tray_manager`, `hotkey_manager`, `launch_at_startup`, `desktop_drop` | 0.7 / 0.9 / 0.4 / 0.6 / 0.9 | |
-| Discord | `flutter_discord_rpc` | 1.1.0 | desktop only |
-| Tags | `audio_metadata_reader` (read), `metadata_god` (write, desktop export) | 1.8.x / 1.1.0 | |
-| Files | `file_picker`, `path_provider` | 13.4.x / 2.1.x | |
-| Permissions | `permission_handler` | 13.0.x | Android notifications, media audio |
-| QR | `mobile_scanner` (scan), `qr_flutter` (render) | 7.5.x / 4.1.0 | |
-| Platform | `connectivity_plus`, `package_info_plus`, `share_plus`, `url_launcher`, `app_links`, `flutter_local_notifications` | current | |
-| IDs | `uuid` | 4.6.x | UUIDv7 |
-| HTTP | `http` (+ own `RetryClient` wrapper) | | no Dio |
-| Splash | `flutter_native_splash` (build-time tool) | 2.4.x | no white flash |
-| Refresh rate | `flutter_displaymode` | 0.7.x | Android only, **only if** spike S10 shows devices stuck at 60 Hz |
-| Dev | `very_good_analysis`, `mocktail`, `alchemist` (goldens), `build_runner`, `custom_lint` | 11.1 / 1.0 / 0.15 | |
-| Dev (perf/quality) | `benchmark_harness`, `leak_tracker_flutter_testing`, `dependency_validator`; `integration_test` from the SDK | 2.4 / 3.0 / 5.1 | benchmarks, leak checks, unused-dependency gate |
+#### App core
+
+- **State**: `flutter_riverpod`, `riverpod_annotation`, `riverpod_generator`, `riverpod_lint` (3.5.x). Code-gen providers, autoDispose by default.
+- **Routing**: `go_router` (18.1.x). StatefulShellRoute for tabs.
+- **Models**: `freezed`, `json_serializable` (4.0.x / 6.15.x). Immutable models, sealed unions.
+- **Database**: `drift`, `drift_flutter` (2.35.x / 0.3.x). SQLite with FTS5; `sqlite3_flutter_libs` is EOL, `drift_flutter` bundles SQLite.
+- **IDs**: `uuid` (4.6.x). UUIDv7.
+- **HTTP**: `http` (+ own `RetryClient` wrapper). No Dio.
+
+#### Audio and media
+
+- **Audio**: `media_kit`, `media_kit_libs_audio` (1.2.6 / 1.0.7). Libmpv audio-only builds; last release Dec 2025 (risk R2).
+- **Media session**: `audio_service`, `audio_session` (0.18.19 / 0.2.4). Android, iOS, macOS; Android Auto browse.
+- **Linux MPRIS**: `audio_service_mpris` (0.2.1).
+- **Windows SMTC**: `smtc_windows` (1.1.0).
+- **Tags**: `audio_metadata_reader` (read), `metadata_god` (write, desktop export) (1.8.x / 1.1.0).
+- **Files**: `file_picker`, `path_provider` (13.4.x / 2.1.x).
+
+#### Sync and security
+
+- **Sync**: `supabase_flutter` (2.18.x). Pure Dart client: works on Linux.
+- **Secure storage**: `flutter_secure_storage` (11.2.x). Keychain / Keystore / DPAPI / libsecret.
+- **Permissions**: `permission_handler` (13.0.x). Android notifications, media audio.
+- **QR**: `mobile_scanner` (scan), `qr_flutter` (render) (7.5.x / 4.1.0).
+
+#### Look and platform
+
+- **Colour**: `material_color_utilities` (0.13.x). `palette_generator` is discontinued.
+- **Icons**: `phosphor_flutter` (2.1.0).
+- **Charts**: `fl_chart` (1.3.x). Insights.
+- **Widgets**: `home_widget` (0.10.x). + native WidgetKit/RemoteViews code.
+- **Desktop**: `window_manager`, `tray_manager`, `hotkey_manager`, `launch_at_startup`, `desktop_drop` (0.7 / 0.9 / 0.4 / 0.6 / 0.9).
+- **Discord**: `flutter_discord_rpc` (1.1.0). Desktop only.
+- **Platform**: `connectivity_plus`, `package_info_plus`, `share_plus`, `url_launcher`, `app_links`, `flutter_local_notifications` (current versions).
+- **Splash**: `flutter_native_splash` (build-time tool) (2.4.x). No white flash.
+- **Refresh rate**: `flutter_displaymode` (0.7.x). Android only, **only if** spike S10 shows devices stuck at 60 Hz.
+
+#### Development
+
+- **Dev**: `very_good_analysis`, `mocktail`, `alchemist` (goldens), `build_runner`, `custom_lint` (11.1 / 1.0 / 0.15).
+- **Dev (perf/quality)**: `benchmark_harness`, `leak_tracker_flutter_testing`, `dependency_validator`; `integration_test` from the SDK (2.4 / 3.0 / 5.1). Benchmarks, leak checks, unused-dependency gate.
 
 Not used, on purpose: Firebase (no Linux support), Sentry/analytics (no telemetry, $0),
 `just_audio` (one engine: D12), `palette_generator` (discontinued), Dio (http is enough).
@@ -138,15 +152,15 @@ Faithful port of ANM's `ytmusic_service` (transport 435 lines, parsing 720, pres
 playback 150, service 763, regions 39, client 194, Python) into Dart, keeping function
 boundaries so fixes can be cross-checked against ANM:
 
-| ANM (Python) | YFMP (Dart) |
-| --- | --- |
-| `transport.py` (WEB_REMIX, IOS, ANDROID configs, visitor data, headers) | `transport.dart`, `clients.dart` |
-| `parsing.py` (renderer navigation) | `parsing/*.dart` (one file per renderer family) |
-| `presentation.py` | `presentation.dart` |
-| `playback.py` (format selection, span validation) | `playback_resolver.dart` |
-| `service.py` (home, related, search, album, artist, lyrics; bounded caches) | `youtube_music.dart` |
-| `regions.py` | `regions.dart` |
-| `client.py` yt-dlp fallback | **dropped** |
+Each line gives the ANM file (Python), then what takes its place in yfmp (Dart).
+
+- `transport.py` (WEB_REMIX, IOS, ANDROID configs, visitor data, headers): `transport.dart`, `clients.dart`
+- `parsing.py` (renderer navigation): `parsing/*.dart` (one file per renderer family)
+- `presentation.py`: `presentation.dart`
+- `playback.py` (format selection, span validation): `playback_resolver.dart`
+- `service.py` (home, related, search, album, artist, lyrics; bounded caches): `youtube_music.dart`
+- `regions.py`: `regions.dart`
+- `client.py` yt-dlp fallback: **dropped**
 
 - Requests: JSON POST to `https://music.youtube.com/youtubei/v1/<endpoint>?prettyPrint=false`
   with the client context; `X-Goog-Visitor-Id` from the first response, persisted.

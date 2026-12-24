@@ -1,5 +1,7 @@
 # 02 · Design system
 
+The look of yfmp: colour, type, spacing, icons, motion and components.
+
 All values here become code in `lib/core/design/` (tokens) and are the only values widgets may
 use. No literal colours, sizes, durations or font weights in feature code (lint-enforced, §08).
 
@@ -9,7 +11,7 @@ use. No literal colours, sizes, durations or font weights in feature code (lint-
 very large bold titles that collapse into the navigation bar on scroll, a player tinted by the
 cover, synced lyrics as a first-class view, calm light and dark themes.
 
-**What makes YFMP its own:**
+**What makes yfmp its own:**
 - Warm neutrals (paper-white and warm near-black) instead of pure white/black and cool greys.
 - Marigold accent, used sparingly: primary buttons, progress, active tab, now-playing marker.
 - The **Groove marker**: the now-playing row shows a small marigold dot that breathes (scale
@@ -38,45 +40,53 @@ System (default), Light, Dark. Switches live. True-black option: LATER.
 
 ### 2.2 Tokens
 
-Contrast ratios computed with the WCAG 2.x formula (values in brackets: against bg / s1 / s2 / s3).
+Contrast ratios computed with the WCAG 2.x formula (the values are against bg / s1 / s2 / s3).
 
-**Dark**
+#### Dark: surfaces and lines
 
-| Token | Value | Use | Contrast |
-| --- | --- | --- | --- |
-| `bg` | `#0F0F11` | app background | |
-| `surface1` | `#17171A` | cards, sheets, sidebar | |
-| `surface2` | `#202024` | raised controls, inputs, chips | |
-| `surface3` | `#2A2A2F` | pressed/selected fills | |
-| `line` | `#FFFFFF` @ 8% | hairlines, dividers | |
-| `text1` | `#F4F2EE` | primary text, icons | 17.1 / 16.0 / 14.5 / 12.8 |
-| `text2` | `#ABA79F` | secondary text, metadata, timestamps | 8.0 / 7.5 / 6.8 / 6.0 |
-| `text3` | `#7A766F` | **disabled only** (WCAG-exempt) and decorative | 4.2 / … |
-| `accent` | `#F5A524` | buttons, progress, active tab, links | 9.4 / 8.8 / 8.0 / 7.0 |
-| `accentPressed` | `#E3931A` | pressed accent | |
-| `onAccent` | `#1A1204` | text/icons on accent fills | 9.1 on accent |
-| `danger` | `#FF6A5F` | destructive, errors | 6.8 / … / 5.1 |
-| `success` | `#3DD68C` | done, downloaded | 10.2 / … |
-| `scrim` | `#000000` @ 55% | behind sheets/dialogs | |
+- `bg` `#0F0F11`: app background.
+- `surface1` `#17171A`: cards, sheets, sidebar.
+- `surface2` `#202024`: raised controls, inputs, chips.
+- `surface3` `#2A2A2F`: pressed/selected fills.
+- `line` `#FFFFFF` @ 8%: hairlines, dividers.
+- `scrim` `#000000` @ 55%: behind sheets/dialogs.
 
-**Light**
+#### Dark: text
 
-| Token | Value | Use | Contrast |
-| --- | --- | --- | --- |
-| `bg` | `#FBFAF7` | app background (warm paper) | |
-| `surface1` | `#FFFFFF` | cards, sheets, sidebar | |
-| `surface2` | `#F2F0EB` | controls, inputs, chips | |
-| `surface3` | `#E8E5DE` | pressed/selected | |
-| `line` | `#1A1204` @ 9% | hairlines | |
-| `text1` | `#17140F` | primary | 17.6 / 18.4 / 16.1 / 14.6 |
-| `text2` | `#57534C` | secondary | 7.3 / 7.6 / 6.7 / 6.1 |
-| `text3` | `#857F76` | disabled/decorative only | |
-| `accent` | `#F5A524` | **fills only** (buttons with `onAccent` label, selected chips) | 1.96 on bg: never for text or thin strokes |
-| `accentStrong` | `#9A5B00` | accent **text, icons, progress bars, toggles, focus ring** on bg/s1/s2 | 5.2 / 5.4 / 4.8 (s3: 4.3, so not on s3) |
-| `onAccent` | `#1A1204` | label on accent fill | 9.1 |
-| `danger` | `#C2352B` | | 5.2 / 5.5 / 4.8 |
-| `success` | `#167A48` | | 5.1 / 5.4 / 4.7 |
-| `scrim` | `#17140F` @ 40% | | |
+- `text1` `#F4F2EE`: primary text, icons. Contrast: 17.1 / 16.0 / 14.5 / 12.8.
+- `text2` `#ABA79F`: secondary text, metadata, timestamps. Contrast: 8.0 / 7.5 / 6.8 / 6.0.
+- `text3` `#7A766F`: **disabled only** (WCAG-exempt) and decorative. Contrast: 4.2 / …
+
+#### Dark: accent and status
+
+- `accent` `#F5A524`: buttons, progress, active tab, links. Contrast: 9.4 / 8.8 / 8.0 / 7.0.
+- `accentPressed` `#E3931A`: pressed accent.
+- `onAccent` `#1A1204`: text/icons on accent fills. Contrast: 9.1 on accent.
+- `danger` `#FF6A5F`: destructive, errors. Contrast: 6.8 / … / 5.1.
+- `success` `#3DD68C`: done, downloaded. Contrast: 10.2 / …
+
+#### Light: surfaces and lines
+
+- `bg` `#FBFAF7`: app background (warm paper).
+- `surface1` `#FFFFFF`: cards, sheets, sidebar.
+- `surface2` `#F2F0EB`: controls, inputs, chips.
+- `surface3` `#E8E5DE`: pressed/selected.
+- `line` `#1A1204` @ 9%: hairlines.
+- `scrim` `#17140F` @ 40%.
+
+#### Light: text
+
+- `text1` `#17140F`: primary. Contrast: 17.6 / 18.4 / 16.1 / 14.6.
+- `text2` `#57534C`: secondary. Contrast: 7.3 / 7.6 / 6.7 / 6.1.
+- `text3` `#857F76`: disabled/decorative only.
+
+#### Light: accent and status
+
+- `accent` `#F5A524`: **fills only** (buttons with `onAccent` label, selected chips). Contrast: 1.96 on bg: never for text or thin strokes.
+- `accentStrong` `#9A5B00`: accent **text, icons, progress bars, toggles, focus ring** on bg/s1/s2. Contrast: 5.2 / 5.4 / 4.8 (s3: 4.3, so not on s3).
+- `onAccent` `#1A1204`: label on accent fill. Contrast: 9.1.
+- `danger` `#C2352B`. Contrast: 5.2 / 5.5 / 4.8.
+- `success` `#167A48`. Contrast: 5.1 / 5.4 / 4.7.
 
 A unit test (`test/design/contrast_test.dart`) recomputes every text/background pair listed
 here and fails below 4.5:1 (text) or 3:1 (non-text UI such as progress bars and focus rings).
@@ -110,20 +120,26 @@ Font: **Inter** (variable, bundled under `assets/fonts/`, OFL). Use the `opsz` a
 available (Inter 4 Display cut for sizes ≥ 28). Tabular figures (`FontFeature.tabularFigures()`)
 for all times, counts and durations.
 
-| Style | Size/line | Weight | Tracking | Use |
-| --- | --- | --- | --- | --- |
-| `display` | 40/44 | 800 | −1.5% | player title on desktop, album title hero ≥ 600 px wide |
-| `largeTitle` | 32/38 | 800 | −1.2% | screen titles (Home, Search, Library, You) |
-| `title1` | 24/30 | 700 | −0.8% | album/playlist titles on phone, section titles on desktop |
-| `title2` | 20/26 | 700 | −0.5% | section titles on phone ("Quick picks") |
-| `headline` | 17/22 | 600 | −0.3% | song title in player, list group headers |
-| `body` | 15/22 | 400 | 0 | default text |
-| `bodyStrong` | 15/22 | 600 | 0 | row titles |
-| `callout` | 14/20 | 500 | 0 | buttons, chips |
-| `subhead` | 13/18 | 500 | 0 | row subtitles, metadata |
-| `footnote` | 12/16 | 500 | +0.2% | captions, timestamps, badges |
-| `micro` | 11/14 | 600 | +1% | tab labels, tiny badges |
-| `lyric` | 28/36 (phone) · 34/44 (desktop) | 700 | −1% | lyrics view lines |
+### Titles
+
+- `display`: 40/44, weight 800, tracking −1.5%. Player title on desktop, album title hero ≥ 600 px wide.
+- `largeTitle`: 32/38, weight 800, tracking −1.2%. Screen titles (Home, Search, Library, You).
+- `title1`: 24/30, weight 700, tracking −0.8%. Album/playlist titles on phone, section titles on desktop.
+- `title2`: 20/26, weight 700, tracking −0.5%. Section titles on phone ("Quick picks").
+- `headline`: 17/22, weight 600, tracking −0.3%. Song title in player, list group headers.
+
+### Text and labels
+
+- `body`: 15/22, weight 400, tracking 0. Default text.
+- `bodyStrong`: 15/22, weight 600, tracking 0. Row titles.
+- `callout`: 14/20, weight 500, tracking 0. Buttons, chips.
+- `subhead`: 13/18, weight 500, tracking 0. Row subtitles, metadata.
+- `footnote`: 12/16, weight 500, tracking +0.2%. Captions, timestamps, badges.
+- `micro`: 11/14, weight 600, tracking +1%. Tab labels, tiny badges.
+
+### Lyrics
+
+- `lyric`: 28/36 (phone) · 34/44 (desktop), weight 700, tracking −1%. Lyrics view lines.
 
 Rules: sentence case everywhere (no ALL CAPS except the 3-letter "EP" and "LP"); max two
 weights per component; titles truncate with ellipsis after 2 lines (lists: 1 line); the app must
@@ -160,42 +176,49 @@ Flat by default. Layering is done with surface tokens, not shadows. Exceptions:
 
 Canonical icon map (Phosphor names):
 
-| Meaning | Icon | Active |
-| --- | --- | --- |
-| Home | `house` | `house` Fill |
-| Search | `magnifying-glass` | Bold |
-| Library | `books` | Fill |
-| You | `user-circle` | Fill |
-| Play / Pause | `play` / `pause` (Fill always) | |
-| Next / Previous | `skip-forward` / `skip-back` (Fill) | |
-| Shuffle | `shuffle` | accent tint + dot |
-| Repeat / Repeat one | `repeat` / `repeat-once` | accent tint |
-| Like | `heart` | `heart` Fill, accent |
-| Download / Downloaded / Downloading | `arrow-circle-down` / `check-circle` Fill / progress ring | |
-| Queue | `queue` | |
-| Lyrics | `quotes` | Fill |
-| Devices | `devices` | Fill when remote |
-| Studio | `sliders-horizontal` | |
-| Sleep timer | `moon` | Fill when running |
-| More | `dots-three` (horizontal; vertical on Android rows: `dots-three-vertical`) | |
-| Add to playlist | `plus-circle` | |
-| Share | `share-network` (Android/desktop), `export` (iOS) | |
-| Settings | `gear-six` | |
-| Insights | `chart-bar` | |
-| Offline | `cloud-slash` | |
-| Local file | `file-audio` | |
-| Explicit | text badge "E" (not an icon) | |
-| Error | `warning-circle` | |
+### Navigation
+
+- **Home**: `house`; active: `house` Fill.
+- **Search**: `magnifying-glass`; active: Bold.
+- **Library**: `books`; active: Fill.
+- **You**: `user-circle`; active: Fill.
+
+### Playback
+
+- **Play / Pause**: `play` / `pause` (Fill always).
+- **Next / Previous**: `skip-forward` / `skip-back` (Fill).
+- **Shuffle**: `shuffle`; active: accent tint + dot.
+- **Repeat / Repeat one**: `repeat` / `repeat-once`; active: accent tint.
+- **Queue**: `queue`.
+- **Lyrics**: `quotes`; active: Fill.
+- **Devices**: `devices`; active: Fill when remote.
+- **Studio**: `sliders-horizontal`.
+- **Sleep timer**: `moon`; active: Fill when running.
+
+### Actions
+
+- **Like**: `heart`; active: `heart` Fill, accent.
+- **Download / Downloaded / Downloading**: `arrow-circle-down` / `check-circle` Fill / progress ring.
+- **More**: `dots-three` (horizontal; vertical on Android rows: `dots-three-vertical`).
+- **Add to playlist**: `plus-circle`.
+- **Share**: `share-network` (Android/desktop), `export` (iOS).
+- **Settings**: `gear-six`.
+
+### Information and state
+
+- **Insights**: `chart-bar`.
+- **Offline**: `cloud-slash`.
+- **Local file**: `file-audio`.
+- **Explicit**: text badge "E" (not an icon).
+- **Error**: `warning-circle`.
 
 ## 7. Motion
 
-| Token | Duration | Curve | Use |
-| --- | --- | --- | --- |
-| `micro` | 120 ms | `Curves.easeOut` | press states, toggles |
-| `standard` | 220 ms | `Cubic(0.2, 0, 0, 1)` | most transitions, chips, list inserts |
-| `emphasis` | 320 ms | `Cubic(0.05, 0.7, 0.1, 1)` | sheets, page pushes |
-| `player` | 420 ms | `Cubic(0.05, 0.7, 0.1, 1)` | mini ↔ full player |
-| `exit` | 180 ms | `Cubic(0.3, 0, 1, 1)` | dismissals |
+- `micro`: 120 ms, `Curves.easeOut`. Press states, toggles.
+- `standard`: 220 ms, `Cubic(0.2, 0, 0, 1)`. Most transitions, chips, list inserts.
+- `emphasis`: 320 ms, `Cubic(0.05, 0.7, 0.1, 1)`. Sheets, page pushes.
+- `player`: 420 ms, `Cubic(0.05, 0.7, 0.1, 1)`. Mini ↔ full player.
+- `exit`: 180 ms, `Cubic(0.3, 0, 1, 1)`. Dismissals.
 
 Signature motions:
 - **Mini → full player**: container transform; artwork flies from the mini player to its place,
@@ -214,34 +237,40 @@ breathing marker (static dot); no artwork scaling.
 Each component has: variants, states (default, hover, pressed, focused, disabled, loading),
 semantics, golden tests in light/dark at compact/expanded.
 
-| Component | Notes |
-| --- | --- |
-| `YButton` | primary (accent fill, onAccent label), secondary (surface2), tertiary (text), destructive; sizes 40/48; optional leading icon; loading spinner keeps width |
-| `YIconButton` | 48 hit area, tooltip on desktop, semantics label required |
-| `PlayButton` | accent circle 64/48/40; shows play/pause/buffering ring |
-| `ShuffleButton` | round secondary next to Play on collection headers |
-| `YChip` / `ChipBar` | filter chips, single/multi select, horizontally scrolling with edge fade |
-| `TrackRow` | art (or index for albums), title, explicit badge, subtitle (artists · album/duration), state (downloaded tick, downloading ring, unavailable dim), Groove marker when playing, trailing like + more; swipe actions on mobile (left: add to queue; right: like) |
-| `MediaTile` | square art + title + subtitle; artists circular; context-menu on long-press/right-click |
-| `HeroCard` | Home's Today's pick: cover-tinted gradient card under a section header (art 112/160; right column = art height: why line, title, artist · kind on top, Play pill + Save at the bottom); one per screen |
-| `CollectionHeader` | tinted hero: art, eyebrow (Album · 2024), title, artist link, stats, action row (Play, Shuffle, Like/Save, Download, More) |
-| `SectionHeader` | title2 + optional "See all" |
-| `ShelfRow` | horizontal scroller of tiles; desktop shows arrow buttons on hover; wheel scroll maps to horizontal |
-| `QuickGrid` | 2-column (compact) / 3–4 column grid of compact song or collection tiles |
-| `ProgressBar` | 4 → 10 px on touch; buffered range in `text3`@30%; accessible slider semantics with time values |
-| `VolumeSlider` | desktop; scroll wheel adjusts 5% |
-| `YSheet` | bottom sheet (compact) / centred dialog (medium+) with the same content |
-| `ContextMenu` | sheet on mobile, popover menu on desktop; same item list |
-| `Toast` | bottom, above mini player, 4 s, optional Undo action; max one at a time |
-| `EmptyState` | icon 40 + one sentence + optional action |
-| `ErrorState` | `warning-circle` + plain message + Retry; never raw exception text |
-| `OfflineBanner` | slim bar under app bar: "You're offline. Showing downloaded music." |
-| `Skeleton` | static blocks in `surface2`, opacity pulse 0.6–1.0 over 1.2 s (no moving shimmer) |
-| `SegmentedTabs` | Downloads/Studio tabs; pill indicator slides |
-| `SettingsTile` | title, description, control (switch, value, chevron); instant save |
-| `Badge` | "E", "Downloaded", "Local", "On <device>" |
-| `DeviceTile` | platform icon, name, what it's playing, "Play here" |
-| `ArtworkImage` | decodes at display size, fades in 150 ms, placeholder with music-note glyph on `surface2` |
+### Buttons and chips
+
+- `YButton`: primary (accent fill, onAccent label), secondary (surface2), tertiary (text), destructive; sizes 40/48; optional leading icon; loading spinner keeps width.
+- `YIconButton`: 48 hit area, tooltip on desktop, semantics label required.
+- `PlayButton`: accent circle 64/48/40; shows play/pause/buffering ring.
+- `ShuffleButton`: round secondary next to Play on collection headers.
+- `YChip` / `ChipBar`: filter chips, single/multi select, horizontally scrolling with edge fade.
+- `SegmentedTabs`: Downloads/Studio tabs; pill indicator slides.
+
+### Rows, tiles and headers
+
+- `TrackRow`: art (or index for albums), title, explicit badge, subtitle (artists · album/duration), state (downloaded tick, downloading ring, unavailable dim), Groove marker when playing, trailing like + more; swipe actions on mobile (left: add to queue; right: like).
+- `MediaTile`: square art + title + subtitle; artists circular; context-menu on long-press/right-click.
+- `HeroCard`: Home's Today's pick: cover-tinted gradient card under a section header (art 112/160; right column = art height: why line, title, artist · kind on top, Play pill + Save at the bottom); one per screen.
+- `CollectionHeader`: tinted hero: art, eyebrow (Album · 2024), title, artist link, stats, action row (Play, Shuffle, Like/Save, Download, More).
+- `SectionHeader`: title2 + optional "See all".
+- `ShelfRow`: horizontal scroller of tiles; desktop shows arrow buttons on hover; wheel scroll maps to horizontal.
+- `QuickGrid`: 2-column (compact) / 3–4 column grid of compact song or collection tiles.
+- `SettingsTile`: title, description, control (switch, value, chevron); instant save.
+- `DeviceTile`: platform icon, name, what it's playing, "Play here".
+- `ArtworkImage`: decodes at display size, fades in 150 ms, placeholder with music-note glyph on `surface2`.
+- `Badge`: "E", "Downloaded", "Local", "On <device>".
+
+### Sliders, sheets and messages
+
+- `ProgressBar`: 4 → 10 px on touch; buffered range in `text3`@30%; accessible slider semantics with time values.
+- `VolumeSlider`: desktop; scroll wheel adjusts 5%.
+- `YSheet`: bottom sheet (compact) / centred dialog (medium+) with the same content.
+- `ContextMenu`: sheet on mobile, popover menu on desktop; same item list.
+- `Toast`: bottom, above mini player, 4 s, optional Undo action; max one at a time.
+- `EmptyState`: icon 40 + one sentence + optional action.
+- `ErrorState`: `warning-circle` + plain message + Retry; never raw exception text.
+- `OfflineBanner`: slim bar under app bar: "You're offline. Showing downloaded music."
+- `Skeleton`: static blocks in `surface2`, opacity pulse 0.6–1.0 over 1.2 s (no moving shimmer).
 
 ## 9. App icon and brand marks
 

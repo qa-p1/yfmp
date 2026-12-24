@@ -7,13 +7,11 @@ the design is adjusted.
 
 ## 1. What "smooth" means (definitions)
 
-| Term | Definition |
-| --- | --- |
-| Frame budget | 16.6 ms at 60 Hz, 11.1 ms at 90 Hz, 8.3 ms at 120 Hz. Build **and** raster must each fit |
-| Janky frame | a frame whose build or raster time exceeds the display's budget |
-| Smooth scenario | ≤ 0.5% janky frames and p99 frame time ≤ budget on the reference device |
-| Instant | user sees a visual response within 1 frame (≤ 16 ms) and the final result within 100 ms |
-| Fast | final result within 1 s; anything longer shows progress |
+- **Frame budget**: 16.6 ms at 60 Hz, 11.1 ms at 90 Hz, 8.3 ms at 120 Hz. Build **and** raster must each fit.
+- **Janky frame**: a frame whose build or raster time exceeds the display's budget.
+- **Smooth scenario**: ≤ 0.5% janky frames and p99 frame time ≤ budget on the reference device.
+- **Instant**: user sees a visual response within 1 frame (≤ 16 ms) and the final result within 100 ms.
+- **Fast**: final result within 1 s; anything longer shows progress.
 
 **Reference devices** (benchmarks report per device):
 - R1: owner's iPhone (ProMotion 120 Hz assumed; adjust if not).
@@ -23,28 +21,37 @@ the design is adjusted.
 
 ## 2. Targets (release-blocking)
 
-| Area | Target |
-| --- | --- |
-| Cold start → first frame | R2 ≤ 1.0 s, R3 ≤ 2.0 s, R4/R5 ≤ 0.6 s (profile/release) |
-| Cold start → cached Home interactive | first frame + ≤ 300 ms |
-| Warm start (resume) | ≤ 150 ms to interactive |
-| Tab switch | instant (pages kept alive; no rebuild of the off-screen stack) |
-| Open album/artist/playlist from cache | first paint ≤ 100 ms; network refresh silent |
-| Open from network | skeleton ≤ 1 frame; content p50 ≤ 700 ms on Wi-Fi |
-| Tap Play → audio | uncached p50 ≤ 1.2 s, p95 ≤ 2.5 s; cached/downloaded ≤ 250 ms; next track in queue ≤ 100 ms (prebuffered) |
-| Seek | thumb moves instantly; audio at new position ≤ 300 ms (cached range ≤ 100 ms) |
-| Search typing | keystroke → field update 1 frame; library matches ≤ 50 ms after debounce; online suggestions ≤ 400 ms |
-| Scrolling (Songs 10k, Home, Album 100 tracks, Queue 1k) | smooth scenario on R1, R2, R4; ≥ 55 fps on R3 |
-| Mini → full player animation | smooth scenario on R1, R2, R4 at the device refresh rate |
-| Lyrics auto-scroll (60 s) | smooth scenario; active line change ≤ 1 frame late |
-| Theme / tint change | ≤ 1 janky frame |
-| Memory (playing, mobile) | ≤ 200 MB RSS on R2; no growth > 10 MB over a 1 h playback soak |
-| Memory (desktop, playing) | ≤ 250 MB RSS |
-| CPU idle (paused, backgrounded/hidden) | ~0%: no timers, no position polling |
-| CPU playing, screen off (mobile) | ≤ 3% average on R2 (decode + proxy) |
-| Battery | 1 h screen-off streaming ≤ 4% on R2 (indicative, measured once per milestone) |
-| Downloads | saturate the connection with ≤ 3 parallel; UI stays smooth during downloads |
-| App size (download) | Android arm64 APK ≤ 40 MB; IPA ≤ 55 MB; Windows installer ≤ 45 MB; AppImage ≤ 60 MB; DMG ≤ 60 MB. Exact numbers re-baselined after spike S6, then **fixed**: growth > 1 MB needs a written reason |
+### Starting and opening
+
+- **Cold start → first frame**: R2 ≤ 1.0 s, R3 ≤ 2.0 s, R4/R5 ≤ 0.6 s (profile/release).
+- **Cold start → cached Home interactive**: first frame + ≤ 300 ms.
+- **Warm start (resume)**: ≤ 150 ms to interactive.
+- **Tab switch**: instant (pages kept alive; no rebuild of the off-screen stack).
+- **Open album/artist/playlist from cache**: first paint ≤ 100 ms; network refresh silent.
+- **Open from network**: skeleton ≤ 1 frame; content p50 ≤ 700 ms on Wi-Fi.
+
+### Playing and searching
+
+- **Tap Play → audio**: uncached p50 ≤ 1.2 s, p95 ≤ 2.5 s; cached/downloaded ≤ 250 ms; next track in queue ≤ 100 ms (prebuffered).
+- **Seek**: thumb moves instantly; audio at new position ≤ 300 ms (cached range ≤ 100 ms).
+- **Search typing**: keystroke → field update 1 frame; library matches ≤ 50 ms after debounce; online suggestions ≤ 400 ms.
+
+### Smoothness
+
+- **Scrolling (Songs 10k, Home, Album 100 tracks, Queue 1k)**: smooth scenario on R1, R2, R4; ≥ 55 fps on R3.
+- **Mini → full player animation**: smooth scenario on R1, R2, R4 at the device refresh rate.
+- **Lyrics auto-scroll (60 s)**: smooth scenario; active line change ≤ 1 frame late.
+- **Theme / tint change**: ≤ 1 janky frame.
+
+### Memory, processor, battery and size
+
+- **Memory (playing, mobile)**: ≤ 200 MB RSS on R2; no growth > 10 MB over a 1 h playback soak.
+- **Memory (desktop, playing)**: ≤ 250 MB RSS.
+- **CPU idle (paused, backgrounded/hidden)**: ~0%: no timers, no position polling.
+- **CPU playing, screen off (mobile)**: ≤ 3% average on R2 (decode + proxy).
+- **Battery**: 1 h screen-off streaming ≤ 4% on R2 (indicative, measured once per milestone).
+- **Downloads**: saturate the connection with ≤ 3 parallel; UI stays smooth during downloads.
+- **App size (download)**: Android arm64 APK ≤ 40 MB; IPA ≤ 55 MB; Windows installer ≤ 45 MB; AppImage ≤ 60 MB; DMG ≤ 60 MB. Exact numbers re-baselined after spike S6, then **fixed**: growth > 1 MB needs a written reason.
 
 ## 3. Rendering rules (enforced by review + lints where possible)
 
@@ -197,14 +204,30 @@ No shader warm-up hacks are needed, but these rules still apply:
 
 ## 12. Benchmarks (how we measure)
 
-| Suite | Tool | Runs | Output |
-| --- | --- | --- | --- |
-| Micro (engine) | `benchmark_harness` | CI every PR (Linux) | ns/op for: parse Home/search/album fixtures, queue ops on 5k tracks, shuffle 5k, build filter string, FTS query on 10k, sync apply 1k rows, HLC compare, fractional index insert 10k, LRC parse 200 lines, palette quantize 128 px, mixes build on 20k history rows |
-| UI scenarios | `integration_test` + `flutter drive --profile` with `traceAction` → `TimelineSummary` | CI on Linux desktop every PR (relative regression check); real Android device per milestone via `tool/bench_device.sh` | build/raster p50/p90/p99, janky frame %, for: cold start, scroll Songs 10k (fling + drag), scroll Home, open/close full player ×10, lyrics 60 s, open album ×10, search typing, queue reorder 20 moves, theme toggle |
-| Startup | `--trace-startup` (Android), first-frame timestamp log (desktop) | per milestone on R2–R5; CI desktop every PR | ms to first frame / interactive |
-| Memory | RSS sampling in integration tests; DevTools snapshots per milestone | PR (desktop), milestone (devices) | peak, steady state, soak growth |
-| Size | `--analyze-size`, artefact sizes | every build | MB per platform, per component |
-| On-device (iOS) | in-app **Performance HUD** (hidden dev setting): `SchedulerBinding.addTimingsCallback` collects FrameTiming, shows fps/jank, exports JSON | per milestone on R1 | same metrics as UI scenarios |
+- **Micro (engine)**
+  - Tool: `benchmark_harness`.
+  - Runs: CI every PR (Linux).
+  - Output: ns/op for: parse Home/search/album fixtures, queue ops on 5k tracks, shuffle 5k, build filter string, FTS query on 10k, sync apply 1k rows, HLC compare, fractional index insert 10k, LRC parse 200 lines, palette quantize 128 px, mixes build on 20k history rows.
+- **UI scenarios**
+  - Tool: `integration_test` + `flutter drive --profile` with `traceAction` → `TimelineSummary`.
+  - Runs: CI on Linux desktop every PR (relative regression check); real Android device per milestone via `tool/bench_device.sh`.
+  - Output: build/raster p50/p90/p99, janky frame %, for: cold start, scroll Songs 10k (fling + drag), scroll Home, open/close full player ×10, lyrics 60 s, open album ×10, search typing, queue reorder 20 moves, theme toggle.
+- **Startup**
+  - Tool: `--trace-startup` (Android), first-frame timestamp log (desktop).
+  - Runs: per milestone on R2–R5; CI desktop every PR.
+  - Output: ms to first frame / interactive.
+- **Memory**
+  - Tool: RSS sampling in integration tests; DevTools snapshots per milestone.
+  - Runs: PR (desktop), milestone (devices).
+  - Output: peak, steady state, soak growth.
+- **Size**
+  - Tool: `--analyze-size`, artefact sizes.
+  - Runs: every build.
+  - Output: MB per platform, per component.
+- **On-device (iOS)**
+  - Tool: in-app **Performance HUD** (hidden dev setting): `SchedulerBinding.addTimingsCallback` collects FrameTiming, shows fps/jank, exports JSON.
+  - Runs: per milestone on R1.
+  - Output: same metrics as UI scenarios.
 
 Profiling iOS with Xcode Instruments needs a Mac; the Performance HUD is how we measure on the
 owner's iPhone without one. It ships in release builds behind a hidden toggle and has no cost when off.
@@ -258,7 +281,7 @@ runners are noisy, so each scenario runs 3 times and the median is compared.
 - **Global error handling:** `FlutterError.onError` + `PlatformDispatcher.onError` +
   `runZonedGuarded` log everything; the user sees catalogue messages only.
 - **Safe mode:** if the app crashes twice within 30 s of launch, the next launch skips queue
-  restore, remote config and sync, shows "YFMP recovered from a problem" with Export logs.
+  restore, remote config and sync, shows "yfmp recovered from a problem" with Export logs.
 - **Database safety:** WAL; `PRAGMA quick_check` on launch after an unclean shutdown; a daily
   rolling backup of the DB file (keep 3) in app support; on corruption, restore the newest good
   backup automatically and tell the user what was lost (at most a day).

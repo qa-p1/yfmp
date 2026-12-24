@@ -1,5 +1,7 @@
 # 03 · Screens and UX
 
+Every screen of yfmp, its layout and states, and the words on it.
+
 ## 1. Information architecture
 
 ```
@@ -82,8 +84,8 @@ on Windows/Linux (drag area + window buttons); native on macOS.
 Permissions are requested in context, never upfront (notifications on Android when the first
 download starts; local files when importing).
 
-Later setup cards on Home (dismissible; a dismissed card never returns): "Use YFMP on all your
-devices" (Sync, from day 2), "Use YFMP in your car" (Android only, from day 3, since car
+Later setup cards on Home (dismissible; a dismissed card never returns): "Use yfmp on all your
+devices" (Sync, from day 2), "Use yfmp in your car" (Android only, from day 3, since car
 connections can't be detected reliably), "Add your own music" (from day 5). At most one card at a time.
 
 ## 5. Home
@@ -278,24 +280,23 @@ Defaults and exact behaviour in `04-behaviour.md` §18.
 
 ## 12. Keyboard shortcuts (desktop; `?` opens the list)
 
-| Keys | Action |
-| --- | --- |
-| Space | Play/pause (when focus isn't in a text field) |
-| ← / → | Seek back/forward by seek distance; Shift = 30 s |
-| Ctrl/Cmd + ← / → | Previous / next |
-| ↑ / ↓ | Volume ±5% (when player bar or nothing focused) |
-| M | Mute |
-| L | Like current song |
-| S / R | Shuffle / cycle repeat |
-| Q / Y / D | Toggle queue / lyrics / devices panel |
-| Ctrl/Cmd + K | Command palette |
-| Ctrl/Cmd + F or / | Search |
-| Ctrl/Cmd + , | Settings |
-| Ctrl/Cmd + N | New playlist |
-| Ctrl/Cmd + Shift + M | Mini player |
-| F11 | Full-screen player |
-| Esc | Close panel/dialog/full-screen |
-| Alt + ← / → | Back / forward navigation |
+- **Space**: Play/pause (when focus isn't in a text field).
+- **← / →**: Seek back/forward by seek distance; Shift = 30 s.
+- **Ctrl/Cmd + ← / →**: Previous / next.
+- **↑ / ↓**: Volume ±5% (when player bar or nothing focused).
+- **M**: Mute.
+- **L**: Like current song.
+- **S / R**: Shuffle / cycle repeat.
+- **Q / Y / D**: Toggle queue / lyrics / devices panel.
+- **Ctrl/Cmd + K**: Command palette.
+- **Ctrl/Cmd + F or /**: Search.
+- **Ctrl/Cmd + ,**: Settings.
+- **Ctrl/Cmd + N**: New playlist.
+- **Ctrl/Cmd + Shift + M**: Mini player.
+- **F11**: Full-screen player.
+- **Esc**: Close panel/dialog/full-screen.
+- **Alt + ← / →**: Back / forward navigation.
+
 Media keys always work (also globally via OS media controls). Optional global shortcuts
 (user-assigned, off by default) via `hotkey_manager`.
 
@@ -316,21 +317,20 @@ Shift+Enter queues it.
   concatenation for sentences (ICU plurals/selects).
 
 ### Error catalogue (user-facing messages)
-| Code | Message |
-| --- | --- |
-| `offline` | You're offline. Downloaded music still plays. |
-| `network` | Couldn't reach YouTube Music. Check your connection and try again. |
-| `youtubeChanged` | YouTube Music changed something on its side. Try again later or update YFMP. |
-| `unplayable` | This song can't be played right now. Skipping to the next one. |
-| `regionBlocked` | This song isn't available in your region. |
-| `notFound` | This page doesn't exist anymore. |
-| `storageFull` | Your device is out of space. Free some space or remove downloads. |
-| `downloadFailed` | Download failed. Retry, or check your connection. |
-| `syncPaused` | Sync is paused because your Supabase project is asleep. Open Supabase to restore it; it's free. |
-| `syncAuth` | Sign in again to keep syncing. |
-| `syncSchemaOld` | Your sync database needs a quick update. |
-| `syncLimit` | Your Supabase project hit a free-plan limit. Sync will resume when it resets. |
-| `permission` | YFMP needs permission to do that. Open settings to allow it. |
-| `localFileMissing` | This file was moved or deleted. |
-| `onOtherDevice` | This song is a file on <device>. It can only play there. |
-| `unknown` | Something went wrong. Try again. If it keeps happening, export logs from About. |
+
+- `offline`: You're offline. Downloaded music still plays.
+- `network`: Couldn't reach YouTube Music. Check your connection and try again.
+- `youtubeChanged`: YouTube Music changed something on its side. Try again later or update yfmp.
+- `unplayable`: This song can't be played right now. Skipping to the next one.
+- `regionBlocked`: This song isn't available in your region.
+- `notFound`: This page doesn't exist anymore.
+- `storageFull`: Your device is out of space. Free some space or remove downloads.
+- `downloadFailed`: Download failed. Retry, or check your connection.
+- `syncPaused`: Sync is paused because your Supabase project is asleep. Open Supabase to restore it; it's free.
+- `syncAuth`: Sign in again to keep syncing.
+- `syncSchemaOld`: Your sync database needs a quick update.
+- `syncLimit`: Your Supabase project hit a free-plan limit. Sync will resume when it resets.
+- `permission`: yfmp needs permission to do that. Open settings to allow it.
+- `localFileMissing`: This file was moved or deleted.
+- `onOtherDevice`: This song is a file on <device>. It can only play there.
+- `unknown`: Something went wrong. Try again. If it keeps happening, export logs from About.

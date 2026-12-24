@@ -1,29 +1,28 @@
 # 06 · Data model
 
+What yfmp keeps, on the device and in your own Supabase project.
+
 ## 1. Identity
 
-| Entity | ID format | Example |
-| --- | --- | --- |
-| YouTube track | `yt:<videoId>` | `yt:dQw4w9WgXcQ` |
-| YouTube album | `yt:<browseId>` | `yt:MPREb_abc…` |
-| YouTube artist | `yt:<channelId>` | `yt:UCxyz…` |
-| YouTube playlist (reference) | `ytpl:<playlistId>` | `ytpl:PLabc…` |
-| Local track (desktop) | `local:<sha1(abs path)>` | |
-| Local track (mobile) | `local:<uuidv7>` | |
-| Local album / artist | `localalb:<sha1(norm album + album artist)>` / `localart:<sha1(norm name)>` | |
-| YFMP rows (playlists, items, history, bookmarks, presets, queues, devices) | UUIDv7 (time-ordered) | |
-| Device | UUIDv7 generated on first launch, stored locally | |
+- **YouTube track**: `yt:<videoId>`, for example `yt:dQw4w9WgXcQ`.
+- **YouTube album**: `yt:<browseId>`, for example `yt:MPREb_abc…`.
+- **YouTube artist**: `yt:<channelId>`, for example `yt:UCxyz…`.
+- **YouTube playlist (reference)**: `ytpl:<playlistId>`, for example `ytpl:PLabc…`.
+- **Local track (desktop)**: `local:<sha1(abs path)>`.
+- **Local track (mobile)**: `local:<uuidv7>`.
+- **Local album / artist**: `localalb:<sha1(norm album + album artist)>` / `localart:<sha1(norm name)>`.
+- **yfmp rows (playlists, items, history, bookmarks, presets, queues, devices)**: UUIDv7 (time-ordered).
+- **Device**: UUIDv7 generated on first launch, stored locally.
 
 Normalization for local grouping: lowercase, Unicode NFKD without diacritics, trimmed,
 collapsed whitespace, "The " prefix kept.
 
 ## 2. Sync columns (every synced table)
 
-| Column | Type | Meaning |
-| --- | --- | --- |
-| `hlc` | text | Hybrid logical clock of the last change: `<ms since epoch 13 digits>-<counter 4 hex>-<device id short 8>`, lexicographically ordered |
-| `deleted` | bool | tombstone |
-| `updated_by` | text | device ID of the last writer |
+- `hlc` (text): Hybrid logical clock of the last change: `<ms since epoch 13 digits>-<counter 4 hex>-<device id short 8>`, lexicographically ordered.
+- `deleted` (bool): tombstone.
+- `updated_by` (text): device ID of the last writer.
+
 Server adds `user_id uuid` (default `auth.uid()`) and `server_seq bigint` (trigger-assigned).
 
 ## 3. Local database (drift)
@@ -84,7 +83,7 @@ database file from the previous version (stored in `test_fixtures/db/vN.sqlite`)
 
 ## 4. Supabase schema (user's own project)
 
-All tables in `public` with prefix `yfmp_` (so YFMP can share a project with other things).
+All tables in `public` with prefix `yfmp_` (so yfmp can share a project with other things).
 Columns mirror the synced local tables, plus `user_id` and `server_seq`.
 
 ```sql
@@ -164,12 +163,11 @@ Rules:
 
 ## 5. Size estimates (free plan: 500 MB DB)
 
-| Data | Row size | Volume | Yearly |
-| --- | --- | --- | --- |
-| history | ~220 B | 60 listens/day | ~4.8 MB |
-| tracks metadata | ~500 B | 5,000 tracks | 2.5 MB total |
-| playlists + items | ~150 B | 5,000 items | 0.75 MB |
-| everything else | | | < 1 MB |
+- **History**: ~220 B a row, 60 listens/day, ~4.8 MB a year.
+- **Tracks metadata**: ~500 B a row, 5,000 tracks, 2.5 MB total.
+- **Playlists + items**: ~150 B a row, 5,000 items, 0.75 MB a year.
+- **Everything else**: < 1 MB a year.
+
 Comfortably under 1% of the free plan per year. Tombstones older than 90 days are purged by
 the client after a successful full sync (all devices have pulled past them, checked via
 `devices.last_seen_at`; devices unseen for 90 days are excluded from the check).

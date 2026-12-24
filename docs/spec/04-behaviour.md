@@ -72,9 +72,9 @@ Exact rules the engine and UI must follow. Each numbered rule gets at least one 
   Normal = ≤ 128 kb/s; Low = lowest (Opus 249/250 ≈ 50–70 kb/s). Store `loudnessDb` from
   `playerConfig.audioConfig` when present (spike S7 confirms availability).
 - If both clients fail or return no audio formats: error `unplayable` (or `regionBlocked` from
-  `playabilityStatus.reason`). There is **no yt-dlp fallback** in YFMP.
+  `playabilityStatus.reason`). There is **no yt-dlp fallback** in yfmp.
 - InnerTube client names, versions and user agents come from the bundled defaults, overridable
-  by `config/innertube.json` fetched from the YFMP repo (§05 4.3), so YouTube client bumps
+  by `config/innertube.json` fetched from the yfmp repo (§05 4.3), so YouTube client bumps
   don't need an app release.
 - A 403/410 on a media request mid-track triggers one re-resolve and resumes at the same position.
 
@@ -142,7 +142,7 @@ Order: `volume` (preamp + normalization gain) → 10 × `equalizer` (biquad peak
   the audio service or a dedicated one); downloads continue in background. iOS: they pause when
   the app is suspended and resume automatically.
 - Desktop download folder (optional setting): files are written as `Artist/Album/NN Title.ext`
-  with tags (title, artist, album, track number, year, cover) via `metadata_god`; YFMP still
+  with tags (title, artist, album, track number, year, cover) via `metadata_god`; yfmp still
   indexes them by track ID.
 - Removing a download deletes the file; the song stays in the library if saved/liked.
 - Storage full → pause the queue, show `storageFull`.
@@ -158,7 +158,7 @@ Order: `volume` (preamp + normalization gain) → 10 × `equalizer` (biquad peak
 - Local tracks get IDs `local:<sha1(file path + size)>` on desktop and `local:<uuid>` on mobile;
   matching albums/artists group by normalized album + album artist; they are separate from
   YouTube albums (no auto-matching in v1).
-- Removing a local track from YFMP on mobile deletes YFMP's copy; on desktop it only stops
+- Removing a local track from yfmp on mobile deletes yfmp's copy; on desktop it only stops
   indexing (file untouched) unless "Delete file" is confirmed.
 
 ## 12. Recommendations and Home data
@@ -209,7 +209,7 @@ Order: `volume` (preamp + normalization gain) → 10 × `equalizer` (biquad peak
   to the private `covers` bucket in the user's Supabase Storage (free plan: 1 GB) and other
   devices download it.
 - Import from link: fetch YouTube/YouTube Music playlist (continuations until done, cap 5,000),
-  create a YFMP playlist named after it with a "Imported from YouTube" note; re-import offers
+  create a yfmp playlist named after it with a "Imported from YouTube" note; re-import offers
   "Update from source" (adds new, keeps order of existing).
 - Export M3U (desktop): downloaded/local tracks with file paths; others as `https://music.youtube.com/watch?v=` URLs.
 
@@ -241,14 +241,14 @@ series, 7×24 hour-of-week matrix, "new this period" = tracks whose first-ever p
   256 px JPEG. iOS 17+: play/pause/next via `AudioPlaybackIntent` that runs in the app; iOS 15–16:
   tap opens the app. Spike S8 verifies App Groups survive SideStore signing.
 - **Desktop tray**: icon (monochrome template); menu: current song (disabled label), Play/Pause,
-  Next, Previous, Like, Show YFMP, Mini player, Quit. Closing the window keeps playing in the
+  Next, Previous, Like, Show yfmp, Mini player, Quit. Closing the window keeps playing in the
   tray (setting; first close shows a one-time toast explaining it). Quit stops playback and syncs.
 - **Discord status** (opt-in, desktop): "Listening to <title>" / "by <artist>" with elapsed time
-  and the YFMP icon; cleared when paused for > 5 min or on quit. Uses a YFMP Discord application
+  and the yfmp icon; cleared when paused for > 5 min or on quit. Uses a yfmp Discord application
   ID (free) stored in the app's constants.
 - **Launch at startup** (opt-in) with "Start minimized to tray".
 - **Opening links**: Android intent filters for `https://music.youtube.com/*`,
-  `https://www.youtube.com/watch*`, `https://youtu.be/*` ("Open with YFMP"); the `yfmp://`
+  `https://www.youtube.com/watch*`, `https://youtu.be/*` ("Open with yfmp"); the `yfmp://`
   scheme on all platforms. A song link plays it, album/playlist/artist links open the page.
 - **Audio ramps**: play/resume, pause/stop and seek use short volume ramps so nothing clicks
   (`10` §8).
@@ -265,45 +265,48 @@ series, 7×24 hour-of-week matrix, "new this period" = tracks whose first-ever p
   open the system installer (`REQUEST_INSTALL_PACKAGES`, FileProvider). Same signing key so data
   is kept.
 - **Windows**: download the Inno Setup installer → verify → run with `/SILENT /CLOSEAPPLICATIONS`
-  → installer relaunches YFMP.
+  → installer relaunches yfmp.
 - **Linux AppImage**: download the new AppImage next to the current one → verify → atomically
   replace → restart. tar.gz installs: notify with link.
 - **macOS**: verify and open the DMG; user drags to Applications (best-effort).
-- **iOS**: YFMP publishes an AltStore/SideStore-compatible source JSON; users add it once in
+- **iOS**: yfmp publishes an AltStore/SideStore-compatible source JSON; users add it once in
   SideStore → Sources and updates appear there. In-app sheet shows notes + "Open SideStore" / "Download IPA".
 - Never auto-install without a tap. Downloads resume; failures show plain errors.
 
 ## 18. Settings defaults
 
-| Setting | Default | Range / options | Synced |
-| --- | --- | --- | --- |
-| Crossfade | Off (gapless) | 0–12 s | yes |
-| Gapless albums | On | | yes |
-| Autoplay radio | On | | yes |
-| Skip unplayable | On | | yes |
-| Loudness normalization | On | | yes |
-| Default speed / preserve pitch | 1.0× / On | 0.5–2.0 | yes |
-| Seek distance | 10 s | 5/10/15/30 | yes |
-| Resume on launch | On | | device |
-| Streaming quality Wi-Fi / mobile | High / Normal | Low, Normal, High | device |
-| Download quality | High | Normal, High | device |
-| Download over mobile data | Off | | device |
-| Simultaneous downloads | 3 | 1–6 | device |
-| Include lyrics with downloads | On | | device |
-| Stream cache limit | 1 GB mobile, 2 GB desktop | 256 MB–20 GB | device |
-| Stream cache retention | 30 days | 1–365 | device |
-| Artwork cache limit | 300 MB | 100 MB–2 GB | device |
-| Theme / accent / cover tint | System / Marigold / On | | yes |
-| Reduce motion | System | System/On/Off | device |
-| Lyrics size | Medium | S/M/L | yes |
-| Home region | Auto (locale) | country list (ANM regions) | yes |
-| Show mixes / charts on Home | On / On | | yes |
-| EQ enabled / preset / preamp | Off / Flat / 0 dB | | yes |
-| Balance / mono | 0 / Off | | device |
-| Sleep fade | 10 s | 0–30 | yes |
-| Close button (desktop) | Keep playing in tray | Tray / Quit | device |
-| Launch at startup | Off | | device |
-| Discord status | Off | | device |
-| Pause listening history | Off | | yes |
-| Check updates automatically | On | | device |
-| Beta builds | Off | | device |
+### Synced between devices
+
+- **Crossfade**: Off (gapless). Range: 0–12 s.
+- **Gapless albums**: On.
+- **Autoplay radio**: On.
+- **Skip unplayable**: On.
+- **Loudness normalization**: On.
+- **Default speed / preserve pitch**: 1.0× / On. Range: 0.5–2.0.
+- **Seek distance**: 10 s. Range: 5/10/15/30.
+- **Theme / accent / cover tint**: System / Marigold / On.
+- **Lyrics size**: Medium. Range: S/M/L.
+- **Home region**: Auto (locale). Range: country list (ANM regions).
+- **Show mixes / charts on Home**: On / On.
+- **EQ enabled / preset / preamp**: Off / Flat / 0 dB.
+- **Sleep fade**: 10 s. Range: 0–30.
+- **Pause listening history**: Off.
+
+### Kept on each device
+
+- **Resume on launch**: On.
+- **Streaming quality Wi-Fi / mobile**: High / Normal. Range: Low, Normal, High.
+- **Download quality**: High. Range: Normal, High.
+- **Download over mobile data**: Off.
+- **Simultaneous downloads**: 3. Range: 1–6.
+- **Include lyrics with downloads**: On.
+- **Stream cache limit**: 1 GB mobile, 2 GB desktop. Range: 256 MB–20 GB.
+- **Stream cache retention**: 30 days. Range: 1–365.
+- **Artwork cache limit**: 300 MB. Range: 100 MB–2 GB.
+- **Reduce motion**: System. Range: System/On/Off.
+- **Balance / mono**: 0 / Off.
+- **Close button (desktop)**: Keep playing in tray. Range: Tray / Quit.
+- **Launch at startup**: Off.
+- **Discord status**: Off.
+- **Check updates automatically**: On.
+- **Beta builds**: Off.

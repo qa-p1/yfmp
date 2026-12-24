@@ -1,5 +1,7 @@
 # 01 · Product
 
+What yfmp is, who it is for and every feature of the first version.
+
 ## 1. Vision
 
 A music player that feels as good as the big streaming apps, belongs entirely to the person
@@ -31,24 +33,37 @@ non-developer with the in-app guide alone.
 
 ## 4. Platform matrix
 
-| Platform | Minimum | Package | Notes |
-| --- | --- | --- | --- |
-| Android | 7.0 (API 24) | split APKs (arm64-v8a, armeabi-v7a, x86_64) + universal APK | Signed with a fixed release key so updates install over old versions |
-| iOS / iPadOS | 15.0 | unsigned IPA | Installed via SideStore (or iloader/Sideloadly). iOS widget buttons need iOS 17 |
-| Windows | 10 (1809) x64 | Inno Setup installer + portable zip | Unsigned: SmartScreen "More info → Run anyway" once |
-| Linux | x64, glibc 2.31+ | AppImage (self-updating) + tar.gz | Needs a Secret Service keyring for secure storage; a fallback exists (§08) |
-| macOS | 11 Big Sur, Apple silicon + Intel | unsigned DMG | Best-effort: built and smoke-tested in CI only. Right-click → Open the first time |
+- **Android**
+  - Minimum: 7.0 (API 24).
+  - Package: split APKs (arm64-v8a, armeabi-v7a, x86_64) + universal APK.
+  - Notes: Signed with a fixed release key so updates install over old versions.
+- **iOS / iPadOS**
+  - Minimum: 15.0.
+  - Package: unsigned IPA.
+  - Notes: Installed via SideStore (or iloader/Sideloadly). iOS widget buttons need iOS 17.
+- **Windows**
+  - Minimum: 10 (1809) x64.
+  - Package: Inno Setup installer + portable zip.
+  - Notes: Unsigned: SmartScreen "More info → Run anyway" once.
+- **Linux**
+  - Minimum: x64, glibc 2.31+.
+  - Package: AppImage (self-updating) + tar.gz.
+  - Notes: Needs a Secret Service keyring for secure storage; a fallback exists (§08).
+- **macOS**
+  - Minimum: 11 Big Sur, Apple silicon + Intel.
+  - Package: unsigned DMG.
+  - Notes: Best-effort: built and smoke-tested in CI only. Right-click → Open the first time.
 
 Known platform limits, stated in-app where relevant:
 
 - **CarPlay is impossible** (Apple grants the CarPlay audio entitlement only to approved developers).
 - **Android Auto** shows sideloaded apps only after Android Auto → Settings → Developer settings → "Unknown sources".
-- **iOS free signing**: 7-day refresh in SideStore; the widget is an app extension and costs one extra app ID; widgets don't work inside LiveContainer; install YFMP directly in SideStore.
+- **iOS free signing**: 7-day refresh in SideStore; the widget is an app extension and costs one extra app ID; widgets don't work inside LiveContainer; install yfmp directly in SideStore.
 - **iOS downloads** pause when iOS suspends the app (not playing) and resume when it returns.
 
 ## 5. Feature list (v1)
 
-Everything below is **MUST** unless marked. "Parity" = existed in ANM Player; YFMP must match or
+Everything below is **MUST** unless marked. "Parity" = existed in ANM Player; yfmp must match or
 beat it.
 
 ### 5.1 Discover and search
@@ -59,7 +74,7 @@ beat it.
   playlists), filters (Songs, Albums, Artists, Playlists, In your library), recent searches. (Parity+)
 - Moods & genres browsing from YouTube Music. (New)
 - Import a YouTube Music / YouTube playlist by pasting its link (public or unlisted). (Parity)
-- Open YouTube Music / YouTube links in YFMP: Android "Open with" (intent filter for
+- Open YouTube Music / YouTube links in yfmp: Android "Open with" (intent filter for
   `music.youtube.com`, `youtube.com/watch`, `youtu.be`), pasting into Search on any platform,
   `yfmp://` links on desktop. (New)
 
@@ -96,7 +111,7 @@ beat it.
 
 ### 5.5 Your own music files (New)
 - Mobile: import files (MP3, M4A/AAC, FLAC, OGG/Opus, WAV) from the device; they are copied
-  into YFMP's storage.
+  into yfmp's storage.
 - Desktop: add watched folders; changes are picked up live; files stay where they are.
 - Tags and embedded art are read; files appear in Songs/Albums/Artists next to YouTube songs.
 - Local files sync as **metadata only** (their likes, playlist entries and history sync; the audio
@@ -149,10 +164,10 @@ a feature that misses them isn't done.
 
 ## 7. Legal and responsibility notes
 
-- YFMP is for personal use. It talks to YouTube's internal API like other third-party clients;
+- yfmp is for personal use. It talks to YouTube's internal API like other third-party clients;
   YouTube's terms don't allow this, and YouTube can change or block it at any time. The README
   says so plainly, as ANM's does. Users are told to download only music they may download.
 - No content is ever hosted by the developer.
-- MIT licence for YFMP's own code; bundled third-party licences (Inter OFL, Phosphor MIT,
+- MIT licence for yfmp's own code; bundled third-party licences (Inter OFL, Phosphor MIT,
   libmpv/FFmpeg LGPL or GPL, depending on the media_kit build) listed in `THIRD_PARTY_NOTICES.md`
   with source links. The exact libmpv licence is verified in spike S6 (`09-milestones.md`).
