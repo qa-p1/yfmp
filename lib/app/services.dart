@@ -250,6 +250,17 @@ class AppServices {
         Log.w('boot', 'audio session setup failed', e);
       }
     }
+    if (Platform.isIOS) {
+      // Told before a crossfade can end: see SoundKeeper in AppDelegate.
+      const sound = MethodChannel('yfmp/sound');
+      player.states.map((s) => s.playing).distinct().listen((on) async {
+        try {
+          await sound.invokeMethod<void>('playing', on);
+        } on Object catch (e) {
+          Log.w('boot', 'sound keeper unavailable', e);
+        }
+      });
+    }
     try {
       if (Platform.isWindows) {
         smtc = SmtcAdapter(player);

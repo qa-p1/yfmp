@@ -81,8 +81,12 @@ class PlaybackController {
   Timer? _sleepTimer;
   Timer? _fadeTimer;
   bool _crossfading = false;
-  bool _autoplayLoading = false;
+  Future<void>? _autoplayLoading;
   int _openSeq = 0;
+
+  /// The next song is chosen and loads, while the old one is still on the
+  /// deck. Its ending then means nothing any more.
+  bool _starting = false;
 
   /// Start times of recent plays (tap → audible), shown in Settings.
   final timings = PlaybackTimings();
@@ -116,7 +120,8 @@ class PlaybackController {
       ..add(s.position.listen((p) => _onPosition(i, p)))
       ..add(
         s.playing.listen((p) {
-          if (i == _active && !_crossfading) _emit(_state.copyWith(playing: p));
+          // Between two songs a deck says "not playing" for a moment.
+          if (i == _active && (!_crossfading || p)) _emit(_state.copyWith(playing: p));
         }),
       )
       ..add(
@@ -131,12 +136,17 @@ class PlaybackController {
       )
       ..add(
         s.completed.listen((c) {
-          if (c && i == _active && !_crossfading) unawaited(_onTrackEnd());
+          if (!c || i != _active || _starting) return;
+          if (_crossfading) {
+            _endedInFade = true;
+          } else {
+            unawaited(_onTrackEnd());
+          }
         }),
       )
       ..add(
         s.playlist.listen((pl) {
-          if (i == _active && pl.index > 0 && d.nextTrackId != null) unawaited(_onGaplessAdvance());
+          if (i == _active && pl.index > 0 && d.nextTrackId != null && !_starting) unawaited(_onGaplessAdvance());
         }),
       )
       ..add(
@@ -149,6 +159,10 @@ class PlaybackController {
   }
 
   Future<void> dispose() async {
+    _fadeSeq++;
+    for (final t in [_fadeTimer, _settleTimer, _sleepTimer, _persistTimer]) {
+      t?.cancel();
+    }
     _persistNow();
     for (final s in _subs) {
       await s.cancel();
@@ -199,23 +213,29 @@ class PlaybackController {
     );
   }
 
-  /// Starts a radio from a track (watch-next queue).
+  /// Plays a song, then songs like it that suit your taste. They replace
+  /// the similar songs of the last one; what you queued yourself stays.
   Future<void> startRadio(Track seed) async {
-    await playContext(QueueContext(type: 'radio', id: seed.id, title: seed.title), [seed]);
-    final vid = seed.videoId;
-    if (vid == null) return;
-    final ctx = queue.context;
+    _radioLoading++;
     try {
-      final radio = await yt.radio(vid);
-      // Something else started playing while the radio loaded: leave that
-      // queue alone instead of adding this radio's songs to it.
-      if (!identical(queue.context, ctx)) return;
-      queue.addToQueue(radio.where((t) => t.id != seed.id).toList());
-      _queueChanged();
-    } on AppFailure catch (e) {
-      if (identical(queue.context, ctx)) _errorCtrl.add(e);
+      await playContext(QueueContext(type: 'radio', id: seed.id, title: seed.title), [seed]);
+      final ctx = queue.context;
+      try {
+        final more = await _similarTo(seed);
+        // Something else started playing while they loaded: leave that queue alone.
+        if (!identical(queue.context, ctx)) return;
+        queue.setAutoplay(more);
+        _queueChanged();
+      } on AppFailure catch (e) {
+        if (identical(queue.context, ctx)) _errorCtrl.add(e);
+      }
+    } finally {
+      _radioLoading--;
     }
   }
+
+  /// Above 0 while [startRadio] fills the queue itself.
+  int _radioLoading = 0;
 
   Future<void> play() async {
     if (queue.current == null) return;
@@ -231,7 +251,10 @@ class PlaybackController {
     await _deck.player.play();
   }
 
-  Future<void> pause() => _deck.player.pause();
+  Future<void> pause() async {
+    _cancelFade(goOn: false);
+    await _deck.player.pause();
+  }
 
   /// Opens the current song again from the start (Retry after a failure).
   Future<void> retry() {
@@ -242,7 +265,7 @@ class PlaybackController {
   Future<void> toggle() => _state.playing ? pause() : play();
 
   Future<void> next() async {
-    _cancelFade();
+    _cancelFade(goOn: false);
     final t = queue.next(manual: true);
     _queueChanged();
     if (t == null) {
@@ -255,7 +278,7 @@ class PlaybackController {
 
   /// Previous: restart if more than 3 s in, else go back (spec 04 §1).
   Future<void> previous() async {
-    _cancelFade();
+    _cancelFade(goOn: false);
     if (_pos.position > const Duration(seconds: 3) || queue.historyLength == 0) {
       await seek(Duration.zero);
       return;
@@ -266,7 +289,9 @@ class PlaybackController {
   }
 
   Future<void> seek(Duration to) async {
-    _cancelFade();
+    // The song is over and the next one about to start: nothing to seek in.
+    if (_endedInFade) return;
+    _cancelFade(goOn: false);
     final dur = _state.duration;
     var target = to.isNegative ? Duration.zero : to;
     if (dur > Duration.zero && target > dur - const Duration(milliseconds: 500)) {
@@ -280,7 +305,7 @@ class PlaybackController {
   Future<void> seekBy(int seconds) => seek(_pos.position + Duration(seconds: seconds));
 
   Future<void> skipTo(UpcomingItem item) async {
-    _cancelFade();
+    _cancelFade(goOn: false);
     queue.skipTo(item);
     _queueChanged();
     await _startCurrent();
@@ -426,7 +451,9 @@ class PlaybackController {
   Future<void> _startCurrent({bool play = true, Duration? start}) async {
     final t = queue.current;
     if (t == null) return;
+    _cancelFade(goOn: false);
     final seq = ++_openSeq;
+    _starting = true;
     _finishListen();
     _emit(
       _state.copyWith(
@@ -452,11 +479,14 @@ class PlaybackController {
       _currentGain = await locator.loudnessFor(t);
       await _deck.applyChain(_chainFor(_currentGain));
       await _deck.open(url, t.id, play: play, start: start);
+      if (seq != _openSeq) return;
+      _starting = false;
       _beginListen(t);
       unawaited(_refreshGaplessNext());
       _scheduleUpcoming(seq);
     } on AppFailure catch (e) {
       if (seq != _openSeq) return;
+      _starting = false;
       Log.w('playback', 'cannot play ${t.id}', e);
       _emit(_state.copyWith(buffering: false, playing: false, error: e));
       _errorCtrl.add(e);
@@ -534,7 +564,14 @@ class PlaybackController {
   Future<void> _onTrackEnd() async {
     if (_stopAfterFailures()) return;
     if (_checkSleepEndOfTrack()) return;
-    final t = queue.next();
+    var t = queue.next();
+    if (t == null) {
+      // Similar songs may still be on their way, or did not come earlier.
+      final seq = _openSeq;
+      await _maybeAutoplay();
+      if (seq != _openSeq) return;
+      t = queue.next();
+    }
     _queueChanged();
     if (t == null) {
       _finishListen();
@@ -610,73 +647,93 @@ class PlaybackController {
 
   void _maybeCrossfade(Duration p, Duration dur) {
     final cf = settings.get(Settings.crossfadeSec);
-    if (cf <= 0 || _crossfading || dur <= Duration.zero || queue.repeat == RepeatMode.one) return;
-    if (dur - p > Duration(seconds: cf)) return;
+    if (cf <= 0 || _crossfading || _starting || _fadeFailed == _openSeq || !_state.playing || _state.sleepAtEndOfTrack || dur <= Duration.zero || queue.repeat == RepeatMode.one) return;
+    // A song shorter than two fades would fade out while it fades in.
+    final length = Duration(milliseconds: math.min(cf * 1000, dur.inMilliseconds ~/ 2));
+    if (dur - p > length) return;
     final next = queue.peekNext();
     if (next == null || _sameAlbumInOrder(queue.current, next) || _deck.nextTrackId != null) return;
-    unawaited(_crossfadeTo(next, Duration(seconds: cf)));
+    unawaited(_crossfadeTo(next, length));
   }
 
   /// Equal-power crossfade (spec 04 §5): A = cos(t·π/2), B = sin(t·π/2).
+  ///
+  /// The two decks swap when the next song is open, so until then the old
+  /// song may run out, and until the fade is over the new one may. Both
+  /// endings are only noted while [_crossfading], and handled at the end.
   Future<void> _crossfadeTo(Track next, Duration length) async {
+    final seq = ++_fadeSeq;
+    bool stale() => seq != _fadeSeq;
     _crossfading = true;
+    _endedInFade = false;
     try {
       final url = await locator.urlFor(next);
-      _standbyGain = await locator.loudnessFor(next);
-      await _standby.applyChain(_chainFor(_standbyGain));
-      await _standby.setVolume(0);
-      await _standby.open(url, next.id);
+      final gain = await locator.loudnessFor(next);
+      if (stale()) return;
+      _standbyGain = gain;
       final out = _deck;
       final inn = _standby;
-      final vol = _state.volume;
-      const tick = Duration(milliseconds: 50);
-      final steps = math.max(1, length.inMilliseconds ~/ tick.inMilliseconds);
-      var i = 0;
-      final done = Completer<void>();
-      _fadeTimer = Timer.periodic(tick, (timer) {
-        i++;
-        final t = (i / steps).clamp(0.0, 1.0);
-        unawaited(out.setVolume(vol * math.cos(t * math.pi / 2)));
-        unawaited(inn.setVolume(vol * math.sin(t * math.pi / 2)));
-        if (t >= 1) {
-          timer.cancel();
-          done.complete();
-        }
-      });
+      await inn.applyChain(_chainFor(gain));
+      await inn.setProperty('loop-file', 'no');
+      await inn.setVolume(0);
+      if (stale()) return;
+      _deckFailed = false;
+      await inn.open(url, next.id, play: _state.playing || _endedInFade);
+      if (stale()) return;
+      _endedInFade = false;
       // Switch the logical current track as soon as the fade starts.
       queue.next();
       _active = 1 - _active;
-      _currentGain = _standbyGain;
+      _currentGain = gain;
       _finishListen();
       _emit(
         _state.copyWith(
           track: next,
           duration: Duration(milliseconds: next.durationMs ?? 0),
-          playing: true,
+          buffering: false,
           clearLoop: true,
         ),
       );
       _beginListen(next);
       _queueChanged();
-      await done.future;
-      await out.stop();
-      await inn.setVolume(vol);
-    } on AppFailure catch (e) {
+      unawaited(_warmUpcoming());
+      const tick = Duration(milliseconds: 50);
+      final steps = math.max(1, length.inMilliseconds ~/ tick.inMilliseconds);
+      var i = 0;
+      _fadeTimer = Timer.periodic(tick, (timer) {
+        final t = (++i / steps).clamp(0.0, 1.0);
+        final vol = _state.volume;
+        unawaited(out.setVolume(vol * math.cos(t * math.pi / 2)));
+        unawaited(inn.setVolume(vol * math.sin(t * math.pi / 2)));
+        if (t >= 1 || _endedInFade) _cancelFade();
+      });
+    } on Object catch (e) {
+      if (stale()) return;
       Log.w('playback', 'crossfade failed', e);
-    } finally {
-      _crossfading = false;
-      _fadeTimer = null;
+      // Not again for this song: it now ends normally, and what is next
+      // starts, or is skipped, like without a crossfade.
+      _fadeFailed = _openSeq;
+      _cancelFade();
     }
   }
 
-  void _cancelFade() {
-    final t = _fadeTimer;
-    if (t == null) return;
-    t.cancel();
+  int _fadeSeq = 0;
+  int? _fadeFailed;
+  bool _endedInFade = false;
+
+  /// Ends a fade at once, finished or not: the current song at full volume,
+  /// the other deck silent.
+  void _cancelFade({bool goOn = true}) {
+    if (!_crossfading) return;
+    _fadeSeq++;
+    _fadeTimer?.cancel();
     _fadeTimer = null;
     _crossfading = false;
     unawaited(_standby.stop());
     unawaited(_deck.setVolume(_state.volume));
+    final ended = _endedInFade;
+    _endedInFade = false;
+    if (goOn && ended) unawaited(_onTrackEnd());
   }
 
   Future<void> _warmUpcoming() async {
@@ -711,42 +768,66 @@ class PlaybackController {
     locator.release(prev);
   }
 
-  /// Autoplay radio when ≤ 2 tracks remain (spec 04 §4).
+  /// Adds similar songs when ≤ 2 tracks remain (spec 04 §4).
   Future<void> _maybeAutoplay() async {
-    if (_autoplayLoading || !settings.get(Settings.autoplay)) return;
+    if (_radioLoading > 0 || !settings.get(Settings.autoplay)) return;
     if (queue.repeat != RepeatMode.off || queue.current == null) return;
-    if (queue.remainingCount > 2 || queue.autoplay.isNotEmpty) return;
-    final seed = queue.current!;
-    final vid = seed.videoId ?? queue.playedTracks.reversed.firstWhere((t) => t.videoId != null, orElse: () => seed).videoId;
-    if (vid == null) return;
-    _autoplayLoading = true;
+    if (queue.remainingCount > 2) return;
+    final ctx = queue.context;
+    return _autoplayLoading ??= _fillAutoplay().whenComplete(() {
+      _autoplayLoading = null;
+      // Another queue took over meanwhile, and asked for nothing.
+      if (!identical(queue.context, ctx)) unawaited(_maybeAutoplay());
+    });
+  }
+
+  Future<void> _fillAutoplay() async {
+    final ctx = queue.context;
     try {
-      final radio = await yt.radio(vid);
-      final known = queue.knownIds();
-      final keys = {
-        for (final t in [...queue.playedTracks, ...queue.upcoming.map((u) => u.track), seed]) _versionKey(t),
-      };
-      final fresh = <Track>[];
-      for (final t in radio) {
-        if (known.contains(t.id) || !keys.add(_versionKey(t))) continue;
-        fresh.add(t);
-      }
-      // Ranked by your taste, with artists spread out and nothing from the
-      // last three hours (plan D2). Without taste, the radio order stays.
-      final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
-      final ranked = rankTracks(fresh, profile, skipPlayedWithin: const Duration(hours: 3), after: [...queue.playedTracks, seed]);
-      queue.setAutoplay(ranked.take(20).toList());
+      final more = await _similarTo(queue.current!);
+      if (more.isEmpty || !identical(queue.context, ctx)) return;
+      queue.setAutoplay([...queue.autoplay, ...more]);
       _queueChanged();
     } on AppFailure catch (e) {
       Log.i('playback', 'autoplay failed: $e');
-    } finally {
-      _autoplayLoading = false;
     }
   }
 
-  static final _versionNoise = RegExp(r'\s*[\(\[][^\)\]]*(remaster|live|lyric|official|video|audio|version|edit)[^\)\]]*[\)\]]', caseSensitive: false);
+  /// Up to 20 songs like [seed]: YouTube's radio without other versions of
+  /// what you just heard, ranked by your taste, with artists spread out and
+  /// nothing from the last three hours (plan D2).
+  Future<List<Track>> _similarTo(Track seed) async {
+    final played = queue.playedTracks;
+    final vid = seed.videoId ?? played.reversed.firstWhere((t) => t.videoId != null, orElse: () => seed).videoId;
+    if (vid == null) return const [];
+    final profile = await taste?.profile().catchError((Object _) => TasteProfile.empty) ?? TasteProfile.empty;
+    List<Track> fresh(List<Track> from) {
+      final known = queue.knownIds();
+      return withoutVersions(
+        [
+          for (final t in from)
+            if (!known.contains(t.id)) t,
+        ],
+        heard: [...played, ...queue.upcoming.map((u) => u.track), seed],
+        seed: seed,
+      );
+    }
 
-  static String _versionKey(Track t) => '${t.title.replaceAll(_versionNoise, '').toLowerCase().trim()}|${(t.primaryArtist ?? '').toLowerCase()}';
+    var more = fresh(await yt.radio(vid));
+    if (more.isNotEmpty && more.length < 12) {
+      // For some songs YouTube only knows a handful. Its best match knows more.
+      final best = rankTracks(more, profile).firstOrNull?.videoId;
+      try {
+        if (best != null) more = fresh([...more, ...await yt.radio(best)]);
+      } on AppFailure catch (e) {
+        Log.d('playback', 'no second radio: $e');
+      }
+    }
+    final after = [...played, seed];
+    final ranked = rankTracks(more, profile, skipPlayedWithin: const Duration(hours: 3), after: after);
+    // Heard them all lately: again is better than silence.
+    return (ranked.isEmpty ? rankTracks(more, profile, after: after) : ranked).take(20).toList();
+  }
 
   void _beginListen(Track t) {
     _listen = ListenTracker(t.durationMs);

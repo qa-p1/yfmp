@@ -3,6 +3,14 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## Unreleased
+
+- **Crossfade keeps playing**: Music no longer stops at the end of a song with crossfade on, also when the next song is slow to load, does not play or is very short.
+- **Pause works in a crossfade**: Pausing while two songs overlap really pauses, and playing goes on from there.
+- **Search plays what you like**: A song from Search is followed by about 20 similar songs that suit your taste, not by slowed, sped up or cover versions of the same song.
+- **A tidy queue**: Playing another song from Search replaces the similar songs of the last one, instead of adding 50 more each time; songs you queued yourself stay.
+- **Next skips one song**: Pressing Next near the end of a song no longer jumps over the song after it.
+
 ## 0.5.0 - 2026-12-22
 
 - **A new look**: yfmp now shares its design with the other yf apps: the yfmp. wordmark, the Bricolage typeface, orange buttons, rounder cards and calmer colours in both light and dark. The player and lyrics keep their layout.

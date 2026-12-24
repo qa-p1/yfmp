@@ -16,7 +16,6 @@ import '../../core/widgets/basics.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/rise_in.dart';
 import '../../data/repositories/settings_repository.dart';
-import '../../engine/audio/queue.dart';
 import '../../engine/models.dart';
 import '../../engine/youtube/youtube_music.dart';
 import '../common/art_glow.dart';
@@ -443,13 +442,7 @@ class _Typing extends ConsumerWidget {
               track: t,
               onTap: () {
                 onRemember(TrackItem(t));
-                unawaited(
-                  s.player.playTrack(
-                    t,
-                    context: QueueContext(type: 'search', id: query, title: query),
-                    around: mine,
-                  ),
-                );
+                unawaited(s.player.startRadio(t));
               },
             ),
         ],
@@ -506,16 +499,13 @@ class _ResultsState extends ConsumerState<_Results> {
     for (final p in r.playlists) PlaylistItem(p),
   ];
 
-  void _open(MediaItem item, List<Track> songs) {
+  void _open(MediaItem item) {
     widget.onRemember(item);
     final s = ref.read(servicesProvider);
     if (item is TrackItem) {
-      final ctx = QueueContext(type: 'search', id: widget.query, title: widget.query);
-      if (widget.filter == SearchFilter.all) {
-        unawaited(s.player.startRadio(item.track));
-      } else {
-        unawaited(s.player.playTrack(item.track, context: ctx, around: songs));
-      }
+      // The other results are mostly versions of the same song, so songs
+      // like it follow, not the list.
+      unawaited(s.player.startRadio(item.track));
     } else {
       context.openItem(item);
     }
@@ -555,7 +545,7 @@ class _ResultsState extends ConsumerState<_Results> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SectionHeader(title: 'Top result', top: Space.l),
-                  _TopResult(item: top, onOpen: () => _open(top, r.songs)),
+                  _TopResult(item: top, onOpen: () => _open(top)),
                 ],
               ),
             ),
@@ -568,7 +558,7 @@ class _ResultsState extends ConsumerState<_Results> {
             padding: EdgeInsets.symmetric(horizontal: g - Space.s),
             sliver: SliverList.builder(
               itemCount: r.songs.length.clamp(0, 6),
-              itemBuilder: (_, i) => TrackRow(track: r.songs[i], onTap: () => _open(TrackItem(r.songs[i]), r.songs)),
+              itemBuilder: (_, i) => TrackRow(track: r.songs[i], onTap: () => _open(TrackItem(r.songs[i]))),
             ),
           ),
         ],
@@ -582,7 +572,7 @@ class _ResultsState extends ConsumerState<_Results> {
               child: Gutter(child: SectionHeader(title: title)),
             ),
             SliverToBoxAdapter(
-              child: MediaShelf(items: items, onOpen: (i) => _open(i, r.songs)),
+              child: MediaShelf(items: items, onOpen: (i) => _open(i)),
             ),
           ],
         SliverToBoxAdapter(
@@ -601,10 +591,6 @@ class _ResultsState extends ConsumerState<_Results> {
       _cont = r.continuation;
     }
     final items = [..._items(r), ..._more];
-    final songs = [
-      for (final i in items)
-        if (i is TrackItem) i.track,
-    ];
     return RiseScope(
       key: ObjectKey(r),
       child: NotificationListener<ScrollNotification>(
@@ -628,8 +614,8 @@ class _ResultsState extends ConsumerState<_Results> {
             return RiseIn(
               index: i,
               child: switch (items[i]) {
-                TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i], songs)),
-                final other => _ItemRow(item: other, onTap: () => _open(other, songs)),
+                TrackItem(:final track) => TrackRow(track: track, onTap: () => _open(items[i])),
+                final other => _ItemRow(item: other, onTap: () => _open(other)),
               },
             );
           },

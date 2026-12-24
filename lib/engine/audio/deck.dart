@@ -169,12 +169,13 @@ class Deck {
 
   Future<void> _applyVolume() => player.setVolume(mpvVolumeFor(_volume, _gainDb));
 
-  Future<void> stop() async {
+  /// In line with [open], so a stop that comes after an open wins.
+  Future<void> stop() => _serial(() async {
     trackId = null;
     nextTrackId = null;
     _url = null;
     await player.stop();
-  }
+  });
 
   Future<void> dispose() async {
     await _errorSub.cancel();

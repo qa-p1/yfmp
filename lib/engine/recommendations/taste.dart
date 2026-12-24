@@ -126,3 +126,51 @@ List<Track> rankTracks(List<Track> candidates, TasteProfile taste, {int spacing 
   }
   return out;
 }
+
+/// A copy with another speed or sound, wherever the title says so.
+final _altered = RegExp(r'\b(slowed|reverb(ed)?|sped[\s-]?up|speed(ed)?[\s-]?up|nightcore|daycore|8d audio|bass[\s-]?boost(ed)?|karaoke)\b', caseSensitive: false);
+
+/// The same, for words that are also names of songs: only after the name,
+/// in brackets or behind a dash.
+final _alteredNote = RegExp(r'\b(instrumental|a?cappella|acapella|lo-?fi|cover(ed)?|tribute|nightcore|8d|loop(ed)?|\d+[\s-]?hours?|one hour)\b', caseSensitive: false);
+final _brackets = RegExp(r'\s*[\(\[][^\)\]]*[\)\]]');
+final _versionWords = RegExp(r'\b(remaster(ed)?|live|lyrics?|official|video|audio|visuali[sz]er|version|edit|remix|mix|acoustic|demo|extended|feat\.?|ft\.?|with)\b', caseSensitive: false);
+
+final _dash = RegExp(r'\s+[-–|]\s+');
+
+/// True for a slowed, sped up, karaoke or otherwise altered upload.
+bool isAltered(String title) {
+  final m = _altered.firstMatch(title);
+  if (m != null && m.start > 0) return true;
+  if (_brackets.allMatches(title).any((b) => _alteredNote.hasMatch(b[0]!))) return true;
+  final cut = _dash.firstMatch(title);
+  return cut != null && _alteredNote.hasMatch(title.substring(cut.end));
+}
+
+/// The song's name without what only says which version it is.
+String songName(String title) {
+  var s = title.replaceAllMapped(_brackets, (m) => _altered.hasMatch(m[0]!) || _alteredNote.hasMatch(m[0]!) || _versionWords.hasMatch(m[0]!) ? '' : m[0]!);
+  // "Song - Slowed", "Song | Live at …", "song slowed and reverbed".
+  final cut = _dash.firstMatch(s);
+  if (cut != null && cut.start > 0) {
+    final note = s.substring(cut.end);
+    if (_altered.hasMatch(note) || _alteredNote.hasMatch(note) || _versionWords.hasMatch(note)) s = s.substring(0, cut.start);
+  }
+  final word = _altered.firstMatch(s);
+  if (word != null && word.start > 0) s = s.substring(0, word.start);
+  return s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
+}
+
+/// Leaves out other versions: of [seed] whoever uploaded them, and of any
+/// song in [heard] or earlier in the list by the same artist. Altered
+/// uploads only stay when [seed] is one itself.
+List<Track> withoutVersions(List<Track> candidates, {required Track seed, List<Track> heard = const []}) {
+  String key(Track t) => '${songName(t.title)}|${(t.primaryArtist ?? '').toLowerCase()}';
+  final name = songName(seed.title);
+  final altered = isAltered(seed.title);
+  final seen = {for (final t in heard) key(t)};
+  return [
+    for (final t in candidates)
+      if ((altered || !isAltered(t.title)) && (name.isEmpty || songName(t.title) != name) && seen.add(key(t))) t,
+  ];
+}

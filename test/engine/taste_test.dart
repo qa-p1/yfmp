@@ -12,6 +12,34 @@ Track _t(String id, String artist, {int? ms = 200000}) => Track(id: id, title: i
 Listen _play(String id, Duration ago, {int ms = 200000, bool counted = true}) => Listen(trackId: id, startedAt: _ago(ago), msPlayed: ms, counted: counted);
 
 void main() {
+  group('versions', () {
+    test('a song name loses what only says which version it is', () {
+      for (final t in [
+        'Hotel Room',
+        'Hotel Room (slowed + reverb)',
+        'hotel room - sped up',
+        'Hotel Room slowed and reverbed',
+        'Hotel Room [Official Video]',
+        'Hotel Room (feat. Someone)',
+        'Hotel Room - Live at Home',
+      ]) {
+        expect(songName(t), 'hotel room', reason: t);
+      }
+      expect(songName('Room - Service'), 'room service');
+      expect(songName('Alive (Again)'), 'alive again');
+      expect(songName('तुम ही हो'), isNotEmpty);
+    });
+
+    test('altered uploads are known by more than one word, and real names are safe', () {
+      for (final t in ['X (slowed)', 'X nightcore', 'X - Karaoke Version', 'X (Instrumental)', 'X - Cover', 'X (1 hour loop)', 'X 8D Audio']) {
+        expect(isAltered(t), isTrue, reason: t);
+      }
+      for (final t in ['Cover Me', 'Slowed Down Heart', 'One Hour', 'Loop', 'Tribute', 'Instrumental Love']) {
+        expect(isAltered(t), isFalse, reason: t);
+      }
+    });
+  });
+
   group('TasteProfile', () {
     test('plays and likes raise a song, quick skips lower it', () {
       final tracks = {
