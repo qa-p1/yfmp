@@ -1,6 +1,8 @@
 # 07 · Sync and Connect (bring your own Supabase)
 
-YFMP works fully without sync. Sync is opt-in, per user, on **the user's own free Supabase
+How sync and Connect work.
+
+yfmp works fully without sync. Sync is opt-in, per user, on **the user's own free Supabase
 project**. The developer never sees, hosts or pays for anyone's data.
 
 ## 1. What the user needs
@@ -18,11 +20,11 @@ Each step is one screen with one action, plain language, and a "What is this?" e
    your devices, and lets them control each other. It uses your own free Supabase project, so
    your data stays yours." [Continue]
 2. **Create a project**: "Sign up at Supabase (free) and create a project. Any name and region
-   near you; save the database password somewhere, YFMP won't need it." [Open Supabase] [I've made one]
+   near you; save the database password somewhere, yfmp won't need it." [Open Supabase] [I've made one]
 3. **Create an access token**: "In Supabase, open Account → Access Tokens and generate a token.
-   YFMP uses it once to set things up and then forgets it." [Open token page] + paste field
+   yfmp uses it once to set things up and then forgets it." [Open token page] + paste field
    (validates prefix `sbp_` and length; shows/hides).
-4. **Pick the project**: YFMP calls `GET /v1/projects`; list shows name, region and status.
+4. **Pick the project**: yfmp calls `GET /v1/projects`; list shows name, region and status.
    Projects not `ACTIVE_HEALTHY` show "Starting…" with auto-refresh every 5 s (new projects
    take a couple of minutes).
 5. **Set up** (progress list, each line ticks):
@@ -34,12 +36,12 @@ Each step is one screen with one action, plain language, and a "What is this?" e
    - Auth config: `PATCH /v1/projects/{ref}/config/auth` → `external_email_enabled: true`,
      `mailer_autoconfirm: true` (no confirmation email needed), `password_min_length: 10`,
      `disable_signup: false` (temporarily).
-6. **Create your YFMP login**: email (any address they own; nothing is emailed) + password
-   (≥ 10 chars, strength meter, show/hide). YFMP calls `auth.signUp` with the publishable key,
+6. **Create your yfmp login**: email (any address they own; nothing is emailed) + password
+   (≥ 10 chars, strength meter, show/hide). yfmp calls `auth.signUp` with the publishable key,
    then `PATCH …/config/auth {disable_signup: true}` so nobody else can ever sign up to this project.
 7. **Name this device** (prefilled from the OS device name when the platform exposes it,
    else "iPhone", "Android phone", "Linux PC", "Windows PC", "Mac") → first sync runs (merge, never deletes) → done screen:
-   "Add your other devices: open YFMP there and scan this code." [Show code]
+   "Add your other devices: open yfmp there and scan this code." [Show code]
 8. The access token is dropped from memory. Stored in secure storage: project URL,
    publishable key, Supabase session (refresh token), device ID.
 
@@ -67,7 +69,7 @@ On every sync start the app reads `yfmp_meta.schema_version`.
   text code. Payload: `yfmp://pair?v=1&u=<project URL>&k=<publishable key>` (the text code is
   the same thing base64url-encoded). It contains **no** password or session; the publishable key
   is designed to be public, and RLS + disabled signups protect the data.
-- On the new device: Set up sync → "I already use YFMP sync" → scan QR (mobile) or paste code
+- On the new device: Set up sync → "I already use yfmp sync" → scan QR (mobile) or paste code
   (desktop) → confirm project URL shown → enter email + password → name device → first sync.
 - Signing out on a device removes its session and local sync state but **keeps** its local
   library (it simply stops syncing). "Disconnect sync" on all devices = sign out everywhere
@@ -123,7 +125,7 @@ saves and follows are naturally deduplicated by key. Two playlists with the same
 ## 6. Connect (devices controlling each other)
 
 Transport: Supabase Realtime **private** channel `yfmp:<user_id>` (authorized by the RLS
-policies on `realtime.messages`, 06 §4). Every signed-in, running YFMP instance joins it.
+policies on `realtime.messages`, 06 §4). Every signed-in, running yfmp instance joins it.
 
 ### 6.1 Presence
 Each device tracks presence state (sent on change, and at least every 20 s while playing):

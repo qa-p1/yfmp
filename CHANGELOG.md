@@ -80,7 +80,7 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 
 - **A new look**: A dark design lit by soft colour from the song you're playing, a new typeface, and bigger, bolder pages throughout.
 - **Floating tab bar and player**: The tab bar and mini player float above the page as frosted capsules, and the tab highlight springs to the tab you pick.
-- **Straight to picking artists**: The welcome and "You're in" screens are gone; YFMP opens on a new artist picker with a Skip button.
+- **Straight to picking artists**: The welcome and "You're in" screens are gone; yfmp opens on a new artist picker with a Skip button.
 - **Home rebuilt**: Today's pick and your mixes are big cards you swipe through, Quick picks page sideways in columns, and Jump back in is a row of tiles.
 - **New artist page**: The artist's photo fills the top of the page with their name over it, then Play, Radio, Follow, a ranked Popular list and Fans also like.
 - **Album and playlist pages**: The cover floats on a glow in its own colours.
@@ -91,7 +91,7 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 
 ## 0.2.0-beta.2 - 2026-12-18
 
-- **Songs play on iPhone, Android, Mac and Windows again**: The player on those systems lacks the sound filters YFMP asked for, so songs sat at 0:00; loudness levelling now goes through the player volume and the EQ uses only what every player has.
+- **Songs play on iPhone, Android, Mac and Windows again**: The player on those systems lacks the sound filters yfmp asked for, so songs sat at 0:00; loudness levelling now goes through the player volume and the EQ uses only what every player has.
 - **No more grey box on pages opened from You**: A card from the You page no longer stays drawn on top of About and the other pages you open from there.
 - **Onboarding no longer crashes in the background**: Picking artists and leaving the screen quickly no longer logs an error.
 
@@ -105,7 +105,7 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 - **Downloads are proper music files**: Downloaded songs are saved as .opus or .m4a with the title, artists, album, cover, lyrics and loudness written into the file, so other players show them correctly.
 - **All your songs in one place**: The Songs view in Library now shows liked, downloaded and on-device songs together.
 - **Library no longer looks empty**: Library shows your downloads and on-device songs even when you haven't liked or saved anything.
-- **Folders catch up at launch**: Music folders are checked for changes made while YFMP was closed.
+- **Folders catch up at launch**: Music folders are checked for changes made while yfmp was closed.
 - **Download an artist's top songs**: Artist pages have a download button next to Play and Radio.
 - **Smart downloads**: Settings can keep your 25, 50 or 100 most played songs downloaded, checked every few hours.
 - **See what takes space**: Storage lists downloads by album with their size, and you can remove an album's downloads or all of them.
@@ -120,7 +120,7 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 
 ## 0.1.0-beta.2 - 2026-12-06
 
-- **Streaming works again**: Songs play through to the end on every platform, because YFMP now asks YouTube the way ANM Player does and checks each stream link before playing it.
+- **Streaming works again**: Songs play through to the end on every platform, because yfmp now asks YouTube the way ANM Player does and checks each stream link before playing it.
 - **Faster streaming**: Songs start sooner and buffer faster, and skipping or seeking no longer leaves old downloads running in the background.
 - **Downloads finish**: Downloads get a fresh link when YouTube rejects one, and songs you already streamed are saved straight from the cache.
 - **Clearer download status**: Songs waiting to retry say "Retrying shortly" instead of looking paused.
@@ -137,7 +137,7 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 
 ## 0.1.0-beta.1 - 2026-12-05
 
-- **First beta**: YFMP plays YouTube Music on iPhone, Android, Windows, macOS and Linux with no account and no ads.
+- **First beta**: yfmp plays YouTube Music on iPhone, Android, Windows, macOS and Linux with no account and no ads.
 - **Apple Music–style player**: The full player sits on a slowly drifting blur of the cover, with big glowing synced lyrics you can tap to seek.
 - **Home, Search and Library**: Charts, moods, mixes, quick picks, filtered search, liked songs, playlists, albums, artists and files on your device.
 - **Studio**: Equalizer, speed, pitch, crossfade, gapless, loudness levelling, sleep timer and A–B repeat.
@@ -146,6 +146,6 @@ First stable release. Everything from the 0.3 betas, plus a full bug hunt:
 - **Insights**: See your listening time, top songs, artists and streaks over any period.
 - **Sync your library**: Optionally connect your own Supabase project to keep likes, playlists and history in step across devices.
 - **Desktop extras**: Player bar, right panel, tray, media keys, keyboard shortcuts and a command palette (Ctrl/⌘ K).
-- **Open links**: Paste or share a YouTube Music link, or open a `yfmp://` link, and it plays in YFMP.
+- **Open links**: Paste or share a YouTube Music link, or open a `yfmp://` link, and it plays in yfmp.
 - **Home screen widget**: Android shows what is playing on a home screen widget.
 - **Stops after repeated failures**: If several songs in a row can't play, playback stops with a clear message instead of skipping forever.

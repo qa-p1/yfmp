@@ -1,5 +1,7 @@
 # 08 · Quality, CI and releases
 
+The rules for code, tests, builds and releases.
+
 ## 1. Code standards
 
 - Lints: `very_good_analysis` + `riverpod_lint`; zero warnings policy (`flutter analyze
@@ -30,19 +32,39 @@
 
 ## 3. Testing strategy
 
-| Layer | Tool | What | Gate |
-| --- | --- | --- | --- |
-| Unit | `flutter test` | queue rules (04 §1–5), filter chain strings, format choice, loudness math, HLC, fractional index, sync merge/apply, LRC parser, lyrics ranking, mixes, insights, search ranking, region detection, update version compare, remote-config validation, deep-link parsing | engine + data line coverage ≥ 85% |
-| Parsers | recorded fixtures | every InnerTube response type (home, charts, search per filter, album, single, EP, artist, playlist + continuation, next/related, lyrics, player for IOS/ANDROID, moods) parsed into expected models | 100% fixture pass |
-| Database | drift in-memory + file fixtures | DAOs, FTS, migrations from every previous schema | all |
-| Supabase SQL | Postgres 15 service container + `auth.uid()` shim | migrations apply cleanly; RLS isolation; LWW trigger; storage path policy | all |
-| Widget | `flutter_test` | every screen in loading / empty / error / offline / data states; context menus; sheets; keyboard shortcuts; text scale 1.0/1.3/2.0 without overflow (fails on RenderFlex overflow) | all |
-| Golden | `alchemist` with bundled Inter | key screens (Home, Search results, Album, Artist, Playlist, full player, lyrics, queue, Studio tabs, You, Insights, Downloads, Settings, onboarding, sync setup steps, mini window) × light/dark × compact/expanded | reviewed on change |
-| Accessibility | `meetsGuideline` (tap target, label, contrast) + `contrast_test.dart` | every screen | all |
-| Integration | `integration_test` on Linux (xvfb) in CI | first run → search (fixture HTTP server) → play (local test audio through proxy) → queue → like → download → offline playback → restart resumes | all |
-| Audio | Linux CI with media_kit headless | decks play a generated tone file; gapless transition; crossfade gain curve sampled from mpv `volume`; filter changes don't stop playback | all |
-| Live canary | scheduled daily workflow | real YouTube Music: search, album, artist, resolve + fetch first 64 KB of a stream, lrclib lookup | opens/updates a GitHub issue on failure; doesn't block releases |
-| Device QA | manual checklist per release (§8) | real iPhone (SideStore), Android phone, Linux, Windows | before tagging |
+- **Unit** (`flutter test`)
+  - What: queue rules (04 §1–5), filter chain strings, format choice, loudness math, HLC, fractional index, sync merge/apply, LRC parser, lyrics ranking, mixes, insights, search ranking, region detection, update version compare, remote-config validation, deep-link parsing.
+  - Gate: engine + data line coverage ≥ 85%.
+- **Parsers** (recorded fixtures)
+  - What: every InnerTube response type (home, charts, search per filter, album, single, EP, artist, playlist + continuation, next/related, lyrics, player for IOS/ANDROID, moods) parsed into expected models.
+  - Gate: 100% fixture pass.
+- **Database** (drift in-memory + file fixtures)
+  - What: DAOs, FTS, migrations from every previous schema.
+  - Gate: all.
+- **Supabase SQL** (Postgres 15 service container + `auth.uid()` shim)
+  - What: migrations apply cleanly; RLS isolation; LWW trigger; storage path policy.
+  - Gate: all.
+- **Widget** (`flutter_test`)
+  - What: every screen in loading / empty / error / offline / data states; context menus; sheets; keyboard shortcuts; text scale 1.0/1.3/2.0 without overflow (fails on RenderFlex overflow).
+  - Gate: all.
+- **Golden** (`alchemist` with bundled Inter)
+  - What: key screens (Home, Search results, Album, Artist, Playlist, full player, lyrics, queue, Studio tabs, You, Insights, Downloads, Settings, onboarding, sync setup steps, mini window) × light/dark × compact/expanded.
+  - Gate: reviewed on change.
+- **Accessibility** (`meetsGuideline` (tap target, label, contrast) + `contrast_test.dart`)
+  - What: every screen.
+  - Gate: all.
+- **Integration** (`integration_test` on Linux (xvfb) in CI)
+  - What: first run → search (fixture HTTP server) → play (local test audio through proxy) → queue → like → download → offline playback → restart resumes.
+  - Gate: all.
+- **Audio** (Linux CI with media_kit headless)
+  - What: decks play a generated tone file; gapless transition; crossfade gain curve sampled from mpv `volume`; filter changes don't stop playback.
+  - Gate: all.
+- **Live canary** (scheduled daily workflow)
+  - What: real YouTube Music: search, album, artist, resolve + fetch first 64 KB of a stream, lrclib lookup.
+  - Gate: opens/updates a GitHub issue on failure; doesn't block releases.
+- **Device QA** (manual checklist per release (§8))
+  - What: real iPhone (SideStore), Android phone, Linux, Windows.
+  - Gate: before tagging.
 
 Fixtures: `tool/record_fixtures.dart` records InnerTube responses (scrubs visitor data and
 cookies), stored gzipped in `test_fixtures/youtube/`. A fake HTTP layer serves them in tests;
@@ -67,13 +89,13 @@ Widget tests run with `leak_tracker_flutter_testing` enabled (`test/flutter_test
 A weekly `soak.yml` runs the 1 h playback soak (`10` §9).
 
 **`build.yml`** (push to `main`, and called by release): matrix
-| Target | Runner | Command / packaging |
-| --- | --- | --- |
-| Android | ubuntu-latest | `flutter build apk --release --split-per-abi` + universal APK; signed with release keystore from secrets |
-| iOS | macos-latest | `flutter build ios --release --no-codesign` → `Payload/Runner.app` zipped to `YFMP-<v>-iOS-unsigned.ipa` (widget extension included) |
-| Windows | windows-latest | `flutter build windows --release` → portable zip + Inno Setup installer (`iscc`) |
-| Linux | ubuntu-22.04 (older glibc for compatibility) | `flutter build linux --release` → tar.gz + AppImage (appimagetool; bundles libmpv and its deps) |
-| macOS | macos-latest | `flutter build macos --release` → unsigned DMG (`hdiutil`) |
+
+- **Android** on ubuntu-latest: `flutter build apk --release --split-per-abi` + universal APK; signed with release keystore from secrets.
+- **iOS** on macos-latest: `flutter build ios --release --no-codesign` → `Payload/Runner.app` zipped to `YFMP-<v>-iOS-unsigned.ipa` (widget extension included).
+- **Windows** on windows-latest: `flutter build windows --release` → portable zip + Inno Setup installer (`iscc`).
+- **Linux** on ubuntu-22.04 (older glibc for compatibility): `flutter build linux --release` → tar.gz + AppImage (appimagetool; bundles libmpv and its deps).
+- **macOS** on macos-latest: `flutter build macos --release` → unsigned DMG (`hdiutil`).
+
 Artifacts kept 14 days; each job runs a smoke launch where possible (Linux/Windows/macOS: start
 the app with `--smoke-test` flag that boots, plays a bundled 2 s tone through the engine, exits 0).
 
@@ -119,7 +141,7 @@ SemVer `MAJOR.MINOR.PATCH`; build number = `github.run_number` offset (monotonic
 
 ## 7. Licences
 
-- YFMP: MIT (`LICENSE`).
+- yfmp: MIT (`LICENSE`).
 - `THIRD_PARTY_NOTICES.md` generated by `tool/licenses.dart` from `flutter pub deps` +
   `LicenseRegistry`, plus native components: libmpv and FFmpeg (from media_kit's prebuilt
   libraries: exact licence (LGPL vs GPL build) and source links confirmed in spike S6),

@@ -1,22 +1,36 @@
-# YFMP 0.2 — the fix-everything plan
+# yfmp 0.2: the fix-everything plan
 
-Status: in progress on `rebuild/v0.2`. Written 2026-12-17 from a code audit of YFMP at `efb13ad` and a read of four
+The plan for version 0.2: what was wrong, what to take from other apps and the order of work.
+
+Status: in progress on `rebuild/v0.2`. Written 2026-12-17 from a code audit of yfmp at `efb13ad` and a read of four
 reference apps' source. Every "today" claim below points at code; every "reference" claim points at the other app's code.
 
 ## 0. Goal and how we'll know
 
-Turn YFMP from "slow and hard to use" into the music app you'd pick over Apple Music / Spotify / YT Music for daily use.
+Turn yfmp from "slow and hard to use" into the music app you'd pick over Apple Music / Spotify / YT Music for daily use.
 "Done" is measured, not felt:
 
-| What | Today (from code) | Target for 0.2 |
-| --- | --- | --- |
-| Tap → first audio, song never played | 4 serial network waits before mpv gets a byte (§1.1) | ≤ 1 round trip before the first byte; p50 ≤ 700 ms on Wi-Fi |
-| Tap → audio, song you pressed or hovered first | same as above | ≤ 250 ms (link + first 256 KiB already here) |
-| Skip to next queued song | resolve only, bytes fetched after the skip | ≤ 100 ms (whole next song already on disk on unmetered networks) |
-| Seek inside downloaded part / past it | mpv re-requests through proxy | ≤ 100 ms / ≤ 400 ms |
-| Second play of any song | needs a full sequential read to have been teed | always from disk once played once (progressive cache) |
-| Downloads | untagged files, `.webm` Opus that most players can't read | tagged `.opus`/`.m4a` with cover, lyrics, album, track no. |
-| Local files | hidden behind a chip; not rescanned at launch | merged into Songs / Albums / Artists; rescanned at launch |
+- **Tap → first audio, song never played**
+  - Today (from code): 4 serial network waits before mpv gets a byte (§1.1).
+  - Target for 0.2: ≤ 1 round trip before the first byte; p50 ≤ 700 ms on Wi-Fi.
+- **Tap → audio, song you pressed or hovered first**
+  - Today (from code): same as above.
+  - Target for 0.2: ≤ 250 ms (link + first 256 KiB already here).
+- **Skip to next queued song**
+  - Today (from code): resolve only, bytes fetched after the skip.
+  - Target for 0.2: ≤ 100 ms (whole next song already on disk on unmetered networks).
+- **Seek inside downloaded part / past it**
+  - Today (from code): mpv re-requests through proxy.
+  - Target for 0.2: ≤ 100 ms / ≤ 400 ms.
+- **Second play of any song**
+  - Today (from code): needs a full sequential read to have been teed.
+  - Target for 0.2: always from disk once played once (progressive cache).
+- **Downloads**
+  - Today (from code): untagged files, `.webm` Opus that most players can't read.
+  - Target for 0.2: tagged `.opus`/`.m4a` with cover, lyrics, album, track no.
+- **Local files**
+  - Today (from code): hidden behind a chip; not rescanned at launch.
+  - Target for 0.2: merged into Songs / Albums / Artists; rescanned at launch.
 
 Every playback is timed in the app (tap → resolved → first byte → playing) and the last 50 are shown in
 Settings › About › Playback speed, so the numbers above are checked on your phone and PC, not just here.
@@ -28,7 +42,7 @@ Settings › About › Playback speed, so the numbers above are checked on your 
 `PlaybackController._startCurrent` → `StreamService.urlFor` → `PlaybackResolver.resolve` does, in order, before mpv
 is even given a URL:
 
-1. **Web bootstrap.** `InnerTube.post` awaits `ensureBootstrapped()` — a full GET of the music.youtube.com HTML — before
+1. **Web bootstrap.** `InnerTube.post` awaits `ensureBootstrapped()` (a full GET of the music.youtube.com HTML) before
    *every* first request, including `player`. Player clients (VISIONOS/IOS/ANDROID_VR) don't use anything from it.
 2. **`player` POST** for the first client.
 3. **Byte probe.** Three parallel ranged GETs (0, 1 MiB, 3 MiB) with an 8 s timeout (`_probe`). Needed for clients whose
@@ -67,12 +81,18 @@ spaces out an artist, no "jump back in".
 
 ## 2. What the reference apps do better (and what we take)
 
-| App | Does well | Taken into YFMP |
-| --- | --- | --- |
-| **ANM Player** (`apps/api/app/services/stream_cache.py`, `routes/ytmusic.py`) | One fetch per song: the first play downloads the whole file once and the player reads the growing file (`ProgressiveDownload`). `prepare` endpoint resolves on hover and fully caches the next queued song. Re-resolves once on an expired link. | Progressive fetcher + intent prefetch + next-song full fetch (§3.A). |
-| **OpenTune** (`core/.../playback/*`, `StreamResolver.kt`) | Last-working client goes first; per-track stand-down after refusals; cache keyed by video id; starts playing after 0.5 s of audio; warms next 2–3 after a 600 ms settle (skips rapid skipping); on touch-down resolves and fetches the first ~100 KB. Smart downloads of most-played. Lyrics from LRCLIB, KuGou, NetEase, YouTube. | Client ordering, settle-delayed warming, press prefetch, smart downloads, lyrics fallbacks. |
-| **SimpMusic** (`core/media/*`, `Config.kt`) | `bufferForPlaybackMs = 0` (start on first decoded bytes); 2 pre-opened players for the next tracks; stores resolved URLs with their real `expiresInSeconds`; quality ladder 774 → 141 → 251. Apple-Music-style player and word-synced lyrics. | Start-on-first-bytes mpv tuning, expiry-aware link cache, quality ladder, player look. Avoid: HEAD check before every play, 66 kbps default, untagged desktop downloads. |
-| **Mornye** (Flutter + Rust, `rust_backend/`, `lib/services/media_kit_playback_deck.dart`) | Rust core over `dart:ffi` for tags and palette; libmpv gapless with `gapless-audio=weak` only while a successor is queued; tagged downloads with folder templates; FTS library search; moving backdrop rendered once per cover; spring presets; title cross-fade; one swipe gesture for art+titles; on-device autoplay ranker with artist spacing. | Rust core for media files (§3.B), tagging, spring/motion system, backdrop, swipe, ranker. |
+- **ANM Player** (`apps/api/app/services/stream_cache.py`, `routes/ytmusic.py`)
+  - Does well: One fetch per song: the first play downloads the whole file once and the player reads the growing file (`ProgressiveDownload`). `prepare` endpoint resolves on hover and fully caches the next queued song. Re-resolves once on an expired link.
+  - Taken into yfmp: Progressive fetcher + intent prefetch + next-song full fetch (§3.A).
+- **OpenTune** (`core/.../playback/*`, `StreamResolver.kt`)
+  - Does well: Last-working client goes first; per-track stand-down after refusals; cache keyed by video id; starts playing after 0.5 s of audio; warms next 2–3 after a 600 ms settle (skips rapid skipping); on touch-down resolves and fetches the first ~100 KB. Smart downloads of most-played. Lyrics from LRCLIB, KuGou, NetEase, YouTube.
+  - Taken into yfmp: Client ordering, settle-delayed warming, press prefetch, smart downloads, lyrics fallbacks.
+- **SimpMusic** (`core/media/*`, `Config.kt`)
+  - Does well: `bufferForPlaybackMs = 0` (start on first decoded bytes); 2 pre-opened players for the next tracks; stores resolved URLs with their real `expiresInSeconds`; quality ladder 774 → 141 → 251. Apple-Music-style player and word-synced lyrics.
+  - Taken into yfmp: Start-on-first-bytes mpv tuning, expiry-aware link cache, quality ladder, player look. Avoid: HEAD check before every play, 66 kbps default, untagged desktop downloads.
+- **Mornye** (Flutter + Rust, `rust_backend/`, `lib/services/media_kit_playback_deck.dart`)
+  - Does well: Rust core over `dart:ffi` for tags and palette; libmpv gapless with `gapless-audio=weak` only while a successor is queued; tagged downloads with folder templates; FTS library search; moving backdrop rendered once per cover; spring presets; title cross-fade; one swipe gesture for art+titles; on-device autoplay ranker with artist spacing.
+  - Taken into yfmp: Rust core for media files (§3.B), tagging, spring/motion system, backdrop, swipe, ranker.
 
 ## 3. Workstreams
 
@@ -84,11 +104,11 @@ spaces out an artist, no "jump back in".
    go straight to playback and the span probe runs in the background. If the background probe or the live stream
    gets 403/410, the client is demoted and the proxy re-resolves mid-song (already supported). Untrusted clients keep
    the blocking probe. Last-good client goes first (OpenTune).
-3. **`StreamFetcher` — one fetch per song.** Per track: a sparse `.part` file plus a byte-range map. Up to 3 parallel
+3. **`StreamFetcher`: one fetch per song.** Per track: a sparse `.part` file plus a byte-range map. Up to 3 parallel
    2 MiB range requests (OpenTune/SimpMusic chunking, so no single throttled long request), the first range starting at
    the playhead and only 256 KiB long so audio starts on the first bytes. The proxy serves mpv from the file, waiting
    for bytes as they land; a seek far past what's fetched re-points the workers at the seek position. When every
-   byte is in, the file becomes the stream cache entry — any play, with seeks or not, fills the cache.
+   byte is in, the file becomes the stream cache entry: any play, with seeks or not, fills the cache.
 4. **Intent prefetch.** Press-down on any song row/tile (and hover on desktop) resolves the link and fetches the first
    256 KiB. Starting a song warms the next 2 after a 600 ms settle; once the current song is fully fetched, the next one
    is fetched whole on unmetered networks (ANM `prepare?download=true`).
@@ -113,14 +133,14 @@ spaces out an artist, no "jump back in".
    most-played and all liked songs offline, unmetered only), storage use per album, remove-all-downloaded per
    collection, export to a folder with an `Artist/Album/NN Title.ext` template.
 
-### C. UI/UX — "Apple Music structure, Spotify/YT Music discovery, our own motion"
+### C. UI/UX: "Apple Music structure, Spotify/YT Music discovery, our own motion"
 
 1. **Motion system.** Spring tokens (fast/standard/snappy/landing, Mornye's values) used everywhere; interruptible.
 2. **Player sheet.** The full player becomes a sheet driven by one `AnimationController`: drag up from the mini player,
    drag down to dismiss, spring on release, artwork flies between mini and full. Horizontal swipe on artwork+titles
    skips with a cross-fade (no stacked titles). Cover change transition, artwork scale when paused (Apple Music).
 3. **Living backdrop.** Cover colours blurred once per cover on a tiny image, two soft colour fields drifting via
-   transforms only — no per-frame blur, no alpha gradients (keeps the Impeller rules in `decisions.md`).
+   transforms only: no per-frame blur, no alpha gradients (keeps the Impeller rules in `decisions.md`).
 4. **Home that's never empty.** "Jump back in" grid (Spotify-style, 6–8 recents), Quick picks (YT Music-style song grid),
    Made for you mixes, your downloads/local albums when offline, then YouTube shelves.
 5. **Polish.** Press scale + haptic on rows/tiles, clear selected chips, de-duplicated desktop nav, skeletons that
