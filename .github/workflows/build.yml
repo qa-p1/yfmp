@@ -271,7 +271,22 @@ jobs:
           # Notes = the newest changelog section.
           awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
           case "$tag" in *-*) echo "pre=true" >> "$GITHUB_OUTPUT";; *) echo "pre=false" >> "$GITHUB_OUTPUT";; esac
+      # Publishing a draft sets its tag, and the tag builds again: what people already have stays as it is.
+      - name: Published already?
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.notes.outputs.tag }}
+        run: |
+          # Drafts are not found by their tag, only published releases are.
+          if found=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .draft 2> err.txt); then
+            [ "$found" = false ] && { echo "$TAG is published already and stays as it is"; echo "yes=true" >> "$GITHUB_OUTPUT"; }
+          else
+            grep -q 'HTTP 404' err.txt || { cat err.txt; exit 1; }
+          fi
+          rm -f err.txt
       - uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
+        if: steps.published.outputs.yes != 'true'
         with:
           tag_name: ${{ steps.notes.outputs.tag }}
           target_commitish: ${{ github.sha }}
