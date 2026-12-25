@@ -9,15 +9,15 @@
       "developerName": "qa-p1",
       "subtitle": "Music player",
       "localizedDescription": "YFMP music player.",
-      "iconURL": "https://raw.githubusercontent.com/qa-p1/yfmp/v0.5.0/assets/icon/app.png",
+      "iconURL": "https://raw.githubusercontent.com/qa-p1/yfmp/v0.6.0/assets/icon/app.png",
       "versions": [
         {
-          "version": "0.5.0",
-          "buildVersion": "143",
-          "date": "2026-12-23T09:24:52Z",
-          "localizedDescription": "## 0.5.0 - 2026-12-22\n\n- **A new look**: yfmp now shares its design with the other yf apps: the yfmp. wordmark, the Bricolage typeface, orange buttons, rounder cards and calmer colours in both light and dark. The player and lyrics keep their layout.\n- **See the song move**: The mini player fills with a wave in the cover's colour as the song plays.\n- **Orange by default**: Marigold is the standard accent; crimson and the others are still in Settings, Appearance.\n- **Home knows your artists right away**: Picking artists on first run now reloads Home at once instead of showing random songs for up to half an hour.\n- **Settings change every time**: Changing the same setting twice in a row, like light and then back to dark, now takes effect both times.\n- **Right numbers in Insights**: Listening time by day and hour no longer loses up to a minute per song, and the busiest day is never one with 0 minutes.\n- **No empty albums**: When YouTube sends an empty page, yfmp asks again and then says what happened, instead of opening an album with 0 songs and remembering it for hours.\n- **Artist photos look right**: Photos no longer have a line across them, aren't washed out in light mode, and show the face in wide windows.\n- **Readable queue**: Artist names and icons in the queue are readable on bright covers.\n- **Lists line up**: Songs in playlists, history and search start at the same edge as their headings.\n\n",
-          "downloadURL": "https://github.com/qa-p1/yfmp/releases/download/v0.5.0/YFMP-0.5.0-iOS-unsigned.ipa",
-          "size": 15036976
+          "version": "0.6.0",
+          "buildVersion": "159",
+          "date": "2026-12-25T11:58:49Z",
+          "localizedDescription": "## 0.6.0 - 2026-12-25\r\n\r\n- **Crossfade keeps playing**: Music no longer stops at the end of a song with crossfade on, also when the next song is slow to load, does not play or is very short.\r\n- **Pause works in a crossfade**: Pausing while two songs overlap really pauses, and playing goes on from there.\r\n- **Search plays what you like**: A song from Search is followed by about 20 similar songs that suit your taste, not by slowed, sped up or cover versions of the same song.\r\n- **A tidy queue**: Playing another song from Search replaces the similar songs of the last one, instead of adding 50 more each time; songs you queued yourself stay.\r\n- **Media keys on Windows**: Play, pause and skip from the keyboard and the Windows media panel work again.\r\n- **Next skips one song**: Pressing Next near the end of a song no longer jumps over the song after it.\r\n- **The music comes back by itself**: After a call, a reel, Siri, a lost connection or anything else that stops the sound, yfmp goes on where it was; only your own pause, the sleep timer or pulling out the headphones keep it quiet.\r\n- **No lost queue**: When the device gives no sound for a while, yfmp waits and keeps the song, instead of running through the whole queue in silence.\r\n- **Skip as fast as you like**: Pressing Next many times in a row no longer leaves yfmp loading forever, and the song you stop at starts sooner.\r\n- **Jumps land**: Moving to another place in a song works right after it starts, and starts at once also in parts that are not loaded yet.\r\n- **Pause while loading**: Pausing before a song has started really pauses it.\r\n- **Listening time that keeps up**: The minutes on the You page and the History list follow the music while the app is open.\r\n- **Menus always do what they say**: Play, Download, Add to playlist, Go to artist and the rest work even when the list behind the menu has changed meanwhile.\r\n- **Headphones out**: Music pauses when headphones are pulled out or disconnect.\r\n- **No crash on Macs**: Changing the size of the window can no longer close yfmp on a Mac.\r\n\r\n",
+          "downloadURL": "https://github.com/qa-p1/yfmp/releases/download/v0.6.0/YFMP-0.6.0-iOS-unsigned.ipa",
+          "size": 15055722
         }
       ]
     }
