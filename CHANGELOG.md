@@ -11,6 +11,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **A tidy queue**: Playing another song from Search replaces the similar songs of the last one, instead of adding 50 more each time; songs you queued yourself stay.
 - **Media keys on Windows**: Play, pause and skip from the keyboard and the Windows media panel work again.
 - **Next skips one song**: Pressing Next near the end of a song no longer jumps over the song after it.
+- **No crash on Macs**: Changing the size of the window can no longer close yfmp on a Mac.
 
 ## 0.5.0 - 2026-12-22
 

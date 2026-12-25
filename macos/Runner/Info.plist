@@ -41,6 +41,10 @@
 	<string>yfmp uses the camera only to scan the pairing QR code when you link a device.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
+	<!-- Flutter's newer way to draw ends the app when the window changes its size: flutter/flutter#197878. Out again once a
+	     stable Flutter has the repair, flutter/flutter#192522. -->
+	<key>FLTEnableImpeller</key>
+	<false/>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
