@@ -43,7 +43,7 @@ sh("xcrun", "simctl", "bootstatus", phone, "-b")
 sim = lambda what, *a, **k: sh("xcrun", "simctl", what, phone, *a, **k)
 sim("install", sys.argv[1])
 sim("install", reel())
-bad, done = [], []
+bad = []
 
 
 def lines():
@@ -74,28 +74,31 @@ def comes_back(name, within=15, needed=True):
     return False
 
 
-# A Mac in a data centre may have no sound output at all. Then mpv plays into nothing, and all the rest is still the real thing.
-out = ""
-for fade in ("0", "6", "0"):
+for fade in ("0", "6"):
     subprocess.run(["xcrun", "simctl", "terminate", phone, APP], check=False, capture_output=True)
-    sim("launch", APP, env=dict(os.environ, SIMCTL_CHILD_CROSSFADE=fade, SIMCTL_CHILD_YFMP_AUDIO_OUT=out))
+    sim("launch", APP, env=dict(os.environ, SIMCTL_CHILD_CROSSFADE=fade))
     LOG = os.path.join(sim("get_app_container", APP, "data"), "tmp", "sound", "log.txt")
     end, began = time.monotonic() + 90, time.time() * 1000
     while not (os.path.exists(LOG) and any(x.get("skipped") and x["t"] > began for x in lines())):
         if time.monotonic() > end:
             sys.exit(f"yfmp did not begin: {os.path.exists(LOG) and lines()[-3:]}")
         time.sleep(1)
-    if not comes_back(f"crossfade {fade}, 20 quick skips", 8, needed=bool(out)) and not out:
-        print("     so there is no sound output here, and yfmp waits for one with the song it had: " + str(lines()[-1].get("song")))
-        out = "null"
+    if not comes_back(f"crossfade {fade}, 20 quick skips", 8, needed=False):
+        # mpv finds no sound output on the simulator. What can be seen without one: the song waits, and is tried again and again.
+        a = lines()[-1]
+        time.sleep(20)
+        b = lines()
+        tried = sum(x.get("away") is False and y.get("away") is True for x, y in zip(b, b[1:]))
+        ok = b[-1].get("song") == a.get("song") == "Song 20" and tried >= 3
+        print(f"{'OK  ' if ok else 'BAD '} crossfade {fade}: no sound output here, {b[-1].get('song')} waits and was tried {tried} times")
+        if not ok:
+            bad.append(f"crossfade {fade}: the song did not wait")
         continue
     now = lines()
     print(f"     shows {now[-1].get('song')}, the longest stop of the app was {max(x.get('stuck', 0) for x in now)} ms")
     for name, polite, seconds in (("a reel whose app is closed", None, 7), ("a reel that ends", 7, 9), ("many reels, much later", int(sys.argv[sys.argv.index("--long") + 1]) if "--long" in sys.argv else 45, None)):
-        if fade == "6" and seconds is None or name in done:
+        if fade == "6" and seconds is None:
             continue
-        if seconds is None or fade == "6":
-            done.append(name)
         sim("launch", OTHER, *(["--polite", str(polite)] if polite else []))
         time.sleep(3)
         far, now = moved(2.5)

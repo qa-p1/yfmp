@@ -146,7 +146,8 @@ class AppServices {
     return r == 'auto' ? regionFromLocale(Platform.localeName) : chartRegion(r);
   }
 
-  static Future<AppServices> boot() async {
+  /// tool/monkey puts its own YouTube in place of the real one.
+  static Future<AppServices> boot({YouTubeMusic Function(InnerTube it)? youtube, PlaybackResolver Function(InnerTube it)? links}) async {
     MediaKit.ensureInitialized();
     final dirs = await AppDirs.resolve();
     await Log.attachFile(dirs.logs);
@@ -170,8 +171,8 @@ class AppServices {
     unawaited(it.ensureBootstrapped());
     final remoteConfig = RemoteConfig(db, it);
     await remoteConfig.applyCached();
-    final yt = YouTubeMusic(it);
-    final resolver = PlaybackResolver(it);
+    final yt = youtube?.call(it) ?? YouTubeMusic(it);
+    final resolver = links?.call(it) ?? PlaybackResolver(it);
     final streams = StreamService(db: db, cache: cache, resolver: resolver, settings: settings, cacheDir: dirs.streamCache);
     await streams.start();
     final taste = TasteService(db: db, library: library);

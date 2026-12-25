@@ -732,31 +732,36 @@ class SkeletonRows extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (var i = 0; i < count; i++)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.s),
-          child: Row(
-            children: [
-              const Skeleton(width: Layout.rowArt, height: Layout.rowArt, radius: Radii.art),
-              const SizedBox(width: Space.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) =>
+      // Where there is less room than for all of them, the last ones are cut off.
+      SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: Space.s),
+                child: Row(
                   children: [
-                    // Varied lengths read as real titles, not a grid of bars.
-                    Skeleton(width: const [190.0, 150.0, 210.0, 170.0][i % 4], height: 13, radius: 7),
-                    const SizedBox(height: Space.s),
-                    Skeleton(width: const [110.0, 140.0, 90.0, 125.0][i % 4], height: 11, radius: 6),
+                    const Skeleton(width: Layout.rowArt, height: Layout.rowArt, radius: Radii.art),
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Varied lengths read as real titles, not a grid of bars.
+                          Skeleton(width: const [190.0, 150.0, 210.0, 170.0][i % 4], height: 13, radius: 7),
+                          const SizedBox(height: Space.s),
+                          Skeleton(width: const [110.0, 140.0, 90.0, 125.0][i % 4], height: 11, radius: 6),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+          ],
         ),
-    ],
-  );
+      );
 }
 
 class YBadge extends StatelessWidget {

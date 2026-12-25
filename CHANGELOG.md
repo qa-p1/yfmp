@@ -3,7 +3,7 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
-## Unreleased
+## 0.6.0 - 2026-12-25
 
 - **Crossfade keeps playing**: Music no longer stops at the end of a song with crossfade on, also when the next song is slow to load, does not play or is very short.
 - **Pause works in a crossfade**: Pausing while two songs overlap really pauses, and playing goes on from there.
