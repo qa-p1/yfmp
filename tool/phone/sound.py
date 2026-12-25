@@ -51,6 +51,13 @@ def lines():
         return [json.loads(x) for x in f if x.endswith("\n")]
 
 
+def wrote(*words):
+    """The lines of yfmp's own log with one of these words."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(LOG)))
+    logs = [os.path.join(d, "yfmp.log") for d, _, f in os.walk(root) if "yfmp.log" in f]
+    return [x for p in logs for x in open(p, encoding="utf-8", errors="replace") if any(w in x for w in words)]
+
+
 def moved(seconds):
     """How far the song went in that time, in seconds, and what yfmp said last."""
     a = [x for x in lines() if "at" in x]
@@ -85,10 +92,11 @@ for fade in ("0", "6"):
         time.sleep(1)
     if not comes_back(f"crossfade {fade}, 20 quick skips", 8, needed=False):
         # mpv finds no sound output on the simulator. What can be seen without one: the song waits, and is tried again and again.
-        a = lines()[-1]
+        a, before = lines()[-1], len(wrote("goes on after an interruption"))
         time.sleep(20)
         b = lines()
-        tried = sum(x.get("away") is False and y.get("away") is True for x, y in zip(b, b[1:]))
+        # A try takes a tenth of a second, too short for the four looks a second.
+        tried = len(wrote("goes on after an interruption")) - before
         ok = b[-1].get("song") == a.get("song") == "Song 20" and tried >= 3
         print(f"{'OK  ' if ok else 'BAD '} crossfade {fade}: no sound output here, {b[-1].get('song')} waits and was tried {tried} times")
         if not ok:
@@ -111,9 +119,7 @@ for fade in ("0", "6"):
             sim("terminate", OTHER)
         comes_back(f"crossfade {fade}, {name}")
         subprocess.run(["xcrun", "simctl", "terminate", phone, OTHER], check=False, capture_output=True)
-root = os.path.dirname(os.path.dirname(os.path.dirname(LOG)))
-logs = [os.path.join(d, "yfmp.log") for d, _, f in os.walk(root) if "yfmp.log" in f]
-said = [x for p in logs for x in open(p, encoding="utf-8", errors="replace") if any(w in x for w in ("/sound ", "/playback ", "/deck ", "/boot "))]
+said = wrote("/sound ", "/playback ", "/deck ", "/boot ")
 print("What yfmp wrote:\n" + "".join(said[:60] + ["...\n"] + said[60:][-60:]))
 if bad:
     sys.exit("BAD: " + "; ".join(bad))
