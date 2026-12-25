@@ -7,6 +7,7 @@ const failureMessages = {
   'youtubeChanged': 'YouTube Music changed something on its side. Try again later or update yfmp.',
   'unplayable': "This song can't be played right now. Skipping to the next one.",
   'playbackStopped': "Couldn't play the last few songs, so playback paused. Check your connection, then press play to try again.",
+  'noSound': "The sound of this device is taken or missing right now. The music goes on by itself when it's back.",
   'regionBlocked': "This song isn't available in your region.",
   'notFound': "This page doesn't exist anymore.",
   'notAvailable': "YouTube Music sent an empty page. Try again. If it stays empty, it's blocked in your country or was taken down.",

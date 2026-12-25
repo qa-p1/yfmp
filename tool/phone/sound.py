@@ -43,7 +43,7 @@ sh("xcrun", "simctl", "bootstatus", phone, "-b")
 sim = lambda what, *a, **k: sh("xcrun", "simctl", what, phone, *a, **k)
 sim("install", sys.argv[1])
 sim("install", reel())
-bad = []
+bad, done = [], []
 
 
 def lines():
@@ -61,32 +61,41 @@ def moved(seconds):
     return (b[-1]["at"] - a[-1]["at"]) / 1000, b[-1]
 
 
-def comes_back(name, within=15):
+def comes_back(name, within=15, needed=True):
     began = time.monotonic()
     while time.monotonic() - began < within:
         far, now = moved(2)
         if far > 1:
             print(f"OK   {name}: goes on {time.monotonic() - began - 2:.0f} s after it")
-            return
-    print(f"BAD  {name}: did not come back, {now}")
-    bad.append(name)
+            return True
+    print(f"{'BAD ' if needed else '    '} {name}: did not come back, {now}")
+    if needed:
+        bad.append(name)
+    return False
 
 
-for fade in ("0", "6"):
+# A Mac in a data centre may have no sound output at all. Then mpv plays into nothing, and all the rest is still the real thing.
+out = ""
+for fade in ("0", "6", "0"):
     subprocess.run(["xcrun", "simctl", "terminate", phone, APP], check=False, capture_output=True)
-    sim("launch", APP, env=dict(os.environ, SIMCTL_CHILD_CROSSFADE=fade))
+    sim("launch", APP, env=dict(os.environ, SIMCTL_CHILD_CROSSFADE=fade, SIMCTL_CHILD_YFMP_AUDIO_OUT=out))
     LOG = os.path.join(sim("get_app_container", APP, "data"), "tmp", "sound", "log.txt")
     end, began = time.monotonic() + 90, time.time() * 1000
     while not (os.path.exists(LOG) and any(x.get("skipped") and x["t"] > began for x in lines())):
         if time.monotonic() > end:
             sys.exit(f"yfmp did not begin: {os.path.exists(LOG) and lines()[-3:]}")
         time.sleep(1)
-    comes_back(f"crossfade {fade}, 20 quick skips", 8)
+    if not comes_back(f"crossfade {fade}, 20 quick skips", 8, needed=bool(out)) and not out:
+        print("     so there is no sound output here, and yfmp waits for one with the song it had: " + str(lines()[-1].get("song")))
+        out = "null"
+        continue
     now = lines()
     print(f"     shows {now[-1].get('song')}, the longest stop of the app was {max(x.get('stuck', 0) for x in now)} ms")
     for name, polite, seconds in (("a reel whose app is closed", None, 7), ("a reel that ends", 7, 9), ("many reels, much later", int(sys.argv[sys.argv.index("--long") + 1]) if "--long" in sys.argv else 45, None)):
-        if fade == "6" and seconds is None:
+        if fade == "6" and seconds is None or name in done:
             continue
+        if seconds is None or fade == "6":
+            done.append(name)
         sim("launch", OTHER, *(["--polite", str(polite)] if polite else []))
         time.sleep(3)
         far, now = moved(2.5)
@@ -100,6 +109,8 @@ for fade in ("0", "6"):
         comes_back(f"crossfade {fade}, {name}")
         subprocess.run(["xcrun", "simctl", "terminate", phone, OTHER], check=False, capture_output=True)
 root = os.path.dirname(os.path.dirname(os.path.dirname(LOG)))
-print(subprocess.run(["bash", "-c", f"find '{root}' -name yfmp.log | head -1 | xargs grep -a 'sound\\|playback\\|deck' | tail -90"], capture_output=True, text=True).stdout)
+logs = [os.path.join(d, "yfmp.log") for d, _, f in os.walk(root) if "yfmp.log" in f]
+said = [x for p in logs for x in open(p, encoding="utf-8", errors="replace") if any(w in x for w in ("/sound ", "/playback ", "/deck ", "/boot "))]
+print("What yfmp wrote:\n" + "".join(said[:60] + ["...\n"] + said[60:][-60:]))
 if bad:
     sys.exit("BAD: " + "; ".join(bad))

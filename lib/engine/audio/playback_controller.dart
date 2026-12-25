@@ -182,6 +182,10 @@ class PlaybackController {
           Log.w('deck', '${d.name}: $e');
           // The deck recovers from a filter failure by itself.
           if (i != _active || Deck.isFilterError(e)) return;
+          if (e.contains('initialize audio device')) {
+            _noSound = true;
+            return;
+          }
           _deckFailed = true;
           // Then mpv has no song at all, and says nothing more.
           final url = d.url;
@@ -567,7 +571,8 @@ class PlaybackController {
     }
     // After a failed open the deck may still hold the previous song: play
     // means "try this one again", not "resume that one".
-    if (_state.error != null || !_live) {
+    if (_state.error != null || !_live || _mute) {
+      _mute = false;
       final at = _resumeAt;
       _resumeAt = null;
       return _startCurrent(start: at ?? _pos.position);
@@ -678,7 +683,7 @@ class PlaybackController {
     _starting = true;
     _startAt = start;
     _seekTo = null;
-    _heard = false;
+    _heard = _noSound = _mute = false;
     _moved = 0;
     _prebuffered = null;
     // Silent at once, but not stopped: an iPhone puts an app to sleep that
@@ -714,7 +719,8 @@ class PlaybackController {
       watch.markResolved(url);
       await prep;
       _currentGain = await locator.loudnessFor(t);
-      if (_on) await takeSound?.call();
+      // Refused: something else is on. The song waits for its end.
+      if (_on && !(await takeSound?.call() ?? true) && seq == _openSeq) await interrupted();
       if (seq != _openSeq) return;
       await deck.applyChain(_chainFor(_currentGain));
       if (seq != _openSeq) return;
@@ -781,6 +787,7 @@ class PlaybackController {
   }
 
   Future<void> _onGaplessAdvance() async {
+    if (!_heard && (queue.current?.durationMs ?? 0) > 2000) return _neverBegan();
     if (_stopAfterFailures()) {
       // mpv already moved on to the prepared next file; halt it there.
       await _deck.stop();
@@ -797,6 +804,8 @@ class PlaybackController {
     }
     _finishListen();
     locator.onNow(t);
+    _heard = false;
+    _startAt = null;
     _currentGain = await locator.loudnessFor(t);
     await _deck.applyChain(_chainFor(_currentGain));
     _emit(
@@ -812,9 +821,44 @@ class PlaybackController {
     _checkSleepEndOfTrack();
   }
 
+  Future<void> _neverBegan() async {
+    final none = _noSound, seq = _openSeq;
+    // mpv would go on to the song it has prepared, and to the next.
+    _resumeAt = _startAt;
+    _mute = true;
+    await _deck.stop();
+    if (!_on || seq != _openSeq) return;
+    if (none || _noSound) return _silent();
+    await _revive('it ended before it began', reopen: true);
+  }
+
+  /// The song could not begin because the device gave no sound to play it
+  /// with. It stays the current one, and begins when the sound is back.
+  Future<void> _silent() async {
+    _noSound = _deckFailed = false;
+    final at = _startAt ?? _pos.position;
+    if (_silentTries++ == 0) _errorCtrl.add(const NoSoundFailure());
+    if (takeSound != null) {
+      // On a phone something else has it, so this is like a call.
+      _mute = true;
+      _resumeAt = at;
+      return interrupted();
+    }
+    _pos = PositionState(at, Duration.zero, _pos.duration);
+    final seq = _openSeq;
+    _emit(_state.copyWith(playing: false, buffering: false, error: const NoSoundFailure()));
+    _retryTimer?.cancel();
+    _retryTimer = Timer(Duration(seconds: math.min(10, 1 + _silentTries)), () {
+      if (_on && seq == _openSeq) unawaited(_startCurrent(start: at));
+    });
+  }
+
   Future<void> _onTrackEnd() async {
-    // Cut off in the middle, because its bytes did not come: that is no end.
     final long = _deck.player.state.duration;
+    // Over before it began is no end either. Taken for one, the whole queue
+    // would be gone in seconds.
+    if (!_heard && long > const Duration(seconds: 2)) return _neverBegan();
+    // Cut off in the middle, because its bytes did not come: that is no end.
     final at = _pos.position;
     if (long - at > const Duration(seconds: 6) && at > Duration.zero && (_endedAt == null || (at - _endedAt!).abs() > const Duration(seconds: 3))) {
       _endedAt = at;
@@ -864,6 +908,8 @@ class PlaybackController {
     if (deck != _active || !_live || _seekTo != null) return;
     if (!_heard && p > (_startAt ?? Duration.zero)) {
       _heard = true;
+      _noSound = false;
+      _silentTries = 0;
       _emit(_state.copyWith(buffering: _deck.player.state.buffering));
     }
     final w = _startWatch;
@@ -985,6 +1031,12 @@ class PlaybackController {
   int _fadeSeq = 0;
   int? _fadeFailed;
   bool _endedInFade = false;
+
+  /// mpv could not open the sound output, how often in a row, and whether the
+  /// song has to be opened again because of it.
+  bool _noSound = false;
+  int _silentTries = 0;
+  bool _mute = false;
 
   /// Ends a fade at once, finished or not: the current song at full volume,
   /// the other deck silent.

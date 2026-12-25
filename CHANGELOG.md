@@ -12,6 +12,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Media keys on Windows**: Play, pause and skip from the keyboard and the Windows media panel work again.
 - **Next skips one song**: Pressing Next near the end of a song no longer jumps over the song after it.
 - **The music comes back by itself**: After a call, a reel, Siri, a lost connection or anything else that stops the sound, yfmp goes on where it was; only your own pause, the sleep timer or pulling out the headphones keep it quiet.
+- **No lost queue**: When the device gives no sound for a while, yfmp waits and keeps the song, instead of running through the whole queue in silence.
 - **Skip as fast as you like**: Pressing Next many times in a row no longer leaves yfmp loading forever, and the song you stop at starts sooner.
 - **Jumps land**: Moving to another place in a song works right after it starts, and starts at once also in parts that are not loaded yet.
 - **Pause while loading**: Pausing before a song has started really pauses it.

@@ -122,7 +122,7 @@ class _Yt implements YouTubeMusic {
   Object? noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-Track _t(int n) => Track(id: 'yt:s$n', title: 'Song $n', artists: const [ArtistRef('X')]);
+Track _t(int n) => Track(id: 'yt:s$n', title: 'Song $n', durationMs: _Net.seconds('s$n') * 1000, artists: const [ArtistRef('X')]);
 
 void main() {
   late AppDatabase db;
@@ -263,6 +263,34 @@ void main() {
       expect(await p.interruptionOver(), isTrue);
       await plays('after the call');
     });
+
+    for (final phone in [false, true]) {
+      for (final fade in [0, 6]) {
+        test('no sound to be had, ${phone ? 'on a phone' : 'on a computer'}, crossfade $fade: no song is lost', () async {
+          await settings.set(Settings.crossfadeSec, fade);
+          if (phone) p.takeSound = () async => true;
+          final d = p.deckNow;
+          Future<void> sound(bool on) async {
+            await d.setProperty('audio-device', on ? 'auto' : 'alsa/nothing_there');
+            await d.setProperty('ao', on ? 'null' : 'alsa');
+          }
+
+          await p.playContext(list, [for (var i = 0; i < 20; i++) _t(i)]);
+          await plays('before');
+          await sound(false);
+          unawaited(p.next());
+          await wait(5000);
+          expect(p.queue.current!.id, 'yt:s1');
+          expect(p.state.playing, isFalse);
+          expect(told, [isA<NoSoundFailure>()], reason: 'said once');
+          await sound(true);
+          // What SoundFocus does on a phone, every two seconds.
+          if (phone) expect(await p.interruptionOver(), isTrue);
+          await plays('after the sound is back', within: 12000);
+          expect(p.queue.current!.id, 'yt:s1');
+        });
+      }
+    }
 
     test('a call while the next song loads', () async {
       await p.playContext(list, [_t(0), _t(1)]);

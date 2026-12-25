@@ -44,6 +44,14 @@ final class PlaybackStoppedFailure extends AppFailure {
   String get code => 'playbackStopped';
 }
 
+/// The device gives no sound output: a call or another app holds it, or there
+/// is none. No song is to blame, so none is skipped.
+final class NoSoundFailure extends AppFailure {
+  const NoSoundFailure([super.detail]);
+  @override
+  String get code => 'noSound';
+}
+
 final class RegionBlockedFailure extends AppFailure {
   const RegionBlockedFailure([super.detail]);
   @override

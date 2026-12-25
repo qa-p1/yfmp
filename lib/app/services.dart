@@ -253,7 +253,12 @@ class AppServices {
       try {
         final focus = sound = SoundFocus(player, await DeviceSound.open())..start();
         // Someone who opens yfmp again wants to hear it.
-        AppLifecycleListener(onResume: () => unawaited(focus.look(now: true)));
+        AppLifecycleListener(
+          onResume: () {
+            unawaited(focus.look(now: true));
+            player.online();
+          },
+        );
       } on Object catch (e) {
         Log.w('boot', 'audio session setup failed', e);
       }
