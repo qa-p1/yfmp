@@ -185,12 +185,13 @@ class _QueueViewState extends ConsumerState<QueueView> {
                   onPressed: () {
                     final box = bctx.findRenderObject()! as RenderBox;
                     final all = [?current, ...up.map((u) => u.track)];
+                    final on = Lasting(context, ref);
                     showActionMenu(
                       context,
                       at: box.localToGlobal(box.size.bottomCenter(Offset.zero)),
                       actions: [
-                        MenuAction('Save as playlist', YIcons.addToPlaylist, () => showAddToPlaylist(context, ref, all)),
-                        MenuAction('Saved queues', YIcons.history, () => _savedQueues(context, all)),
+                        MenuAction('Save as playlist', YIcons.addToPlaylist, () => showAddToPlaylist(on.page, on.ref, all)),
+                        MenuAction('Saved queues', YIcons.history, () => _savedQueues(on.page, on.ref, all)),
                         MenuAction('Remove duplicates', YIcons.selectAll, () {
                           final n = s.player.removeDuplicates();
                           showToast(n == 0 ? 'No duplicates in the queue' : 'Removed ${plural(n, 'duplicate')}');
@@ -276,7 +277,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
     );
   }
 
-  Future<void> _savedQueues(BuildContext context, List<Track> tracks) async {
+  Future<void> _savedQueues(BuildContext context, WidgetRef ref, List<Track> tracks) async {
     final s = ref.read(servicesProvider);
     final rows = await (s.db.select(s.db.savedQueues)..where((q) => q.deleted.equals(false))).get();
     if (!context.mounted) return;

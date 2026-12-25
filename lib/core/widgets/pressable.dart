@@ -45,7 +45,7 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
   }
 
   void _press() {
-    if (!widget.enabled) return;
+    if (!mounted || !widget.enabled) return;
     if (widget.haptic) HapticFeedback.selectionClick();
     if (context.reduceMotion) return;
     _c.animateTo(1, duration: const Duration(milliseconds: 90), curve: const Cubic(0.3, 0, 0.6, 1));
@@ -53,6 +53,8 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
 
   void _release() {
     _down = null;
+    // Gone while the finger was on it, as when a list changes.
+    if (!mounted) return;
     if (context.reduceMotion) {
       _c.value = 0;
       return;

@@ -16,6 +16,7 @@ Every user-noticeable change adds one line under `## Unreleased`:
 - **Skip as fast as you like**: Pressing Next many times in a row no longer leaves yfmp loading forever, and the song you stop at starts sooner.
 - **Jumps land**: Moving to another place in a song works right after it starts, and starts at once also in parts that are not loaded yet.
 - **Pause while loading**: Pausing before a song has started really pauses it.
+- **Menus always do what they say**: Play, Download, Add to playlist, Go to artist and the rest work even when the list behind the menu has changed meanwhile.
 - **Headphones out**: Music pauses when headphones are pulled out or disconnect.
 - **No crash on Macs**: Changing the size of the window can no longer close yfmp on a Mac.
 

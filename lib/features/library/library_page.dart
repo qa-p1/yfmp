@@ -507,22 +507,25 @@ class _PlaylistRow extends ConsumerWidget {
       subtitle: 'Playlist, ${plural(p.count, 'song')}',
       onTap: () => context.openPlaylist(p.row.id),
       trailing: p.row.pinnedAt != null ? Icon(YIcons.pinned, size: 14, color: c.text2) : null,
-      onMenu: (at) => showActionMenu(
-        context,
-        at: at == Offset.zero ? null : at,
-        actions: [
-          MenuAction(p.row.pinnedAt == null ? 'Pin' : 'Unpin', YIcons.pin, () => s.playlists.setPinned(p.row.id, p.row.pinnedAt == null)),
-          MenuAction('Play next', YIcons.queue, () async {
-            final items = await s.playlists.watchItems(p.row.id).first;
-            s.player.playNext([for (final e in items) e.track]);
-          }),
-          MenuAction('Delete playlist', YIcons.delete, () async {
-            if (await confirm(context, title: 'Delete "${p.row.name}"?', message: 'This removes it from all your devices.')) {
-              await s.playlists.delete(p.row.id);
-            }
-          }, danger: true),
-        ],
-      ),
+      onMenu: (at) {
+        final on = Lasting(context, ref);
+        showActionMenu(
+          context,
+          at: at == Offset.zero ? null : at,
+          actions: [
+            MenuAction(p.row.pinnedAt == null ? 'Pin' : 'Unpin', YIcons.pin, () => s.playlists.setPinned(p.row.id, p.row.pinnedAt == null)),
+            MenuAction('Play next', YIcons.queue, () async {
+              final items = await s.playlists.watchItems(p.row.id).first;
+              s.player.playNext([for (final e in items) e.track]);
+            }),
+            MenuAction('Delete playlist', YIcons.delete, () async {
+              if (await confirm(on.page, title: 'Delete "${p.row.name}"?', message: 'This removes it from all your devices.')) {
+                await s.playlists.delete(p.row.id);
+              }
+            }, danger: true),
+          ],
+        ).ignore();
+      },
     );
   }
 }

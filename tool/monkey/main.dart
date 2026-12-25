@@ -31,6 +31,7 @@ Future<void> main() async {
   final dice = Random(way), did = <String>[], broken = <String, String>{};
   void fault(String what, [StackTrace? st]) {
     final at = RegExp(r'(?:yfmp/(?:lib|packages)/|package:yf(?:mp|_kit)/)[^ )]+').allMatches('$what\n$st').map((m) => m[0]!).toSet().take(5).join(' ');
+    if (st != null) stdout.writeln('$what\n$st');
     broken['${what.split('\n').where((x) => x.trim().isNotEmpty).take(3).join(' ')} at $at'] ??= did.skip(max(0, did.length - 8)).join(', ');
   }
 
@@ -110,14 +111,14 @@ Future<void> main() async {
           await touch(p, ms: 700);
         case 11 || 12:
           did.add('back');
-          // On the first page this would end the app.
-          NavigatorState? top;
+          // The way the phone asks for it. On the first page nothing happens, instead of the end of the app.
+          RouterDelegate<Object?>? pages;
           void look(Element e) {
-            if (e is StatefulElement && e.state is NavigatorState && (e.state as NavigatorState).canPop()) top = e.state as NavigatorState;
-            e.visitChildren(look);
+            if (e.widget case final Router<Object?> r) pages ??= r.routerDelegate;
+            if (pages == null) e.visitChildren(look);
           }
           WidgetsBinding.instance.rootElement?.visitChildren(look);
-          unawaited(top?.maybePop());
+          unawaited(pages?.popRoute());
         case 13:
           final field = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
           if (field == null) break;

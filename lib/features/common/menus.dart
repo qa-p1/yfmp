@@ -8,6 +8,8 @@ import '../../app/providers.dart';
 import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
+import '../../core/errors/messages.dart';
+import '../../core/logging/log.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
@@ -23,6 +25,25 @@ class MenuAction {
   final IconData icon;
   final FutureOr<void> Function() run;
   final bool danger;
+}
+
+/// What a menu's actions work with. By the time one is chosen, the list it was
+/// opened from may be a new one and its row gone, and then nothing happened.
+/// The app around it stays.
+class Lasting {
+  Lasting(this._context, this._ref) : _app = Navigator.of(_context, rootNavigator: true).context {
+    _context.visitAncestorElements((e) {
+      if (e is WidgetRef) _top = e as WidgetRef;
+      return true;
+    });
+  }
+  final BuildContext _context;
+  final BuildContext _app;
+  final WidgetRef _ref;
+  late WidgetRef _top = _ref;
+
+  BuildContext get page => _context.mounted ? _context : _app;
+  WidgetRef get ref => _context.mounted ? _ref : _top;
 }
 
 /// Same menu everywhere: a sheet on touch/compact, a popover on desktop
@@ -59,7 +80,7 @@ Future<void> showActionMenu(BuildContext context, {required List<MenuAction> act
           ),
       ],
     );
-    if (chosen != null) await actions[chosen].run();
+    if (chosen != null) await _run(actions[chosen]);
     return;
   }
   final chosen = await showYSheet<int>(
@@ -77,7 +98,17 @@ Future<void> showActionMenu(BuildContext context, {required List<MenuAction> act
       ],
     ),
   );
-  if (chosen != null) await actions[chosen].run();
+  if (chosen != null) await _run(actions[chosen]);
+}
+
+/// Without internet, say, an action can't do its work. Then it says so.
+Future<void> _run(MenuAction a) async {
+  try {
+    await a.run();
+  } on Object catch (e) {
+    Log.w('menu', a.label, e);
+    showToast(userMessage(e));
+  }
 }
 
 Widget _menuHeader(BuildContext context, String? art, String title, String? subtitle, {bool circle = false}) {
@@ -127,6 +158,7 @@ Future<void> copyShareLink(String id) async {
 
 Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track t, {Offset? at, VoidCallback? onRemoveFromPlaylist, List<Track>? selection}) async {
   final s = ref.read(servicesProvider);
+  final on = Lasting(context, ref);
   final liked = await s.library.isLiked(t.id);
   final dl = ref.read(downloadMapProvider).value?[t.id];
   if (!context.mounted) return;
@@ -144,7 +176,7 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track t, {Offset
         showToast('Added to queue');
       }),
       MenuAction(liked ? 'Unlike' : 'Like', liked ? YIcons.liked : YIcons.like, () => s.library.setLiked(t, !liked)),
-      MenuAction('Add to playlist…', YIcons.addToPlaylist, () => showAddToPlaylist(context, ref, [t])),
+      MenuAction('Add to playlist…', YIcons.addToPlaylist, () => showAddToPlaylist(on.page, on.ref, [t])),
       if (!t.isLocal)
         dl == null
             ? MenuAction('Download', YIcons.download, () async {
@@ -152,15 +184,15 @@ Future<void> showTrackMenu(BuildContext context, WidgetRef ref, Track t, {Offset
                 showToast('Downloading');
               })
             : MenuAction('Remove download', YIcons.delete, () => s.downloads.remove(t.id)),
-      if (t.albumId != null && !t.albumId!.startsWith('local')) MenuAction('Go to album', YIcons.notes, () => context.openAlbum(t.albumId!)),
-      if (t.artists.any((a) => a.id != null)) MenuAction('Go to artist', YIcons.artist, () => goToArtist(context, t)),
+      if (t.albumId != null && !t.albumId!.startsWith('local')) MenuAction('Go to album', YIcons.notes, () => on.page.openAlbum(t.albumId!)),
+      if (t.artists.any((a) => a.id != null)) MenuAction('Go to artist', YIcons.artist, () => goToArtist(on.page, t)),
       if (!t.isLocal) MenuAction('Start radio', YIcons.radio, () => s.player.startRadio(t)),
       if (!t.isLocal) MenuAction('Share link', YIcons.share, () => copyShareLink(t.id)),
-      MenuAction('Track info', YIcons.info, () => showTrackInfo(context, t)),
+      MenuAction('Track info', YIcons.info, () => showTrackInfo(on.page, t)),
       if (!t.isLocal)
         MenuAction('Not interested', YIcons.notInterested, () async {
           await s.taste.notInterested(t);
-          ref.invalidate(mixesProvider);
+          on.ref.invalidate(mixesProvider);
           showToast("You'll see less of this");
         }),
       if (onRemoveFromPlaylist != null) MenuAction('Remove from this playlist', YIcons.delete, onRemoveFromPlaylist, danger: true),
@@ -223,8 +255,9 @@ Future<void> showTrackInfo(BuildContext context, Track t) => showYSheet<void>(
 
 Future<void> showAlbumMenu(BuildContext context, WidgetRef ref, AlbumRef a, {Offset? at}) async {
   final s = ref.read(servicesProvider);
+  final on = Lasting(context, ref);
   final saved = ref.read(savedAlbumIdsProvider).value?.contains(a.id) ?? false;
-  Future<List<Track>> tracks() async => (await ref.read(albumProvider(a.id).future)).tracks;
+  Future<List<Track>> tracks() async => (await on.ref.read(albumProvider(a.id).future)).tracks;
   final ctx = QueueContext(type: 'album', id: a.id, title: a.title);
   await showActionMenu(
     context,
@@ -242,7 +275,7 @@ Future<void> showAlbumMenu(BuildContext context, WidgetRef ref, AlbumRef a, {Off
       }),
       MenuAction('Add to playlist…', YIcons.addToPlaylist, () async {
         final list = await tracks();
-        if (context.mounted) await showAddToPlaylist(context, ref, list);
+        if (on.page.mounted) await showAddToPlaylist(on.page, on.ref, list);
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(a.id)),
     ],
@@ -251,6 +284,7 @@ Future<void> showAlbumMenu(BuildContext context, WidgetRef ref, AlbumRef a, {Off
 
 Future<void> showArtistMenu(BuildContext context, WidgetRef ref, ArtistSummary a, {Offset? at}) async {
   final s = ref.read(servicesProvider);
+  final on = Lasting(context, ref);
   final following = ref.read(followedIdsProvider).value?.contains(a.id) ?? false;
   await showActionMenu(
     context,
@@ -259,13 +293,13 @@ Future<void> showArtistMenu(BuildContext context, WidgetRef ref, ArtistSummary a
     actions: [
       MenuAction(following ? 'Unfollow' : 'Follow', YIcons.artist, () => s.library.setArtistFollowed(a, !following)),
       MenuAction('Start radio', YIcons.radio, () async {
-        final page = await ref.read(artistProvider(a.id).future);
+        final page = await on.ref.read(artistProvider(a.id).future);
         if (page.topSongs.isNotEmpty) await s.player.startRadio(page.topSongs.first);
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(a.id)),
       MenuAction('Not interested', YIcons.notInterested, () async {
         await s.taste.notInterestedInArtist(a.name);
-        ref.invalidate(mixesProvider);
+        on.ref.invalidate(mixesProvider);
         showToast("You'll see less of ${a.name}");
       }),
     ],
@@ -276,27 +310,33 @@ Future<void> showItemMenu(BuildContext context, WidgetRef ref, MediaItem item, {
   TrackItem(:final track) => showTrackMenu(context, ref, track, at: at),
   AlbumItem(:final album) => showAlbumMenu(context, ref, album, at: at),
   ArtistItem(:final artist) => showArtistMenu(context, ref, artist, at: at),
-  PlaylistItem(:final playlist) => showActionMenu(
+  PlaylistItem(:final playlist) => _showPlaylistMenu(context, ref, playlist, at: at),
+};
+
+Future<void> _showPlaylistMenu(BuildContext context, WidgetRef ref, PlaylistRef playlist, {Offset? at}) {
+  final on = Lasting(context, ref);
+  return showActionMenu(
     context,
     at: at,
     header: _menuHeader(context, playlist.artworkUrl, playlist.title, playlist.subtitle),
     actions: [
-      MenuAction('Open', YIcons.notes, () => context.openRemotePlaylist(playlist.id)),
+      MenuAction('Open', YIcons.notes, () => on.page.openRemotePlaylist(playlist.id)),
       MenuAction('Import as playlist', YIcons.addToPlaylist, () async {
-        final s = ref.read(servicesProvider);
-        final remote = await ref.read(remotePlaylistProvider(playlist.id).future);
+        final s = on.ref.read(servicesProvider);
+        final remote = await on.ref.read(remotePlaylistProvider(playlist.id).future);
         await s.playlists.importRemote(remote);
         showToast('Imported ${playlist.title}');
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(playlist.id)),
     ],
-  ),
-};
+  );
+}
 
 /// Picker of your playlists plus "New playlist".
 Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> tracks) async {
   if (tracks.isEmpty) return;
   final s = ref.read(servicesProvider);
+  final on = Lasting(context, ref);
   final lists = await s.playlists.watchAll().first;
   if (!context.mounted) return;
   await showActionMenu(
@@ -307,7 +347,7 @@ Future<void> showAddToPlaylist(BuildContext context, WidgetRef ref, List<Track> 
     ),
     actions: [
       MenuAction('New playlist', YIcons.add, () async {
-        final name = await promptText(context, title: 'New playlist', hint: 'Name', confirm: 'Create');
+        final name = await promptText(on.page, title: 'New playlist', hint: 'Name', confirm: 'Create');
         if (name == null || name.trim().isEmpty) return;
         final id = await s.playlists.create(name.trim());
         await s.playlists.addTracks(id, tracks);

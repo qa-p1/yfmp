@@ -787,7 +787,7 @@ class PlaybackController {
   }
 
   Future<void> _onGaplessAdvance() async {
-    if (!_heard && (queue.current?.durationMs ?? 0) > 2000) return _neverBegan();
+    if (!_heard && _notTiny(Duration(milliseconds: queue.current?.durationMs ?? 0))) return _neverBegan();
     if (_stopAfterFailures()) {
       // mpv already moved on to the prepared next file; halt it there.
       await _deck.stop();
@@ -820,6 +820,10 @@ class PlaybackController {
     unawaited(_warmUpcoming());
     _checkSleepEndOfTrack();
   }
+
+  /// A sound this short can be over before its first position is told. A
+  /// length nobody knows is no reason to think so.
+  static bool _notTiny(Duration length) => length <= Duration.zero || length > const Duration(seconds: 2);
 
   Future<void> _neverBegan() async {
     final none = _noSound, seq = _openSeq;
@@ -859,7 +863,7 @@ class PlaybackController {
     final long = _deck.player.state.duration;
     // Over before it began is no end either. Taken for one, the whole queue
     // would be gone in seconds.
-    if (!_heard && long > const Duration(seconds: 2)) return _neverBegan();
+    if (!_heard && (long > Duration.zero || !_deckFailed) && _notTiny(long)) return _neverBegan();
     // Cut off in the middle, because its bytes did not come: that is no end.
     final at = _pos.position;
     if (long - at > const Duration(seconds: 6) && at > Duration.zero && (_endedAt == null || (at - _endedAt!).abs() > const Duration(seconds: 3))) {

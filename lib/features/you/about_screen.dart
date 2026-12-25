@@ -6,8 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:yf_kit/yf_kit.dart' show YfWordmark;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:yf_kit/yf_kit.dart' show YfWordmark;
 
 import '../../app/providers.dart';
 import '../../app/services.dart';
@@ -34,7 +34,12 @@ class AboutScreen extends ConsumerWidget {
     final lines = ['yfmp ${s.version} on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}', ...Log.recent()].join('\n');
     final path = Log.filePath;
     final full = path != null && File(path).existsSync() ? Log.redact(await File(path).readAsString()) : lines;
-    final out = await FilePicker.saveFile(dialogTitle: 'Save logs', fileName: 'yfmp-logs.txt', mimeType: 'text/plain', bytes: utf8.encode(full));
+    Uri? out;
+    try {
+      out = await FilePicker.saveFile(dialogTitle: 'Save logs', fileName: 'yfmp-logs.txt', mimeType: 'text/plain', bytes: utf8.encode(full));
+    } on Object catch (e) {
+      Log.w('about', 'no file dialog here', e);
+    }
     if (out == null) {
       await Clipboard.setData(ClipboardData(text: full.length > 200000 ? full.substring(full.length - 200000) : full));
       showToast('Logs copied. Paste them into your bug report.');
@@ -142,7 +147,7 @@ class AboutScreen extends ConsumerWidget {
                       showToast('Couldn’t check for updates. Check your connection and try again.');
                       return;
                     } finally {
-                      ref.invalidate(updateProvider);
+                      if (context.mounted) ref.invalidate(updateProvider);
                     }
                     if (u != null) {
                       await launchUrl(Uri.parse(u.pageUrl), mode: LaunchMode.externalApplication);
@@ -156,7 +161,7 @@ class AboutScreen extends ConsumerWidget {
                   value: s.settings.get(Settings.autoUpdateCheck),
                   onChanged: (v) async {
                     await s.settings.set(Settings.autoUpdateCheck, v);
-                    ref.invalidate(updateProvider);
+                    if (context.mounted) ref.invalidate(updateProvider);
                   },
                 ),
                 SwitchTile(
@@ -164,7 +169,7 @@ class AboutScreen extends ConsumerWidget {
                   value: s.settings.get(Settings.betaBuilds),
                   onChanged: (v) async {
                     await s.settings.set(Settings.betaBuilds, v);
-                    ref.invalidate(updateProvider);
+                    if (context.mounted) ref.invalidate(updateProvider);
                   },
                 ),
               ],

@@ -10,6 +10,7 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
+import '../../core/logging/log.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
@@ -399,6 +400,15 @@ class _HeroState extends ConsumerState<_Hero> {
 
 /// Plays any media item from the start.
 Future<void> playItem(WidgetRef ref, MediaItem item, {bool shuffle = false}) async {
+  try {
+    await _playItem(ref, item, shuffle: shuffle);
+  } on Object catch (e) {
+    Log.w('home', 'cannot play ${item.id}', e);
+    showToast(userMessage(e));
+  }
+}
+
+Future<void> _playItem(WidgetRef ref, MediaItem item, {required bool shuffle}) async {
   final s = ref.read(servicesProvider);
   switch (item) {
     case TrackItem(:final track):

@@ -88,11 +88,16 @@ class HomeService {
   Future<HomeFeed> refresh(String region, {List<Track> recent = const [], List<String> seedArtistIds = const []}) async {
     final old = await cached() ?? const HomeFeed();
     Object? firstError;
-    Future<T> safe<T>(Future<T> f, T fallback) => f.catchError((Object e) {
-      Log.i('home', 'section failed: $e');
-      firstError ??= e;
-      return fallback;
-    });
+    // Not catchError: it takes no fallback of a wider type than the future's, and throws instead.
+    Future<T> safe<T>(Future<T> f, T fallback) async {
+      try {
+        return await f;
+      } on Object catch (e) {
+        Log.i('home', 'section failed: $e');
+        firstError ??= e;
+        return fallback;
+      }
+    }
 
     final homeF = safe(yt.home(), old.shelves);
     final globalF = safe(yt.chart('ZZ'), ChartResult(title: '', tracks: old.global));

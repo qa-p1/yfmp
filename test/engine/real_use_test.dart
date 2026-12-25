@@ -292,6 +292,27 @@ void main() {
       }
     }
 
+    // mpv does this without a sound output, sometimes, when the next song is ready.
+    test('the player moves on before a song of unknown length was heard', () async {
+      net.latency = const Duration(milliseconds: 3000);
+      unawaited(
+        p.playContext(list, [
+          for (var i = 0; i < 20; i++) Track(id: 'yt:s$i', title: 'Song $i', artists: const [ArtistRef('X')]),
+        ]),
+      );
+      final d = p.deckNow, from = DateTime.now();
+      while (d.nextTrackId != 'yt:s1' || d.player.state.playlist.medias.length < 2) {
+        if (DateTime.now().difference(from).inSeconds > 9) fail('no next song was prepared');
+        await wait(20);
+      }
+      expect(p.position.position, Duration.zero);
+      await d.player.next();
+      await wait(100);
+      net.latency = const Duration(milliseconds: 60);
+      await plays('the same song', within: 15000);
+      expect(p.queue.current!.id, 'yt:s0');
+    });
+
     test('a call while the next song loads', () async {
       await p.playContext(list, [_t(0), _t(1)]);
       await plays('before');
