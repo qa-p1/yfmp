@@ -36,7 +36,7 @@ Future<void> main() async {
   await s.settings.set(Settings.crossfadeSec, int.parse(Platform.environment['CROSSFADE'] ?? '0'));
   final song = File('${dir.path}/song.wav')..writeAsBytesSync(_tone(240));
   final songs = [
-    for (var i = 0; i < 40; i++) Track(id: 'local:$i', title: 'Song $i', artists: const [ArtistRef('X')], source: TrackSource.local, localPath: song.path),
+    for (var i = 0; i < 40; i++) Track(id: 'local:$i', title: 'Song $i', artists: const [ArtistRef('X')], localPath: song.path),
   ];
   await p.playContext(const QueueContext(type: 'playlist', id: 'l', title: 'l'), songs);
   await Future<void>.delayed(const Duration(seconds: 4));
