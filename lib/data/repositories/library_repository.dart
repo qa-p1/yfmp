@@ -247,6 +247,14 @@ class LibraryRepository {
     return q.watch().map((rows) => [for (final r in rows) rowToTrack(db.tracks.map(r.data))]);
   }
 
+  Stream<int> watchHistoryCount() {
+    final n = db.history.id.count();
+    final q = db.selectOnly(db.history)
+      ..addColumns([n])
+      ..where(db.history.deleted.equals(false));
+    return q.watchSingle().map((r) => r.read(n) ?? 0).distinct();
+  }
+
   Future<List<HistoryRow>> historySince(int sinceMs) =>
       (db.select(db.history)
             ..where((h) => h.startedAt.isBiggerOrEqualValue(sinceMs) & h.deleted.equals(false))

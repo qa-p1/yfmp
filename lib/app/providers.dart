@@ -204,10 +204,14 @@ final FutureProviderFamily<Lyrics?, Track> lyricsProvider = FutureProvider.autoD
 final FutureProviderFamily<ArtPalette?, String> paletteProvider = FutureProvider.family<ArtPalette?, String>((ref, url) => ref.watch(servicesProvider).palettes.forUrl(url));
 
 final FutureProviderFamily<Insights, InsightsPeriod> insightsProvider = FutureProvider.autoDispose.family<Insights, InsightsPeriod>((ref, p) => ref.watch(servicesProvider).insights.compute(p));
-final FutureProvider<int> weekMinutesProvider = FutureProvider.autoDispose<int>((ref) => ref.watch(servicesProvider).insights.weekMinutes());
+// The You page stays alive behind the others, so this one has to follow the music.
+final StreamProvider<int> weekMinutesProvider = StreamProvider.autoDispose<int>((ref) => ref.watch(servicesProvider).insights.watchWeekMinutes());
 
 final FutureProvider<List<(HistoryRow, Track?)>> historyProvider = FutureProvider.autoDispose<List<(HistoryRow, Track?)>>((ref) async {
   final s = ref.watch(servicesProvider);
+  // A song that starts while the page is open comes on top.
+  final more = s.library.watchHistoryCount().skip(1).listen((_) => ref.invalidateSelf());
+  ref.onDispose(more.cancel);
   final rows = (await s.library.historySince(0)).reversed.take(500).toList();
   final tracks = {
     for (final t in await s.library.tracksByIds({for (final r in rows) r.trackId}.toList())) t.id: t,

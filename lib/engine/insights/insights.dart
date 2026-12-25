@@ -123,6 +123,9 @@ class InsightsService {
     final h = await library.historySince(DateTime.now().millisecondsSinceEpoch - 7 * 86400000);
     return h.fold<int>(0, (a, b) => a + b.msPlayed) ~/ 60000;
   }
+
+  /// The same, and again each time something was listened to.
+  Stream<int> watchWeekMinutes() => (db.select(db.history)..limit(1)).watch().asyncMap((_) => weekMinutes()).distinct();
 }
 
 class _Crunched {
