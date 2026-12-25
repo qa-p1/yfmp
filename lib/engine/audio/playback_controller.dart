@@ -827,6 +827,8 @@ class PlaybackController {
     _resumeAt = _startAt;
     _mute = true;
     await _deck.stop();
+    // mpv says why, but on a busy phone a moment later.
+    if (!none && !_noSound) await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!_on || seq != _openSeq) return;
     if (none || _noSound) return _silent();
     await _revive('it ended before it began', reopen: true);
