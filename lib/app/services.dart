@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/errors/app_failure.dart';
 import '../core/logging/log.dart';
 import '../data/db/database.dart';
 import '../data/repositories/cache_repository.dart';
@@ -28,6 +29,7 @@ import '../engine/lyrics/lyrics_service.dart';
 import '../engine/platform/desktop/desktop_integration.dart';
 import '../engine/platform/media_session/audio_handler.dart';
 import '../engine/platform/media_session/smtc_adapter.dart';
+import '../engine/platform/media_session/sound_focus.dart';
 import '../engine/platform/widgets/widget_writer.dart';
 import '../engine/recommendations/home_feed.dart';
 import '../engine/recommendations/mixes.dart';
@@ -131,6 +133,7 @@ class AppServices {
   YfmpAudioHandler? audioHandler;
   SmtcAdapter? smtc;
   WidgetWriter? widgets;
+  SoundFocus? sound;
 
   /// Messages for the toast host (errors, hints).
   final toasts = StreamController<String>.broadcast();
@@ -234,28 +237,33 @@ class AppServices {
       connectivity: connectivity,
     );
     await player.init();
-    player.errors.listen((f) => s.toasts.add(f.code));
+    player.errors.listen((f) {
+      s.toasts.add(f.code);
+      if (f is OfflineFailure || f is NetworkFailure) connectivity.reportFailure();
+    });
+    connectivity.changes.listen((on) {
+      if (on) player.online();
+    });
     await s._startMediaSession();
     return s;
   }
 
   Future<void> _startMediaSession() async {
     if (Platform.isIOS || Platform.isAndroid) {
-      // Music category: plays with the silent switch on and in the
-      // background, and pauses for calls (spec 04 §9).
       try {
-        final session = await AudioSession.instance;
-        await session.configure(const AudioSessionConfiguration.music());
+        final focus = sound = SoundFocus(player, await DeviceSound.open())..start();
+        // Someone who opens yfmp again wants to hear it.
+        AppLifecycleListener(onResume: () => unawaited(focus.look(now: true)));
       } on Object catch (e) {
         Log.w('boot', 'audio session setup failed', e);
       }
     }
     if (Platform.isIOS) {
       // Told before a crossfade can end: see SoundKeeper in AppDelegate.
-      const sound = MethodChannel('yfmp/sound');
+      const keeper = MethodChannel('yfmp/sound');
       player.states.map((s) => s.playing).distinct().listen((on) async {
         try {
-          await sound.invokeMethod<void>('playing', on);
+          await keeper.invokeMethod<void>('playing', on);
         } on Object catch (e) {
           Log.w('boot', 'sound keeper unavailable', e);
         }
