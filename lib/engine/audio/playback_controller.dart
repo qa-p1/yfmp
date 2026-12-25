@@ -30,6 +30,9 @@ abstract interface class TrackLocator {
   /// Fetches the song's bytes ahead of time.
   Future<void> prebuffer(Track t);
 
+  /// [t] is heard now, after the song before it ended or faded out.
+  void onNow(Track t);
+
   /// Stops fetching a song that's no longer coming up.
   void release(String trackId);
   Future<double?> loudnessFor(Track t);
@@ -52,6 +55,9 @@ class PlaybackController {
   late final List<Deck> _decks = [Deck('A'), Deck('B')];
   int _active = 0;
   Deck get _deck => _decks[_active];
+
+  /// Only for tests: to break it the way a phone does.
+  Deck get deckNow => _deck;
   Deck get _standby => _decks[1 - _active];
 
   PlaybackState _state = const PlaybackState();
@@ -85,8 +91,21 @@ class PlaybackController {
   int _openSeq = 0;
 
   /// The next song is chosen and loads, while the old one is still on the
-  /// deck. Its ending then means nothing any more.
+  /// deck. What the old one does then means nothing any more.
   bool _starting = false;
+
+  /// Where the song that loads begins. A seek meanwhile changes it.
+  Duration? _startAt;
+  DateTime _lastStart = DateTime(0);
+
+  /// A jump in a song that is open but not read yet. mpv would forget it.
+  Duration? _seekTo;
+
+  /// The song that is on has made its first sound.
+  bool _heard = false;
+
+  /// The open that mpv could not do anything with.
+  int? _openFailed;
 
   /// Start times of recent plays (tap → audible), shown in Settings.
   final timings = PlaybackTimings();
@@ -113,6 +132,9 @@ class PlaybackController {
     if (settings.get(Settings.resumeOnLaunch)) await _restore();
   }
 
+  /// The deck holds the song that is on, not the one before it.
+  bool get _live => !_starting && _deck.trackId != null && _deck.trackId == queue.current?.id;
+
   void _attach(int i) {
     final d = _decks[i];
     final s = d.player.stream;
@@ -121,22 +143,28 @@ class PlaybackController {
       ..add(
         s.playing.listen((p) {
           // Between two songs a deck says "not playing" for a moment.
-          if (i == _active && (!_crossfading || p)) _emit(_state.copyWith(playing: p));
+          if (i == _active && _live && _state.error == null && (!_crossfading || p)) _emit(_state.copyWith(playing: p));
         }),
       )
       ..add(
         s.buffering.listen((b) {
-          if (i == _active) _emit(_state.copyWith(buffering: b));
+          if (i == _active && _live) _emit(_state.copyWith(buffering: b || !_heard));
         }),
       )
       ..add(
         s.duration.listen((dur) {
-          if (i == _active && dur > Duration.zero) _emit(_state.copyWith(duration: dur));
+          if (i != _active || dur <= Duration.zero) return;
+          final to = _seekTo;
+          if (to != null) {
+            _seekTo = null;
+            unawaited(d.player.seek(to));
+          }
+          if (_live) _emit(_state.copyWith(duration: dur));
         }),
       )
       ..add(
         s.completed.listen((c) {
-          if (!c || i != _active || _starting) return;
+          if (!c || i != _active || !_live) return;
           if (_crossfading) {
             _endedInFade = true;
           } else {
@@ -153,14 +181,24 @@ class PlaybackController {
         s.error.listen((e) {
           Log.w('deck', '${d.name}: $e');
           // The deck recovers from a filter failure by itself.
-          if (i == _active && !Deck.isFilterError(e)) _deckFailed = true;
+          if (i != _active || Deck.isFilterError(e)) return;
+          _deckFailed = true;
+          // Then mpv has no song at all, and says nothing more.
+          final url = d.url;
+          if (url == null || !e.contains('Failed to open') || !e.contains(url)) return;
+          if (_starting) {
+            _openFailed = _openSeq;
+          } else {
+            unawaited(_revive('it did not open', reopen: true));
+          }
         }),
       );
   }
 
   Future<void> dispose() async {
     _fadeSeq++;
-    for (final t in [_fadeTimer, _settleTimer, _sleepTimer, _persistTimer]) {
+    _openSeq++;
+    for (final t in [_fadeTimer, _settleTimer, _sleepTimer, _persistTimer, _watch, _retryTimer]) {
       t?.cancel();
     }
     _persistNow();
@@ -198,6 +236,7 @@ class PlaybackController {
 
   Future<void> playContext(QueueContext ctx, List<Track> tracks, {int startIndex = 0, bool shuffle = false}) async {
     if (tracks.isEmpty) return;
+    _pressed();
     queue.playContext(ctx, tracks, startIndex: shuffle ? math.Random().nextInt(tracks.length) : startIndex, shuffled: shuffle);
     _queueChanged();
     await _startCurrent();
@@ -239,36 +278,34 @@ class PlaybackController {
 
   Future<void> play() async {
     if (queue.current == null) return;
-    // After a failed open the deck may still hold the previous song: play
-    // means "try this one again", not "resume that one".
-    if (_state.error != null) return retry();
-    if (_deck.trackId == null) {
-      final at = _resumeAt;
-      _resumeAt = null;
-      await _startCurrent(start: at);
-      return;
-    }
-    await _deck.player.play();
+    _pressed();
+    await _goOn();
   }
 
   Future<void> pause() async {
+    _want(false);
     _cancelFade(goOn: false);
-    await _deck.player.pause();
+    _emit(_state.copyWith(playing: false));
+    if (!_starting) await _deck.player.pause();
   }
 
   /// Opens the current song again from the start (Retry after a failure).
   Future<void> retry() {
-    _failStreak = 0;
+    _pressed();
     return _startCurrent();
   }
 
   Future<void> toggle() => _state.playing ? pause() : play();
 
   Future<void> next() async {
+    _pressed();
     _cancelFade(goOn: false);
     final t = queue.next(manual: true);
     _queueChanged();
     if (t == null) {
+      _want(false);
+      _openSeq++;
+      _starting = false;
       await _deck.stop();
       _emit(_state.copyWith(playing: false));
       return;
@@ -283,6 +320,7 @@ class PlaybackController {
       await seek(Duration.zero);
       return;
     }
+    _pressed();
     queue.previous();
     _queueChanged();
     await _startCurrent();
@@ -299,12 +337,24 @@ class PlaybackController {
     }
     _pos = PositionState(target, _pos.buffered, _pos.duration);
     _posCtrl.add(_pos);
-    await _deck.player.seek(target);
+    if (_starting) {
+      _startAt = target;
+    } else if (_live) {
+      await _jump(target);
+    } else {
+      _resumeAt = target;
+    }
+  }
+
+  Future<void> _jump(Duration to) async {
+    if (_deck.player.state.duration > Duration.zero) return _deck.player.seek(to);
+    _seekTo = to;
   }
 
   Future<void> seekBy(int seconds) => seek(_pos.position + Duration(seconds: seconds));
 
   Future<void> skipTo(UpcomingItem item) async {
+    _pressed();
     _cancelFade(goOn: false);
     queue.skipTo(item);
     _queueChanged();
@@ -371,8 +421,17 @@ class PlaybackController {
 
   Future<void> setVolume(double v) async {
     _emit(_state.copyWith(volume: v.clamp(0, 100)));
-    if (!_crossfading) await _deck.setVolume(_state.volume);
+    if (!_crossfading && !_starting) await _deck.setVolume(_volume);
   }
+
+  /// A voice that shows the way is heard over quieter music.
+  Future<void> quieter(bool on) async {
+    _quiet = on ? .3 : 1;
+    if (!_crossfading && !_starting) await _deck.setVolume(_volume);
+  }
+
+  double _quiet = 1;
+  double get _volume => _state.volume * _quiet;
 
   Future<void> setSpeed(double speed) async {
     final s = settings.sound.copyWith(speed: speed.clamp(0.5, 2));
@@ -431,8 +490,166 @@ class PlaybackController {
       }
     }
     await pause();
-    await _deck.setVolume(_state.volume);
+    await _deck.setVolume(_volume);
     _emit(_state.copyWith(clearSleep: true));
+  }
+
+  // --------------------------------------------------------- staying on
+
+  /// Someone pressed play, and nobody pressed pause since. As long as that
+  /// is so the music comes back by itself, whatever stopped it.
+  bool _wanted = false;
+
+  /// Something else has the sound of this device: a call, a video.
+  bool _away = false;
+  bool get away => _away;
+  bool get _on => _wanted && !_away;
+
+  /// Asks the system for the sound. False when something more important has it.
+  Future<bool> Function()? takeSound;
+
+  Timer? _watch;
+  Timer? _retryTimer;
+  Duration _seen = Duration.zero;
+  int _stood = 0;
+  int _moved = 0;
+
+  /// How often this song was helped up, and how often in a row the net was gone.
+  int _misses = 0;
+  int _netMisses = 0;
+  Duration? _endedAt;
+
+  void _want(bool on) {
+    _wanted = on;
+    _stood = 0;
+    if (!on) {
+      _watch?.cancel();
+      _watch = null;
+      _retryTimer?.cancel();
+    } else {
+      _watch ??= Timer.periodic(const Duration(seconds: 1), (_) => _look());
+    }
+  }
+
+  /// A person pressed something that plays: all earlier trouble is forgotten.
+  void _pressed() {
+    _away = false;
+    _misses = _netMisses = _failStreak = 0;
+    _endedAt = null;
+  }
+
+  /// A call, a video in another app, the voice of the phone. The music waits.
+  Future<void> interrupted() async {
+    if (!_wanted || _away) return;
+    Log.i('playback', 'interrupted');
+    _away = true;
+    _cancelFade(goOn: false);
+    _emit(_state.copyWith(playing: false));
+    if (!_starting) await _deck.player.pause();
+  }
+
+  /// It is over, or may be: goes on if the system lets it. Gives whether it does.
+  Future<bool> interruptionOver() async {
+    if (!_wanted || !_away) return false;
+    if (!(await takeSound?.call() ?? true)) return false;
+    if (!_wanted || !_away) return false;
+    Log.i('playback', 'goes on after an interruption');
+    _away = false;
+    await _goOn();
+    return true;
+  }
+
+  Future<void> _goOn() async {
+    _want(true);
+    if (_starting) {
+      _emit(_state.copyWith(playing: true));
+      return;
+    }
+    // After a failed open the deck may still hold the previous song: play
+    // means "try this one again", not "resume that one".
+    if (_state.error != null || !_live) {
+      final at = _resumeAt;
+      _resumeAt = null;
+      return _startCurrent(start: at ?? _pos.position);
+    }
+    await takeSound?.call();
+    await _deck.player.play();
+  }
+
+  /// Once a second while music should be on: is it?
+  void _look() {
+    if (!_on || _state.error != null) {
+      _stood = 0;
+      return;
+    }
+    if (_starting) {
+      if (++_stood >= 40) unawaited(_startCurrent(start: _startAt));
+      return;
+    }
+    final p = _deck.player.state.position;
+    if (p != _seen) {
+      _seen = p;
+      _stood = 0;
+      if (++_moved >= 4) _misses = _netMisses = 0;
+      return;
+    }
+    // The first bytes, or more of them, may take a while on a slow net.
+    final patience = _crossfading || !_heard || _deck.player.state.buffering ? 20 : 4;
+    _moved = 0;
+    if (++_stood < patience) return;
+    _stood = 0;
+    if (_crossfading) return _cancelFade();
+    unawaited(_revive('it stands still'));
+  }
+
+  /// The song is not heard although nobody stopped it. First its sound is
+  /// woken, then it is opened again where it was, and at last the next one.
+  Future<void> _revive(String why, {bool reopen = false}) async {
+    if (!_on || _starting) return;
+    _misses++;
+    Log.w('playback', '${queue.current?.id} at ${_pos.position}: $why, help $_misses');
+    if (_misses == 1 && !reopen) {
+      if (!(await takeSound?.call() ?? true)) return interrupted();
+      await _deck.player.pause();
+      if (_on && !_starting) await _deck.player.play();
+      return;
+    }
+    if (_misses <= 3) return _startCurrent(start: _pos.position);
+    _misses = 0;
+    await _skipBroken(const UnplayableFailure('it did not play after three tries'));
+  }
+
+  /// Goes on past a song that can't be played. After [maxFailStreak] of
+  /// them it waits, and tries again later by itself.
+  Future<void> _skipBroken(AppFailure why) async {
+    if (++_failStreak >= maxFailStreak) {
+      _failStreak = 0;
+      return _waitAndRetry(const PlaybackStoppedFailure('$maxFailStreak tracks unplayable in a row'), const Duration(seconds: 45));
+    }
+    _errorCtrl.add(why);
+    final n = queue.next(manual: true);
+    _queueChanged();
+    if (n != null) return _startCurrent(play: _wanted);
+    _want(false);
+    _emit(_state.copyWith(playing: false, buffering: false, error: why));
+  }
+
+  void _waitAndRetry(AppFailure why, Duration wait) {
+    final seq = _openSeq;
+    Log.w('playback', 'tries again in ${wait.inSeconds} s: $why');
+    _emit(_state.copyWith(playing: false, buffering: false, error: why));
+    // Said once, not at every try.
+    if (_netMisses <= 1) _errorCtrl.add(why);
+    _retryTimer?.cancel();
+    if (!_wanted) return;
+    _retryTimer = Timer(wait, () {
+      if (_on && seq == _openSeq) unawaited(_startCurrent(start: _pos.position));
+    });
+  }
+
+  /// The net is there again: no need to wait any longer.
+  void online() {
+    if (_on && !_starting && _state.error != null) unawaited(_startCurrent(start: _pos.position));
   }
 
   void setLoopPoint() {
@@ -451,13 +668,28 @@ class PlaybackController {
   Future<void> _startCurrent({bool play = true, Duration? start}) async {
     final t = queue.current;
     if (t == null) return;
+    _want(play);
+    _retryTimer?.cancel();
     _cancelFade(goOn: false);
     final seq = ++_openSeq;
+    final now = DateTime.now();
+    final hurried = now.difference(_lastStart) < const Duration(milliseconds: 500);
+    _lastStart = now;
     _starting = true;
+    _startAt = start;
+    _seekTo = null;
+    _heard = false;
+    _moved = 0;
+    _prebuffered = null;
+    // Silent at once, but not stopped: an iPhone puts an app to sleep that
+    // makes no sound in the background, and then the next song never comes.
+    final deck = _deck;
+    unawaited(deck.setVolume(0));
     _finishListen();
     _emit(
       _state.copyWith(
         track: t,
+        playing: _on,
         buffering: true,
         clearError: true,
         clearLoop: true,
@@ -469,39 +701,53 @@ class PlaybackController {
     _posCtrl.add(_pos);
     final watch = _startWatch = PlayStopwatch(t.id);
     _releasePrevious(t);
+    // Next, next, next: only the song someone stays at is worth a link.
+    if (hurried) {
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (seq != _openSeq) return;
+    }
     try {
       // Deck housekeeping runs while the link resolves, not after it.
-      final prep = Future.wait([_standby.stop(), _deck.setVolume(_state.volume), _deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no')]);
+      final prep = Future.wait([_standby.stop(), deck.setProperty('loop-file', queue.repeat == RepeatMode.one ? 'inf' : 'no')]);
       final url = await locator.urlFor(t, playNow: true);
+      if (seq != _openSeq) return;
       watch.markResolved(url);
       await prep;
-      if (seq != _openSeq) return;
       _currentGain = await locator.loudnessFor(t);
-      await _deck.applyChain(_chainFor(_currentGain));
-      await _deck.open(url, t.id, play: play, start: start);
+      if (_on) await takeSound?.call();
+      if (seq != _openSeq) return;
+      await deck.applyChain(_chainFor(_currentGain));
+      if (seq != _openSeq) return;
+      // Pause, play and seek may have been pressed while the link came.
+      final on = _on;
+      final at = _startAt;
+      await deck.open(url, t.id, play: on, start: at, volume: _volume);
       if (seq != _openSeq) return;
       _starting = false;
+      final d = deck.player.state;
+      _seen = d.position;
+      _emit(_state.copyWith(playing: _on, duration: d.duration > Duration.zero ? d.duration : null));
+      if (deck.volume != _volume) unawaited(deck.setVolume(_volume));
+      if (_on != on) unawaited(_on ? deck.player.play() : deck.player.pause());
+      if (_startAt != at) unawaited(_jump(_startAt!));
       _beginListen(t);
       unawaited(_refreshGaplessNext());
       _scheduleUpcoming(seq);
-    } on AppFailure catch (e) {
+      if (_openFailed == seq) unawaited(_revive('it did not open', reopen: true));
+    } on Object catch (e) {
       if (seq != _openSeq) return;
       _starting = false;
+      final f = asFailure(e);
       Log.w('playback', 'cannot play ${t.id}', e);
-      _emit(_state.copyWith(buffering: false, playing: false, error: e));
-      _errorCtrl.add(e);
-      if (settings.get(Settings.skipUnplayable) && (e is UnplayableFailure || e is RegionBlockedFailure || e is LocalFileMissingFailure)) {
-        if (++_failStreak >= maxFailStreak) {
-          _failStreak = 0;
-          const f = PlaybackStoppedFailure('$maxFailStreak tracks unplayable in a row');
-          _emit(_state.copyWith(error: f));
-          _errorCtrl.add(f);
-          return;
-        }
-        final n = queue.next(manual: true);
-        _queueChanged();
-        if (n != null) await _startCurrent(play: play);
+      if (f is OfflineFailure || f is NetworkFailure || f is UnknownFailure) {
+        final wait = Duration(seconds: math.min(30, 2 << _netMisses));
+        if (_netMisses < 8) _netMisses++;
+        return _waitAndRetry(f, wait);
       }
+      if (settings.get(Settings.skipUnplayable)) return _skipBroken(f);
+      _want(false);
+      _emit(_state.copyWith(buffering: false, playing: false, error: f));
+      _errorCtrl.add(f);
     }
   }
 
@@ -511,7 +757,9 @@ class PlaybackController {
     final cf = settings.get(Settings.crossfadeSec);
     final next = queue.peekNext();
     final wantGapless = cf == 0 || _sameAlbumInOrder(queue.current, next);
-    if (_deck.trackId == null) return;
+    final deck = _deck;
+    final seq = _openSeq;
+    if (!_live) return;
     if (!wantGapless || next == null || queue.repeat == RepeatMode.one) {
       if (_deck.nextTrackId != null) await _deck.setNext(null, null);
       return;
@@ -519,8 +767,10 @@ class PlaybackController {
     if (_deck.nextTrackId == next.id) return;
     try {
       final url = await locator.urlFor(next);
-      await _deck.setNext(url, next.id);
-    } on AppFailure catch (e) {
+      // Another song started, or another one comes next now.
+      if (seq != _openSeq || deck != _deck || !_live || queue.peekNext()?.id != next.id) return;
+      await deck.setNext(url, next.id);
+    } on Object catch (e) {
       Log.d('playback', 'gapless next not ready: $e');
     }
   }
@@ -546,6 +796,7 @@ class PlaybackController {
       return;
     }
     _finishListen();
+    locator.onNow(t);
     _currentGain = await locator.loudnessFor(t);
     await _deck.applyChain(_chainFor(_currentGain));
     _emit(
@@ -562,6 +813,15 @@ class PlaybackController {
   }
 
   Future<void> _onTrackEnd() async {
+    // Cut off in the middle, because its bytes did not come: that is no end.
+    final long = _deck.player.state.duration;
+    final at = _pos.position;
+    if (long - at > const Duration(seconds: 6) && at > Duration.zero && (_endedAt == null || (at - _endedAt!).abs() > const Duration(seconds: 3))) {
+      _endedAt = at;
+      _deckFailed = false;
+      return _startCurrent(start: at);
+    }
+    _endedAt = null;
     if (_stopAfterFailures()) return;
     if (_checkSleepEndOfTrack()) return;
     var t = queue.next();
@@ -575,10 +835,11 @@ class PlaybackController {
     _queueChanged();
     if (t == null) {
       _finishListen();
+      _want(false);
       _emit(_state.copyWith(playing: false));
       return;
     }
-    await _startCurrent();
+    await _startCurrent(play: _wanted);
   }
 
   /// Counts a failed open; after [maxFailStreak] in a row stops playback
@@ -588,10 +849,7 @@ class PlaybackController {
     _deckFailed = false;
     if (++_failStreak < maxFailStreak) return false;
     _failStreak = 0;
-    const f = PlaybackStoppedFailure('$maxFailStreak tracks failed to open in a row');
-    Log.w('playback', f.detail!);
-    _emit(_state.copyWith(playing: false, buffering: false, error: f));
-    _errorCtrl.add(f);
+    _waitAndRetry(const PlaybackStoppedFailure('$maxFailStreak tracks failed to open in a row'), const Duration(seconds: 45));
     return true;
   }
 
@@ -603,7 +861,11 @@ class PlaybackController {
   }
 
   void _onPosition(int deck, Duration p) {
-    if (deck != _active) return;
+    if (deck != _active || !_live || _seekTo != null) return;
+    if (!_heard && p > (_startAt ?? Duration.zero)) {
+      _heard = true;
+      _emit(_state.copyWith(buffering: _deck.player.state.buffering));
+    }
     final w = _startWatch;
     if (w != null && p > Duration.zero && w.trackId == _deck.trackId) {
       _startWatch = null;
@@ -684,7 +946,10 @@ class PlaybackController {
       // Switch the logical current track as soon as the fade starts.
       queue.next();
       _active = 1 - _active;
+      locator.onNow(next);
       _currentGain = gain;
+      _startAt = _seekTo = null;
+      _heard = false;
       _finishListen();
       _emit(
         _state.copyWith(
@@ -702,7 +967,7 @@ class PlaybackController {
       var i = 0;
       _fadeTimer = Timer.periodic(tick, (timer) {
         final t = (++i / steps).clamp(0.0, 1.0);
-        final vol = _state.volume;
+        final vol = _volume;
         unawaited(out.setVolume(vol * math.cos(t * math.pi / 2)));
         unawaited(inn.setVolume(vol * math.sin(t * math.pi / 2)));
         if (t >= 1 || _endedInFade) _cancelFade();
@@ -730,7 +995,7 @@ class PlaybackController {
     _fadeTimer = null;
     _crossfading = false;
     unawaited(_standby.stop());
-    unawaited(_deck.setVolume(_state.volume));
+    unawaited(_deck.setVolume(_volume));
     final ended = _endedInFade;
     _endedInFade = false;
     if (goOn && ended) unawaited(_onTrackEnd());
@@ -860,6 +1125,7 @@ class PlaybackController {
   Future<void> restoreSnapshot(Map<String, Object?> j, {bool play = true}) async {
     final q = PlayQueue.fromJson(j);
     if (q.current == null) return;
+    _pressed();
     _queue = q;
     _queueChanged();
     await _startCurrent(

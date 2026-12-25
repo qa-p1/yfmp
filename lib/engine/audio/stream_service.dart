@@ -82,6 +82,7 @@ class StreamService implements TrackLocator {
 
   @override
   Future<String> urlFor(Track t, {bool playNow = false}) async {
+    if (playNow) proxy.fetcher.focus(t.id);
     final local = await localFileFor(t);
     if (local != null) return local;
     final cached = await cache.cachedFile(t.id);
@@ -124,6 +125,9 @@ class StreamService implements TrackLocator {
       // Best effort.
     }
   }
+
+  @override
+  void onNow(Track t) => proxy.fetcher.focus(t.id, alone: false);
 
   @override
   void release(String trackId) => proxy.fetcher.release(trackId);

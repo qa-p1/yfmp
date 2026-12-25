@@ -46,6 +46,8 @@ class StreamProxy {
   }
 
   Future<void> _handle(HttpRequest req) async {
+    // It fails too when the player hangs up, which happens at every skip.
+    req.response.done.ignore();
     final seg = req.uri.pathSegments;
     if (seg.length != 3 || seg[0] != _token || seg[1] != 'stream') {
       req.response.statusCode = HttpStatus.notFound;

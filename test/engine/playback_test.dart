@@ -69,6 +69,8 @@ class _Files implements TrackLocator {
   @override
   Future<void> prebuffer(Track t) async {}
   @override
+  void onNow(Track t) {}
+  @override
   void release(String trackId) {}
   @override
   Future<double?> loudnessFor(Track t) async => null;

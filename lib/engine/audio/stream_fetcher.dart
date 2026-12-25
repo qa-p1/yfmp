@@ -60,6 +60,20 @@ class StreamFetcher {
 
   ProgressiveFile? peek(String trackId) => _files[trackId];
 
+  /// The song that is on, or loads to be on. Nothing takes its place.
+  String? _focus;
+
+  /// This song comes first from now on. After a skip ([alone]) all others
+  /// stop at once, also those whose link only comes after this.
+  void focus(String trackId, {bool alone = true}) {
+    if (_focus == trackId) return;
+    _focus = trackId;
+    if (!alone) return;
+    for (final f in _files.values) {
+      if (f.trackId != trackId) f._cut();
+    }
+  }
+
   /// Removes leftovers from a previous run that never completed.
   Future<void> cleanStaleParts() async {
     if (!cacheDir.existsSync()) return;
@@ -88,7 +102,7 @@ class StreamFetcher {
         await pf._init();
         _files[trackId]?._dispose();
         _files[trackId] = pf;
-        _evict();
+        _evict(trackId);
         return pf;
       } finally {
         unawaited(_opening.remove(trackId));
@@ -101,6 +115,8 @@ class StreamFetcher {
   Future<void> want(String trackId, {int? bytes, FetchPriority priority = FetchPriority.next}) async {
     try {
       final pf = await open(trackId);
+      // Skipped while its link was on the way.
+      if (priority == FetchPriority.playing && _focus != null && _focus != trackId) return;
       pf._want(bytes, priority);
       _pump();
     } on Object catch (e) {
@@ -125,9 +141,9 @@ class StreamFetcher {
     _files.clear();
   }
 
-  void _evict() {
+  void _evict(String added) {
     if (_files.length <= maxOpen) return;
-    final idle = _files.values.where((f) => f._readers == 0).toList()
+    final idle = _files.values.where((f) => f._readers == 0 && f.trackId != added && f.trackId != _focus).toList()
       ..sort((a, b) {
         if (a.isComplete != b.isComplete) return a.isComplete ? -1 : 1;
         return b._priority.index.compareTo(a._priority.index);
@@ -191,6 +207,10 @@ class ProgressiveFile {
   bool _wantAll = false;
   int _wantUntil = 0;
   FetchPriority _priority = FetchPriority.intent;
+  final _workers = <_Worker>[];
+
+  /// Counts up when everybody who reads it now has to go.
+  int _cuts = 0;
   Object? error;
   String? _finalPath;
   Future<void>? _finalizing;
@@ -216,6 +236,26 @@ class ProgressiveFile {
 
   /// Readers first, then by priority, then earliest playhead.
   int get _rank => _readers > 0 ? 0 : 1 + _priority.index;
+
+  /// Skipped. The player hung up, but a reader that waits for bytes does not
+  /// notice, and would go on fetching a song nobody hears.
+  void _cut() {
+    _cuts++;
+    _wantAll = false;
+    _wantUntil = 0;
+    _priority = FetchPriority.intent;
+    _notify();
+  }
+
+  /// A jump into what a request brings only much later: that one ends there,
+  /// and a new one begins at once.
+  void _reach(int at) {
+    for (final w in _workers) {
+      if (w.pos > at || at >= w.end || at - w.pos <= _owner.firstRange) continue;
+      _inflight.remove(at, w.end);
+      w.end = at;
+    }
+  }
 
   void _want(int? bytes, FetchPriority p) {
     if (bytes == null) {
@@ -253,15 +293,16 @@ class ProgressiveFile {
   Future<void> _fetchRange(int start, int end) async {
     _owner._active++;
     _inflight.add(start, end);
-    var pos = start;
+    final w = _Worker(start, end);
+    _workers.add(w);
     try {
-      while (pos < end && !_disposed && error == null) {
+      while (w.pos < w.end && !_disposed && error == null) {
         if (_stream.expiresAt.isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
           await _refresh(null);
         }
         final used = _stream;
         final uri = Uri.parse(used.url);
-        final req = http.Request('GET', uri.replace(queryParameters: {...uri.queryParameters, 'range': '$pos-${end - 1}'}))..headers.addAll(streamHeaders(_stream.userAgent));
+        final req = http.Request('GET', uri.replace(queryParameters: {...uri.queryParameters, 'range': '${w.pos}-${w.end - 1}'}))..headers.addAll(streamHeaders(_stream.userAgent));
         http.StreamedResponse res;
         try {
           res = await _owner._http.send(req).timeout(const Duration(seconds: 20));
@@ -284,22 +325,29 @@ class ProgressiveFile {
           if (!await _hiccup(HttpException('upstream ${res.statusCode}'))) return;
           continue;
         }
-        final before = pos;
+        final before = w.pos;
         try {
           await for (final bytes in res.stream.timeout(_owner.idleTimeout)) {
             // Done elsewhere (an overlapping urgent request finished it).
             if (_disposed || error != null || _sealed) return;
-            final n = min(bytes.length, end - pos);
+            // Nobody wants the rest any more. The song that is on needs the line.
+            if (!_fetching) return;
+            final n = min(bytes.length, w.end - w.pos);
             if (n <= 0) break;
-            final at = pos;
-            pos += n;
+            final at = w.pos;
+            w.pos += n;
             final data = n == bytes.length ? bytes : bytes.sublist(0, n);
             _writes = _writes.then((_) async {
               final raf = _raf;
               // Once sealed the file is complete and closed; these bytes are already in it.
               if (_disposed || _sealed || raf == null) return;
-              await raf.setPosition(at);
-              await raf.writeFrom(data);
+              try {
+                await raf.setPosition(at);
+                await raf.writeFrom(data);
+              } on FileSystemException catch (e) {
+                // Nearly always a full disk.
+                return _fail(e);
+              }
               have.add(at, at + n);
               _notify();
             });
@@ -308,7 +356,7 @@ class ProgressiveFile {
           if (!await _hiccup(e)) return;
           continue;
         }
-        if (pos == before) {
+        if (w.pos == before && w.pos < w.end) {
           // An empty answer would otherwise loop on the same offset.
           if (!await _hiccup(const HttpException('upstream sent no data'))) return;
         } else {
@@ -318,7 +366,8 @@ class ProgressiveFile {
     } on Object catch (e) {
       _fail(e);
     } finally {
-      _inflight.remove(start, end);
+      _workers.remove(w);
+      _inflight.remove(start, w.end);
       _owner._active--;
       await _writes.catchError((Object _) {});
       _notify();
@@ -375,8 +424,10 @@ class ProgressiveFile {
   Stream<List<int>> read(int start, int endInclusive) async* {
     final end = min(endInclusive + 1, length);
     if (_finalizing != null) await _finalizing;
+    final cuts = _cuts;
     _readers++;
     _playhead = start;
+    _reach(start);
     _owner._pump();
     try {
       var pos = start;
@@ -385,7 +436,7 @@ class ProgressiveFile {
         if (err is Exception) throw err;
         if (err is Error) throw err;
         if (err != null) throw HttpException('$err');
-        if (_disposed) throw const HttpException('fetch cancelled');
+        if (_disposed || cuts != _cuts) return;
         final avail = _finalPath != null ? end : have.contiguousEnd(pos);
         if (avail > pos) {
           final upto = min(min(avail, end), pos + 512 * 1024);
@@ -452,4 +503,11 @@ class ProgressiveFile {
       }
     }
   }
+}
+
+/// One request on its way: what it brings next, and where it ends.
+class _Worker {
+  _Worker(this.pos, this.end);
+  int pos;
+  int end;
 }

@@ -33,6 +33,7 @@ class Deck {
   bool _mono = false;
   bool _configured = false;
   String? _url;
+  String? get url => _url;
   String? _nextUrl;
   late final StreamSubscription<String> _errorSub;
 
@@ -89,7 +90,13 @@ class Deck {
     }
   }
 
-  Future<void> open(String url, String trackId, {bool play = true, Duration? start}) => _serial(() async {
+  /// With [volume] the deck was silent for the song before, and is heard
+  /// again only when that one is gone.
+  Future<void> open(String url, String trackId, {bool play = true, Duration? start, double? volume}) => _serial(() async {
+    if (volume != null) {
+      await player.stop();
+      await setVolume(volume);
+    }
     this.trackId = trackId;
     nextTrackId = null;
     _nextUrl = null;
