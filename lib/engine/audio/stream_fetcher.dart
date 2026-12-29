@@ -53,6 +53,10 @@ class StreamFetcher {
 
   final _files = <String, ProgressiveFile>{};
   final _opening = <String, Future<ProgressiveFile>>{};
+
+  /// Files on their way out. A song opened again uses the same path, so it
+  /// waits until the old one has deleted its own.
+  final _closing = <String, Future<void>>{};
   int _active = 0;
 
   /// Requests currently running, for tests and diagnostics.
@@ -98,9 +102,10 @@ class StreamFetcher {
         final stream = await resolve(trackId);
         final len = stream.contentLength ?? await _probeLength(stream);
         await cacheDir.create(recursive: true);
+        _close(_files.remove(trackId));
+        await _closing[trackId];
         final pf = ProgressiveFile._(this, trackId, stream, len, File('${cacheDir.path}/${_safe(trackId)}.${stream.extension}.part'));
         await pf._init();
-        _files[trackId]?._dispose();
         _files[trackId] = pf;
         _evict(trackId);
         return pf;
@@ -141,6 +146,17 @@ class StreamFetcher {
     _files.clear();
   }
 
+  void _close(ProgressiveFile? f) {
+    if (f == null) return;
+    final gone = f._dispose();
+    _closing[f.trackId] = gone;
+    unawaited(
+      gone.whenComplete(() {
+        if (identical(_closing[f.trackId], gone)) unawaited(_closing.remove(f.trackId));
+      }),
+    );
+  }
+
   void _evict(String added) {
     if (_files.length <= maxOpen) return;
     final idle = _files.values.where((f) => f._readers == 0 && f.trackId != added && f.trackId != _focus).toList()
@@ -150,8 +166,7 @@ class StreamFetcher {
       });
     for (final f in idle) {
       if (_files.length <= maxOpen) break;
-      _files.remove(f.trackId);
-      unawaited(f._dispose());
+      _close(_files.remove(f.trackId));
     }
   }
 
@@ -312,12 +327,16 @@ class ProgressiveFile {
         }
         if (res.statusCode == 403 || res.statusCode == 410) {
           await res.stream.drain<void>().catchError((Object _) {});
-          if (++_rejections > 3) {
-            _fail(HttpException('upstream ${res.statusCode}'));
-            return;
+          // The parallel requests all meet the same bad link. It counts
+          // once, or one alone would use up every try. Another worker may
+          // also have swapped in a fresh URL already.
+          if (identical(used, _stream)) {
+            if (_reresolving == null && ++_rejections > 3) {
+              _fail(HttpException('upstream ${res.statusCode}'));
+              return;
+            }
+            await _refresh(used);
           }
-          // Another worker may already have swapped in a fresh URL.
-          if (identical(used, _stream)) await _refresh(used);
           continue;
         }
         if (res.statusCode >= 400) {

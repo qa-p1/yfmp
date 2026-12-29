@@ -27,9 +27,13 @@ class QueueContext {
 enum EntrySource { context, upNext, autoplay }
 
 class _Past {
-  const _Past(this.track, this.source, this.contextPos);
+  const _Past(this.track, this.source, this.contextTracks, this.contextPos);
   final Track track;
   final EntrySource source;
+
+  /// The list that was on then, and the place in it. The place means
+  /// nothing in another list.
+  final List<Track> contextTracks;
   final int contextPos;
 }
 
@@ -106,7 +110,7 @@ class PlayQueue {
   void _pushHistory() {
     final c = current;
     if (c != null) {
-      _history.add(_Past(c, _currentSource, _contextPos));
+      _history.add(_Past(c, _currentSource, _contextTracks, _contextPos));
       if (_history.length > 500) _history.removeAt(0);
     }
   }
@@ -162,18 +166,44 @@ class PlayQueue {
   Track? previous() {
     if (_history.isEmpty) return current;
     final c = current;
-    if (c != null && _currentSource != EntrySource.context) {
+    final wasContext = _currentSource == EntrySource.context;
+    if (c != null && !wasContext) {
       // Put it back so it plays again after the one we return to.
       (_currentSource == EntrySource.autoplay ? autoplay : upNext).insert(0, c);
     }
     final p = _history.removeLast();
     current = p.track;
     _currentSource = p.source;
-    if (p.source == EntrySource.context) _contextPos = p.contextPos;
+    if (!identical(p.contextTracks, _contextTracks)) {
+      // A song from before this list: the list stays, and the song just
+      // left is its next one.
+      if (wasContext && _contextPos >= 0) _contextPos--;
+      return current;
+    }
+    var pos = p.contextPos.clamp(-1, _order.length - 1);
+    if (p.source == EntrySource.context && (pos < 0 || !identical(_contextTracks[_order[pos]], p.track))) {
+      // Shuffled or edited since: find where the song is now.
+      final now = _order.indexWhere((i) => identical(_contextTracks[i], p.track));
+      if (now >= 0) pos = now;
+    }
+    _contextPos = pos;
     return current;
   }
 
   void playNext(List<Track> tracks) => upNext.insertAll(0, tracks);
+
+  /// More songs of the list [ctx], which came later than its start.
+  void extendContext(QueueContext ctx, List<Track> tracks) {
+    if (!identical(context, ctx) || tracks.isEmpty) return;
+    final from = _contextTracks.length;
+    final more = tracks.take(max(0, maxSize - from)).toList();
+    // The same list object: songs already played know it.
+    _contextTracks.addAll(more);
+    final played = _order.sublist(0, _contextPos + 1);
+    final rest = [..._order.sublist(_contextPos + 1), for (var i = 0; i < more.length; i++) from + i];
+    if (shuffle) rest.shuffle(Random(seed));
+    _order = [...played, ...rest];
+  }
 
   void addToQueue(List<Track> tracks) {
     final room = maxSize - remainingCount;
@@ -204,14 +234,29 @@ class PlayQueue {
     return current;
   }
 
-  void remove(UpcomingItem item) {
+  /// Takes [item] out. The function given back puts it where it was, or as
+  /// near as the queue has moved on since.
+  void Function() remove(UpcomingItem item) {
+    final i = item.indexInSection;
+    void Function() from(List<Track> l) {
+      final t = l.removeAt(i);
+      return () => l.insert(min(i, l.length), t);
+    }
+
     switch (item.section) {
       case UpcomingSection.upNext:
-        upNext.removeAt(item.indexInSection);
-      case UpcomingSection.context:
-        _order.removeAt(_contextPos + 1 + item.indexInSection);
+        return from(upNext);
       case UpcomingSection.autoplay:
-        autoplay.removeAt(item.indexInSection);
+        return from(autoplay);
+      case UpcomingSection.context:
+        final at = _contextPos + 1 + i;
+        final list = _contextTracks;
+        final n = _order.removeAt(at);
+        return () {
+          // Another list since: it comes next instead.
+          if (!identical(list, _contextTracks)) return upNext.insert(0, item.track);
+          if (!_order.contains(n)) _order.insert(at.clamp(_contextPos + 1, _order.length), n);
+        };
     }
   }
 

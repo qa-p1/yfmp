@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -93,6 +94,12 @@ class SyncEngine {
   int _backoff = 0;
   void Function()? onPushed;
 
+  /// Called when a session that could not be restored offline works again.
+  void Function()? onSignedIn;
+
+  /// The saved session while there was no internet to renew it with.
+  String? _waiting;
+
   void _set(SyncStatus s) {
     _current = s;
     _status.add(s);
@@ -113,14 +120,41 @@ class SyncEngine {
     final session = await store.read('sb_session');
     if (url == null || key == null || session == null) return;
     _client = _makeClient(url, key);
+    // What you change from now on has to reach the other devices, also when
+    // it takes a while until the session is back.
+    writer.enabled = true;
+    await _restore(session);
+  }
+
+  Future<void> _restore(String session, {bool late = false}) async {
+    final c = _client;
+    if (c == null || _running) return;
+    _running = true;
+    _waiting = null;
+    _retry?.cancel();
+    _set(SyncStatus(SyncPhase.syncing, lastSyncAt: _current.lastSyncAt));
     try {
-      await _client!.auth.recoverSession(session);
+      await c.auth.recoverSession(session);
     } on Object catch (e) {
       Log.w('sync', 'session restore failed', e);
+      if (!identical(c, _client)) return;
+      // No internet says nothing about the session. It used to ask for a new
+      // sign-in, and stopped syncing until the next start.
+      if (e is AuthRetryableFetchException || e is SocketException || e is TimeoutException) {
+        _waiting = session;
+        _set(SyncStatus(SyncPhase.offline, lastSyncAt: _current.lastSyncAt, message: '$e', email: await store.read('sb_email')));
+        _retry = Timer(const Duration(seconds: 30), () => unawaited(_restore(session, late: true)));
+        return;
+      }
+      writer.enabled = false;
       _set(SyncStatus(SyncPhase.auth, message: 'Sign in again to keep syncing.', email: await store.read('sb_email')));
       return;
+    } finally {
+      _running = false;
     }
+    if (!identical(c, _client)) return;
     await _enable();
+    if (late) onSignedIn?.call();
   }
 
   SupabaseClient _makeClient(String url, String key) {
@@ -128,7 +162,8 @@ class SyncEngine {
     c.auth.onAuthStateChange.listen((s) async {
       final sess = s.session;
       if (sess != null) await store.write('sb_session', jsonEncode(sess.toJson()));
-    });
+      // Whoever asked for the session gets the error too.
+    }, onError: (Object e) => Log.d('sync', 'auth: $e'));
     return c;
   }
 
@@ -175,6 +210,7 @@ class SyncEngine {
 
   Future<void> syncNow() async {
     if (_client == null || !writer.enabled) return;
+    if (_waiting case final session?) return _restore(session, late: true);
     if (_running) {
       _again = true;
       return;
@@ -311,6 +347,7 @@ class SyncEngine {
 
   Future<void> _disable() async {
     writer.enabled = false;
+    _waiting = null;
     _periodic?.cancel();
     _periodic = null;
     _retry?.cancel();

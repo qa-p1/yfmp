@@ -421,12 +421,12 @@ Future<void> _playItem(WidgetRef ref, MediaItem item, {required bool shuffle}) a
         shuffle: shuffle,
       );
     case PlaylistItem(:final playlist):
-      final p = await ref.read(remotePlaylistProvider(playlist.id).future);
-      await s.player.playContext(
-        QueueContext(type: 'ytplaylist', id: playlist.id, title: playlist.title),
-        p.tracks,
-        shuffle: shuffle,
-      );
+      final p = await s.yt.playlist(playlist.id.replaceFirst('ytpl:', ''));
+      final ctx = QueueContext(type: 'ytplaylist', id: playlist.id, title: playlist.title);
+      // It starts with the first page; the rest joins the queue as it comes.
+      final whole = s.yt.completePlaylist(p);
+      await s.player.playContext(ctx, p.tracks, shuffle: shuffle);
+      s.player.extendContext(ctx, (await whole).tracks.skip(p.tracks.length).toList());
     case ArtistItem(:final artist):
       final a = await ref.read(artistProvider(artist.id).future);
       await s.player.playContext(

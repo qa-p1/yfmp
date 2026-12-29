@@ -157,7 +157,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   _ => TrackRow(
                     track: t,
                     onTap: () {},
-                    subtitle: failureMessageFor(d.errorCode ?? 'download.failed'),
+                    subtitle: failureMessageFor(d.errorCode ?? 'downloadFailed'),
                     trailing: YIconButton(icon: YIcons.refresh, label: 'Retry', color: c.accentText, onPressed: () => s.downloads.retry(t.id)),
                   ),
                 };

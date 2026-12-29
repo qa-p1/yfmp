@@ -32,6 +32,9 @@ class _Net {
 
   /// No internet: every connection breaks, also the ones that are open.
   bool gone = false;
+
+  /// So many of the next links are refused, from their first byte.
+  int badLinks = 0;
   Duration latency = const Duration(milliseconds: 120);
 
   /// Song n is 60 + n seconds long, so its length tells which one really plays.
@@ -67,6 +70,10 @@ class _Net {
         final id = q.uri.queryParameters['id']!, all = body(id);
         final r = q.uri.queryParameters['range']!.split('-').map(int.parse).toList();
         asked.add(id);
+        if (int.parse(q.uri.queryParameters['link'] ?? '99') <= badLinks) {
+          q.response.statusCode = 403;
+          return q.response.close();
+        }
         await Future<void>.delayed(latency);
         if (gone) return (await q.response.detachSocket(writeHeaders: false)).destroy();
         final end = min(r[1], all.length - 1);
@@ -100,7 +107,7 @@ class _Resolver implements PlaybackResolver {
     if (net.gone) throw const OfflineFailure('test');
     if (fails[videoId] case final e?) throw e;
     return ResolvedStream(
-      url: 'http://127.0.0.1:${net.server.port}/v?id=$videoId',
+      url: 'http://127.0.0.1:${net.server.port}/v?id=$videoId&link=$asked',
       client: 'TEST',
       itag: 251,
       mimeType: 'audio/wav',
@@ -233,6 +240,15 @@ void main() {
       });
     });
   }
+
+  test('a song from Search whose first links are refused plays all the same', () async {
+    net.badLinks = 3;
+    await p.startRadio(_t(4));
+    await plays('one tap', within: 9000);
+    expect(p.queue.current!.id, 'yt:s4');
+    expect(told, isEmpty);
+    expect(resolver.asked, 4);
+  });
 
   test('skipping over songs whose link fails goes on to one that plays', () async {
     for (var i = 1; i < 6; i++) {

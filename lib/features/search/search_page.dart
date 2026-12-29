@@ -10,6 +10,7 @@ import '../../core/design/icons.dart';
 import '../../core/design/theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/errors/messages.dart';
+import '../../core/logging/log.dart';
 import '../../core/utils/links.dart';
 import '../../core/widgets/artwork.dart';
 import '../../core/widgets/basics.dart';
@@ -111,7 +112,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ArtistItem() => 'artist',
       PlaylistItem() => 'playlist',
     };
-    unawaited(ref.read(servicesProvider).library.addSearch(kind, item.id, item.title));
+    final library = ref.read(servicesProvider).library;
+    unawaited(() async {
+      // Recent plays it by its id, so the song has to be known, also when
+      // it was never heard or history is paused.
+      if (item is TrackItem) await library.ensureTracks([item.track]);
+      await library.addSearch(kind, item.id, item.title);
+    }());
   }
 
   @override
@@ -485,8 +492,9 @@ class _ResultsState extends ConsumerState<_Results> {
         _more.addAll(_items(r));
         _cont = r.continuation;
       });
-    } on Object {
-      if (asked == _key) _cont = null;
+    } on Object catch (e) {
+      // Not the end of the list: scrolling on asks for this page again.
+      Log.i('search', 'more results failed: $e');
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }

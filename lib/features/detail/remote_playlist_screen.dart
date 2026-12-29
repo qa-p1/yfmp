@@ -50,7 +50,7 @@ class RemotePlaylistScreen extends ConsumerWidget {
                   context.openPlaylist(own.row.id);
                   return;
                 }
-                final newId = await s.playlists.importRemote(p);
+                final newId = await s.playlists.importRemote(await s.yt.completePlaylist(p));
                 showToast('Saved to your playlists', onUndo: () => s.playlists.delete(newId));
               },
             ),

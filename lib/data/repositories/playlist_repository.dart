@@ -203,7 +203,13 @@ class PlaylistRepository {
     await library.put(db.playlistItems, item.copyWith(position: FractionalIndex.between(lo, hi), hlc: s.hlc, updatedBy: s.device), 'playlist_items', item.id);
   }
 
-  Future<String?> playlistBySource(String sourceRef) async => (await (db.select(db.playlists)..where((p) => p.sourceRef.equals(sourceRef) & p.deleted.equals(false))).getSingleOrNull())?.id;
+  Future<String?> playlistBySource(String sourceRef) async =>
+      (await (db.select(db.playlists)
+                ..where((p) => p.sourceRef.equals(sourceRef) & p.deleted.equals(false))
+                ..orderBy([(p) => OrderingTerm.asc(p.createdAt)])
+                ..limit(1))
+              .getSingleOrNull())
+          ?.id;
 
   /// Imports a YouTube playlist as your own (spec 04 §14).
   Future<String> importRemote(RemotePlaylist p) async {

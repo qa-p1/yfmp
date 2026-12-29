@@ -323,8 +323,8 @@ Future<void> _showPlaylistMenu(BuildContext context, WidgetRef ref, PlaylistRef 
       MenuAction('Open', YIcons.notes, () => on.page.openRemotePlaylist(playlist.id)),
       MenuAction('Import as playlist', YIcons.addToPlaylist, () async {
         final s = on.ref.read(servicesProvider);
-        final remote = await on.ref.read(remotePlaylistProvider(playlist.id).future);
-        await s.playlists.importRemote(remote);
+        final remote = await s.yt.playlist(playlist.id.replaceFirst('ytpl:', ''));
+        await s.playlists.importRemote(await s.yt.completePlaylist(remote));
         showToast('Imported ${playlist.title}');
       }),
       MenuAction('Share link', YIcons.share, () => copyShareLink(playlist.id)),

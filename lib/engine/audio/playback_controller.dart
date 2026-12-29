@@ -246,6 +246,14 @@ class PlaybackController {
     await _startCurrent();
   }
 
+  /// The rest of a long list that already plays. Nothing happens when
+  /// something else was started meanwhile.
+  void extendContext(QueueContext ctx, List<Track> tracks) {
+    if (!identical(queue.context, ctx) || tracks.isEmpty) return;
+    queue.extendContext(ctx, tracks);
+    _queueChanged();
+  }
+
   Future<void> playTrack(Track t, {QueueContext? context, List<Track>? around}) {
     final list = around ?? [t];
     final idx = math.max(0, list.indexWhere((x) => x.id == t.id));
@@ -383,9 +391,14 @@ class PlaybackController {
     _queueChanged();
   }
 
-  void removeUpcoming(UpcomingItem item) {
-    queue.remove(item);
+  /// Gives back what undoes it.
+  void Function() removeUpcoming(UpcomingItem item) {
+    final undo = queue.remove(item);
     _queueChanged();
+    return () {
+      undo();
+      _queueChanged();
+    };
   }
 
   void moveUpcoming(UpcomingSection section, int from, int to) {

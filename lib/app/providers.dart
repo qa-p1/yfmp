@@ -103,6 +103,10 @@ class HomeController extends AsyncNotifier<HomeFeed> {
   @override
   Future<HomeFeed> build() async {
     final s = ref.watch(servicesProvider);
+    // Opened offline: catch up as soon as the internet is back.
+    ref.listen(onlineProvider, (was, now) async {
+      if (was?.value == false && now.value == true && await s.home.isStale()) await refresh(silent: true);
+    });
     final cached = await s.home.cached();
     if (cached != null) {
       if (await s.home.isStale()) unawaited(refresh(silent: true));
@@ -175,8 +179,9 @@ final FutureProviderFamily<ArtistPage, String> artistProvider = FutureProvider.a
   (ref, id) => ref.watch(servicesProvider).yt.artist(id.startsWith('yt:') ? id.substring(3) : id),
 );
 
-final FutureProviderFamily<RemotePlaylist, String> remotePlaylistProvider = FutureProvider.autoDispose.family<RemotePlaylist, String>(
-  (ref, id) => ref.watch(servicesProvider).yt.playlist(id.startsWith('ytpl:') ? id.substring(5) : id),
+/// Shows the first page at once and grows until the playlist is whole.
+final StreamProviderFamily<RemotePlaylist, String> remotePlaylistProvider = StreamProvider.autoDispose.family<RemotePlaylist, String>(
+  (ref, id) => ref.watch(servicesProvider).yt.wholePlaylist(id.startsWith('ytpl:') ? id.substring(5) : id),
 );
 
 final FutureProviderFamily<List<Shelf>, MoodCategory> moodPageProvider = FutureProvider.autoDispose.family<List<Shelf>, MoodCategory>((ref, m) => ref.watch(servicesProvider).yt.moodPage(m));

@@ -97,8 +97,12 @@ and why. Update it whenever a new deviation is made.
   - Why: Prevents silent endless skipping when every stream fails (no network, blocked IP).
 - **Player clients**
   - Spec: IOS, then ANDROID (04 §6.1).
-  - Code: VISIONOS, then IOS, then ANDROID_VR; every URL is probed at 0, 1 MiB and 3 MiB before use, and a client whose URL is rejected is demoted for 15 min.
+  - Code: VISIONOS, then IOS, then ANDROID_VR; every URL is probed at 0, 1 MiB and 3 MiB before use, and a client whose URLs break off after the first part is demoted for 15 min.
   - Why: IOS and ANDROID_VR URLs answer 403 after about 1 MiB without a PO token, and ANDROID formats are cipher-only. VISIONOS serves whole files (as in ANM Player). Remote config uses `schema: 2`; older documents are ignored.
+- **Refused links (0.6.1)**
+  - Spec: If the clients fail, the song is `unplayable`.
+  - Code: Up to 9 rounds of questions within about 12 s before a song counts as unplayable, 5 when no client has any link. Every third round asks all clients, the others only the best one. A link refused from its first byte does not demote its client.
+  - Why: Measured on 2026-12-29: YouTube picks a media server by chance for each `player` answer, and some refuse every byte of a link (403), whichever IP asks and on the backup server named in the link too. Waiting does not help, but a new answer does: VISIONOS gave a link that plays within 2 to 6 questions in 12 of 13 cases, the other clients in 0 of 9. "Not a bot" and "not available" come and go the same way.
 - **Stream proxy**
   - Spec: Fetch upstream, re-resolve on 403.
   - Code: Same, plus it stops fetching when mpv hangs up and never loops on an empty chunk.
@@ -110,7 +114,7 @@ and why. Update it whenever a new deviation is made.
 - **Smart downloads (0.2)**
   - Spec: Unmetered networks only.
   - Code: Runs on any network.
-  - Why: There is no reliable metered-network signal on desktop; on phones it still needs `connectivity_plus`'s Wi-Fi check wired in.
+  - Why: There is no reliable metered-network signal on desktop. Phones have one since 0.6.1 (`engine/platform/mobile_data.dart`, by the names of the networks that are up); so far only streaming uses it.
 - **Export downloads (0.2)**
   - Spec: All platforms.
   - Code: Desktop only.

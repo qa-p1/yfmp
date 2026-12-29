@@ -126,8 +126,7 @@ class _QueueViewState extends ConsumerState<QueueView> {
             child: const Icon(YIcons.delete, color: Colors.white),
           ),
           onDismissed: (_) {
-            s.player.removeUpcoming(item);
-            showToast('Removed from queue', onUndo: () => sec == UpcomingSection.upNext ? s.player.playNext([item.track]) : s.player.addToQueue([item.track]));
+            showToast('Removed from queue', onUndo: s.player.removeUpcoming(item));
           },
           child: Padding(
             padding: const EdgeInsets.only(left: Space.l),

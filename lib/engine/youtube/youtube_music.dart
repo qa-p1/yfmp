@@ -195,7 +195,8 @@ class YouTubeMusic {
     if (cached != null) return cached;
     final raw = await it.search(continuation == null ? query : null, params: continuation == null ? filter.decodedParams : null, continuation: continuation);
     final result = parseSearch(raw);
-    _searchCache[key] = result;
+    // Now and then a good search is answered with an empty page.
+    if (!result.isEmpty) _searchCache[key] = result;
     return result;
   });
 
@@ -409,6 +410,36 @@ class YouTubeMusic {
     );
   });
 
+  /// The playlist, growing page by page: YouTube sends about 100 songs at a
+  /// time. A page that fails ends it with what came until then.
+  Stream<RemotePlaylist> wholePlaylist(String playlistId) async* {
+    final first = await playlist(playlistId);
+    yield first;
+    yield* _restOf(first);
+  }
+
+  /// [p] with all of its songs.
+  Future<RemotePlaylist> completePlaylist(RemotePlaylist p) => _restOf(p).fold(p, (_, longer) => longer);
+
+  static const _maxPages = 50;
+
+  Stream<RemotePlaylist> _restOf(RemotePlaylist p) async* {
+    var sofar = p;
+    for (var i = 0; i < _maxPages && sofar.continuation != null; i++) {
+      final RemotePlaylist page;
+      try {
+        page = await playlist(p.ref.id.replaceFirst('ytpl:', ''), continuation: sofar.continuation);
+      } on AppFailure catch (e) {
+        Log.w('yt', 'playlist page ${i + 2} failed', e);
+        return;
+      }
+      final have = {for (final t in sofar.tracks) t.id};
+      final fresh = page.tracks.where((t) => !have.contains(t.id)).toList();
+      if (fresh.isEmpty) return;
+      yield sofar = RemotePlaylist(ref: p.ref, tracks: [...sofar.tracks, ...fresh], author: p.author, continuation: page.continuation);
+    }
+  }
+
   // ----------------------------------------------------- Next / radio
 
   /// Watch-next queue (radio). `RDAMVM<videoId>` gives the song radio.
@@ -495,7 +526,7 @@ class YouTubeMusic {
       for (final i in playableTracks(chosen ?? const []))
         if (i.id != videoId) i.toTrack(),
     ].take(20).toList();
-    _relatedCache[videoId] = tracks;
+    if (tracks.isNotEmpty) _relatedCache[videoId] = tracks;
     return tracks;
   });
 

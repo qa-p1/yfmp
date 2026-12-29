@@ -3,6 +3,20 @@
 Every user-noticeable change adds one line under `## Unreleased`:
 `- **Short title**: One plain sentence.` Releases rename that heading to the version.
 
+## 0.6.1 - 2026-12-29
+
+- **Songs play on the first tap**: YouTube often hands out a link that does not work and a good one a moment later; yfmp now asks again by itself instead of saying the song can't be played and skipping it. This goes for search, albums, playlists, the queue, radio and downloads.
+- **Retry really retries**: Trying a song again right after it failed no longer trips over what the first try left behind.
+- **Long YouTube playlists are whole**: Opening, saving, playing or downloading a playlist from YouTube gets all of its songs, not only the first 100.
+- **Previous finds its way back**: Going back into another album or past a song you queued no longer skips songs or loses your place in the list.
+- **Undo in the queue**: A song you removed comes back where it was, not at the end.
+- **Mobile data quality works**: The setting Streaming on mobile data is now used when the phone is not on Wi-Fi.
+- **Downloads don't get stuck**: One that stops receiving is tried again, one that waited for another try goes on after a restart, and Pause all pauses those too.
+- **Sync survives a start without internet**: yfmp no longer asks you to sign in again, and what you change offline reaches your other devices.
+- **Home catches up**: After opening yfmp offline, Home keeps your Quick picks and refreshes as soon as the internet is back.
+- **Search remembers and keeps loading**: A song you open from Search can always be played from Recent later, and a hiccup no longer ends the list of results.
+- **A fair streak**: Your listening streak no longer shows 0 every morning until you play something.
+
 ## 0.6.0 - 2026-12-25
 
 - **Crossfade keeps playing**: Music no longer stops at the end of a song with crossfade on, also when the next song is slow to load, does not play or is very short.

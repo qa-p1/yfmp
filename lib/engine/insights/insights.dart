@@ -176,7 +176,9 @@ _Crunched _crunch(List<_H> rows, int since, int? prevSince, int now, int tz) {
     }
   }
   var streak = 0;
-  for (var d = dayOf(now); activeDays.contains(d); d--) {
+  // Today isn't over: a streak only ends after a whole day without music.
+  final today = dayOf(now);
+  for (var d = activeDays.contains(today) ? today : today - 1; activeDays.contains(d); d--) {
     streak++;
   }
   final ranked = plays.entries.toList()..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : (ms[b.key] ?? 0).compareTo(ms[a.key] ?? 0));

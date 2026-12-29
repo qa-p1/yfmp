@@ -34,6 +34,7 @@ class DownloadManager {
     this.cache,
     this.allowedNow,
     this.artwork,
+    this.stall = const Duration(seconds: 30),
     http.Client? client,
   }) : _http = client ?? http.Client();
 
@@ -53,8 +54,13 @@ class DownloadManager {
 
   /// False while on mobile data and downloads must wait for Wi-Fi.
   final bool Function()? allowedNow;
+
+  /// A download that gets no bytes for this long is dropped and tried
+  /// again. Otherwise one dead connection kept its place in the queue for ever.
+  final Duration stall;
   final http.Client _http;
   final _running = <String>{};
+  final _retries = <String, Timer>{};
   final _cancelled = <String>{};
   bool _pumping = false;
   static const int _chunk = 4 * 1024 * 1024;
@@ -68,7 +74,17 @@ class DownloadManager {
     await dir.create(recursive: true);
     // Anything that was running when the app died resumes.
     await (db.update(db.downloads)..where((d) => d.state.equals('running'))).write(const DownloadsCompanion(state: Value('queued')));
+    // So does anything that waited for another try: its timer is gone.
+    await (db.update(db.downloads)..where((d) => d.state.equals('paused') & d.errorCode.isNotNull())).write(const DownloadsCompanion(state: Value('queued')));
     unawaited(_pump());
+  }
+
+  /// Nothing is tried again after this. For tests, which close the database.
+  void close() {
+    for (final t in _retries.values) {
+      t.cancel();
+    }
+    _retries.clear();
   }
 
   Future<void> enqueue(List<Track> tracks) async {
@@ -172,7 +188,10 @@ class DownloadManager {
   }
 
   Future<void> pauseAll() async {
-    await (db.update(db.downloads)..where((d) => d.state.isIn(['queued', 'running']))).write(const DownloadsCompanion(state: Value('paused')));
+    // Also those that wait for another try, or they would start again by themselves.
+    await (db.update(
+      db.downloads,
+    )..where((d) => d.state.isIn(['queued', 'running', 'paused']))).write(const DownloadsCompanion(state: Value('paused'), retries: Value(0), errorCode: Value(null)));
     _cancelled.addAll(_running);
   }
 
@@ -263,7 +282,9 @@ class DownloadManager {
       final retriable = f is NetworkFailure || f is OfflineFailure || f is DownloadFailure;
       if (retriable && retries <= _backoff.length) {
         await _set(id, DownloadsCompanion(state: const Value('paused'), retries: Value(retries), errorCode: Value(f.code)));
-        Timer(_backoff[retries - 1], () async {
+        _retries[id]?.cancel();
+        _retries[id] = Timer(_backoff[retries - 1], () async {
+          _retries.remove(id);
           // Only if nothing else (remove, pause all, retry) touched it since.
           await (db.update(
             db.downloads,
@@ -365,7 +386,7 @@ class DownloadManager {
           await res.stream.drain<void>();
           if (++rejections > 2) throw NetworkFailure('download ${res.statusCode}');
           // Same format from another client: the bytes already on disk stay valid.
-          resolver.reportRejected(s.client);
+          resolver.reportRejected(s.client, served: done > 0);
           final fresh = await resolver.resolve(id.substring(3), quality: quality);
           if (fresh.itag != s.itag || fresh.contentLength != total) {
             // The bytes on disk belong to the old format: start over next
@@ -381,7 +402,7 @@ class DownloadManager {
           throw NetworkFailure('download ${res.statusCode}');
         }
         var got = 0;
-        await for (final b in res.stream) {
+        await for (final b in res.stream.timeout(stall)) {
           sink.add(b);
           got += b.length;
         }

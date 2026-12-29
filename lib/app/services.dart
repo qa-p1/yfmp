@@ -30,6 +30,7 @@ import '../engine/platform/desktop/desktop_integration.dart';
 import '../engine/platform/media_session/audio_handler.dart';
 import '../engine/platform/media_session/smtc_adapter.dart';
 import '../engine/platform/media_session/sound_focus.dart';
+import '../engine/platform/mobile_data.dart';
 import '../engine/platform/widgets/widget_writer.dart';
 import '../engine/recommendations/home_feed.dart';
 import '../engine/recommendations/mixes.dart';
@@ -173,7 +174,7 @@ class AppServices {
     await remoteConfig.applyCached();
     final yt = youtube?.call(it) ?? YouTubeMusic(it);
     final resolver = links?.call(it) ?? PlaybackResolver(it);
-    final streams = StreamService(db: db, cache: cache, resolver: resolver, settings: settings, cacheDir: dirs.streamCache);
+    final streams = StreamService(db: db, cache: cache, resolver: resolver, settings: settings, cacheDir: dirs.streamCache, onMobileData: onMobileData);
     await streams.start();
     final taste = TasteService(db: db, library: library);
     final player = PlaybackController(locator: streams, library: library, settings: settings, yt: yt, db: db, taste: taste);
@@ -347,6 +348,7 @@ class AppServices {
     unawaited(cache.forgetOldLyricsMisses());
     unawaited(local.init());
     unawaited(() async {
+      sync.onSignedIn = () => unawaited(connect.start());
       await sync.start();
       if (sync.status.enabled) await connect.start();
     }());

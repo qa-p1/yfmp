@@ -107,8 +107,10 @@ void main() {
     yt.rejectProbes = true;
     await r.resolve('b');
     await Future<void>.delayed(const Duration(milliseconds: 200));
+    // Its next link is probed again first. Refused from the first byte is
+    // the link's fault though, so the client doesn't go last for it.
     expect(r.isTrusted('VISIONOS'), isFalse);
-    expect(r.order.last.name, 'VISIONOS');
+    expect(r.isDemoted('VISIONOS'), isFalse);
   });
 
   test('a re-resolve after a rejection keeps the same format', () async {

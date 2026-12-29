@@ -24,38 +24,42 @@ class StreamService implements TrackLocator {
   final CacheRepository cache;
   final PlaybackResolver resolver;
   final SettingsRepository settings;
-  final bool Function()? onMobileData;
+
+  /// Whether the phone is on mobile data, which has its own quality.
+  final Future<bool> Function()? onMobileData;
   late final StreamProxy proxy;
   final _inflight = <String, Future<ResolvedStream>>{};
   final _loudness = <String, double?>{};
 
   Future<void> start() => proxy.start();
 
-  StreamQuality get _quality {
-    final key = (onMobileData?.call() ?? false) ? Settings.streamQualityMobile : Settings.streamQuality;
+  Future<StreamQuality> _quality() async {
+    final key = (await onMobileData?.call() ?? false) ? Settings.streamQualityMobile : Settings.streamQuality;
     return StreamQuality.values.asNameMap()[settings.get(key)] ?? StreamQuality.high;
   }
 
   /// Resolves [trackId], sharing concurrent calls. With [rejected] (YouTube
-  /// answered 403/410 for that URL) the cached row is dropped and its client
-  /// demoted, so the fresh resolve tries a different one first.
+  /// answered 403/410 for that URL) the cached row is dropped, and its client
+  /// demoted if the song broke off, so a different one is tried first.
   Future<ResolvedStream> _resolve(String trackId, {ResolvedStream? rejected}) {
     final force = rejected != null;
     if (!force) {
       final f = _inflight[trackId];
       if (f != null) return f;
     } else {
-      resolver.reportRejected(rejected.client);
+      resolver.reportRejected(rejected.client, served: (proxy.fetcher.peek(trackId)?.have.total ?? 0) > 0);
     }
     final fut = () async {
       if (!force) {
         final c = await cache.resolved(trackId);
-        if (c != null) return c;
+        // A song that just gave up on this very link needs another one.
+        final tried = proxy.fetcher.peek(trackId);
+        if (c != null && !(tried?.error != null && tried!.stream.url == c.url)) return c;
       } else {
         await cache.dropResolved(trackId);
       }
       if (!trackId.startsWith('yt:')) throw const UnplayableFailure('not a YouTube track');
-      final r = await resolver.resolve(trackId.substring(3), quality: _quality, preferItag: rejected?.itag);
+      final r = await resolver.resolve(trackId.substring(3), quality: await _quality(), preferItag: rejected?.itag);
       _loudness[trackId] = r.loudnessDb;
       await cache.putResolved(trackId, r);
       return r;
@@ -109,7 +113,7 @@ class StreamService implements TrackLocator {
   @override
   Future<void> prebuffer(Track t) async {
     if (t.isLocal) return;
-    final metered = onMobileData?.call() ?? false;
+    final metered = await onMobileData?.call() ?? false;
     await proxy.prebuffer(t.id, bytes: metered ? 1024 * 1024 : null);
   }
 

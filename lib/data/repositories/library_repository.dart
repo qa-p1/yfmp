@@ -293,7 +293,13 @@ class LibraryRepository {
   // ----------------------------------------------------- search history
 
   Future<void> addSearch(String kind, String value, String label) async {
-    final existing = await (db.select(db.searchHistory)..where((s) => s.kind.equals(kind) & s.value.equals(value))).getSingleOrNull();
+    // Two synced devices may each have made a row for the same search.
+    final existing =
+        await (db.select(db.searchHistory)
+              ..where((s) => s.kind.equals(kind) & s.value.equals(value))
+              ..orderBy([(s) => OrderingTerm.desc(s.at)])
+              ..limit(1))
+            .getSingleOrNull();
     final id = existing?.id ?? newId();
     final s = sync.stamp();
     await put(db.searchHistory, SearchHistoryRow(id: id, kind: kind, value: value, label: label, at: nowMs(), hlc: s.hlc, deleted: false, updatedBy: s.device), 'search_history', id);

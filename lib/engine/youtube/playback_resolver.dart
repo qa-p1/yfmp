@@ -18,12 +18,20 @@ enum StreamQuality { high, normal, low }
 /// A `player` response saying OK is not enough: YouTube often hands out
 /// URLs that serve the first ~1 MiB and then answer 403 because a PO token
 /// is missing. Every URL is therefore probed at several byte offsets before
-/// it is trusted, and a client whose URLs get rejected is demoted for a
-/// while so the next track does not waste a round trip on it.
+/// it is trusted, and a client whose URLs break off is demoted for a while
+/// so the next track does not waste a round trip on it.
+///
+/// One "no" is not an answer either. YouTube picks a media server by chance
+/// for every question, and some refuse every byte of a link that is fine
+/// otherwise; "not a bot" and "not available" come and go the same way. The
+/// link stays refused however long one waits, but the same question asked
+/// again soon gets one that plays. So the clients are asked for several
+/// rounds before a song counts as unplayable.
 class PlaybackResolver {
-  PlaybackResolver(this.it, {http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  PlaybackResolver(this.it, {http.Client? httpClient, Future<void> Function(Duration)? pause}) : _http = httpClient ?? http.Client(), _pause = pause ?? Future<void>.delayed;
   final InnerTube it;
   final http.Client _http;
+  final Future<void> Function(Duration) _pause;
 
   final _demotedUntil = <String, DateTime>{};
   final _verifiedAt = <String, DateTime>{};
@@ -31,12 +39,41 @@ class PlaybackResolver {
   static const _trustFor = Duration(minutes: 30);
   static const _probeTimeout = Duration(seconds: 8);
 
-  /// Marks [clientName] as unreliable (its URL was rejected mid-stream).
-  void reportRejected(String clientName) {
-    _demotedUntil[clientName] = DateTime.now().add(_demoteFor);
+  /// The waits between the rounds of questions about one song. Short: a
+  /// new link is as good a second later as it is a minute later.
+  static const _waits = [
+    Duration(milliseconds: 150),
+    Duration(milliseconds: 250),
+    Duration(milliseconds: 400),
+    Duration(milliseconds: 600),
+    Duration(milliseconds: 800),
+    Duration(seconds: 1),
+    Duration(seconds: 1),
+    Duration(seconds: 1),
+  ];
+
+  /// Every third round asks all clients, the others only the best one:
+  /// measured in Dec 2026, the best client's next link plays far more often
+  /// than a link of the clients after it.
+  static const _allEvery = 3;
+
+  /// Rounds for a song that nobody even has a link for.
+  static const _roundsIfGone = 5;
+
+  /// No new round starts after this long: the listener has waited enough.
+  static const _patience = Duration(seconds: 12);
+
+  /// YouTube refused a URL of [clientName]. With [served] it gave some bytes
+  /// first, so the client's links break off and it goes last for a while.
+  /// Without, the link was bad from the start, which says nothing about the
+  /// client; its next link is just probed again before it is used.
+  void reportRejected(String clientName, {bool served = true}) {
     _verifiedAt.remove(clientName);
-    Log.w('resolve', '$clientName demoted after upstream rejection');
+    if (served) _demotedUntil[clientName] = DateTime.now().add(_demoteFor);
+    Log.w('resolve', served ? '$clientName demoted after upstream rejection' : '$clientName gave a link that is refused');
   }
+
+  bool isDemoted(String name) => _demoted(name);
 
   bool _demoted(String name) => _demotedUntil[name]?.isAfter(DateTime.now()) ?? false;
 
@@ -54,9 +91,34 @@ class PlaybackResolver {
     return [...trusted, ...all.where((c) => !isTrusted(c.name) && !_demoted(c.name)), ...all.where((c) => _demoted(c.name))];
   }
 
+  /// A link that plays, or an [AppFailure] once asking again won't help.
   Future<ResolvedStream> resolve(String videoId, {StreamQuality quality = StreamQuality.high, int? preferItag}) async {
+    final since = Stopwatch()..start();
+    var hadLink = false;
+    var askAll = false;
+    for (var round = 1; ; round++) {
+      final all = askAll || round % _allEvery == 0;
+      final (stream, why, refused) = await _round(all ? order : order.take(1), videoId, quality, preferItag);
+      if (stream != null) {
+        if (round > 1) Log.i('resolve', '$videoId needed $round rounds');
+        return stream;
+      }
+      hadLink = hadLink || refused;
+      // A country block doesn't change, and a dead connection has had its
+      // own retries: only the other clients can still help.
+      askAll = why is RegionBlockedFailure || why is NetworkFailure || why is NotFoundFailure;
+      if (all && askAll) throw why;
+      if (round > _waits.length || since.elapsed > _patience || (!hadLink && round >= _roundsIfGone)) throw why;
+      await _pause(_waits[round - 1]);
+    }
+  }
+
+  /// Asks each of [clients] once. Gives a stream, or why there is none and whether
+  /// a client did have a link, only a refused one.
+  Future<(ResolvedStream?, AppFailure, bool refused)> _round(Iterable<YtClient> clients, String videoId, StreamQuality quality, int? preferItag) async {
     AppFailure? last;
-    for (final client in order) {
+    var refused = false;
+    for (final client in clients.toList()) {
       try {
         final raw = await it.player(videoId, client);
         final status = asMap(raw['playabilityStatus']);
@@ -78,19 +140,22 @@ class PlaybackResolver {
         final contentLength = int.tryParse('${fmt['contentLength'] ?? ''}');
         if (isTrusted(client.name)) {
           unawaited(_verifyInBackground(client.name, url, contentLength));
-        } else if (await _probe(url, client.userAgent, contentLength)) {
-          _verifiedAt[client.name] = DateTime.now();
         } else {
-          Log.w('resolve', '${client.name} url rejected for $videoId');
-          _demotedUntil[client.name] = DateTime.now().add(_demoteFor);
-          last = UnplayableFailure('${client.name}: stream rejected');
-          continue;
+          final probe = await _probe(url, client.userAgent, contentLength);
+          if (probe != _Probe.plays) {
+            Log.w('resolve', '${client.name} url rejected for $videoId (${probe.name})');
+            reportRejected(client.name, served: probe == _Probe.breaksOff);
+            refused = true;
+            if (last is! RegionBlockedFailure) last = UnplayableFailure('${client.name}: stream rejected');
+            continue;
+          }
+          _verifiedAt[client.name] = DateTime.now();
         }
         _demotedUntil.remove(client.name);
         final expire = int.tryParse(Uri.parse(url).queryParameters['expire'] ?? '');
         final loud = dig(raw, ['playerConfig', 'audioConfig', 'loudnessDb']);
         final lengthSec = int.tryParse('${dig(raw, ['videoDetails', 'lengthSeconds']) ?? ''}');
-        return ResolvedStream(
+        final stream = ResolvedStream(
           url: url,
           client: client.name,
           itag: (fmt['itag'] as num?)?.toInt() ?? 0,
@@ -102,22 +167,24 @@ class PlaybackResolver {
           loudnessDb: loud is num ? loud.toDouble() : null,
           durationMs: lengthSec == null ? null : lengthSec * 1000,
         );
+        return (stream, const UnplayableFailure(), false);
       } on AppFailure catch (e) {
         Log.w('resolve', '${client.name} failed for $videoId', e);
         if (e is OfflineFailure) rethrow;
         last ??= e;
       }
     }
-    throw last ?? const UnplayableFailure('no clients');
+    return (null, last ?? const UnplayableFailure('no clients'), refused);
   }
 
   Future<void> _verifyInBackground(String client, String url, int? length) async {
     final ua = it.clients.players[client]?.userAgent ?? '';
     try {
-      if (await _probe(url, ua, length)) {
+      final probe = await _probe(url, ua, length);
+      if (probe == _Probe.plays) {
         _verifiedAt[client] = DateTime.now();
       } else {
-        reportRejected(client);
+        reportRejected(client, served: probe == _Probe.breaksOff);
       }
     } on Object catch (e) {
       Log.d('resolve', 'background probe for $client skipped: $e');
@@ -127,7 +194,7 @@ class PlaybackResolver {
   /// Fetches two bytes at the start, 1 MiB and 3 MiB (ANM
   /// `validate_stream_spans`). PO-token enforcement kicks in after the first
   /// chunk, so probing only byte 0 would accept URLs that die mid-song.
-  Future<bool> _probe(String url, String userAgent, int? length) async {
+  Future<_Probe> _probe(String url, String userAgent, int? length) async {
     final starts = <int>[0];
     if (length == null || length > 1200000) starts.add(1048576);
     if (length == null || length > 3300000) starts.add(3145728);
@@ -150,11 +217,23 @@ class PlaybackResolver {
 
     try {
       final results = await Future.wait(starts.map(one));
-      return results.every((ok) => ok);
+      if (results.every((ok) => ok)) return _Probe.plays;
+      return results.first ? _Probe.breaksOff : _Probe.refused;
     } on SocketException catch (e) {
       throw OfflineFailure(e.message);
     }
   }
+}
+
+/// What a URL did when a few of its bytes were asked for.
+enum _Probe {
+  plays,
+
+  /// Not even the first byte: a bad link, the next one may be fine.
+  refused,
+
+  /// The start came, later parts did not: this client's links are cut short.
+  breaksOff,
 }
 
 /// Headers for googlevideo requests (ANM `stream_request_headers`).

@@ -129,6 +129,8 @@ class HomeService {
           if (t.videoId != seed.videoId) t,
       ];
     }
+    // Not reached, rather than nothing to show: keep the last ones.
+    if (quick.isEmpty && firstError != null) quick = old.quickPicks;
     // Last resort: chart songs below the ten Trending already shows, so the
     // two sections never repeat each other.
     if (quick.isEmpty) quick = global.tracks.skip(10).take(20).toList();
@@ -153,7 +155,8 @@ class HomeService {
     // Every section failed and nothing was cached (offline on first run):
     // say so, instead of an empty Home that suggests searching.
     if (feed.isEmpty && firstError != null) throw firstError!;
-    if (!feed.isEmpty) await cache.putPage(_key, jsonEncode(feed.toJson()), const Duration(minutes: 30));
+    // With a section missing it is shown, but asked for again next time.
+    if (!feed.isEmpty) await cache.putPage(_key, jsonEncode(feed.toJson()), firstError == null ? const Duration(minutes: 30) : Duration.zero);
     return feed;
   }
 
