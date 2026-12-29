@@ -72,7 +72,7 @@ class _Net {
         asked.add(id);
         if (int.parse(q.uri.queryParameters['link'] ?? '99') <= badLinks) {
           q.response.statusCode = 403;
-          return q.response.close();
+          return await q.response.close();
         }
         await Future<void>.delayed(latency);
         if (gone) return (await q.response.detachSocket(writeHeaders: false)).destroy();
